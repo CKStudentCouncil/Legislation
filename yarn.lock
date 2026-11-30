@@ -2579,10 +2579,10 @@ ajv@^8.0.0, ajv@^8.17.1, ajv@^8.3.0:
     json-schema-traverse "^1.0.0"
     require-from-string "^2.0.2"
 
-algoliasearch-helper@3.30.1:
-  version "3.30.1"
-  resolved "https://registry.yarnpkg.com/algoliasearch-helper/-/algoliasearch-helper-3.30.1.tgz#634507a3fdaee1fdfca9ece8917c3168afad620c"
-  integrity sha512-AmqAtGFUZSaOn64yt9WjqvT00iXkXFjvd18OyzoPY0G1vOWy8drhwHSlRznpwVCAwRUR/sVdkl9ZXgmu/voDBg==
+algoliasearch-helper@3.30.3:
+  version "3.30.3"
+  resolved "https://registry.yarnpkg.com/algoliasearch-helper/-/algoliasearch-helper-3.30.3.tgz#97f15c3dac4c19d88b5f93e7a20ad6ec048dfe87"
+  integrity sha512-gMl/BG+1200HGAB40jr0pa29hoc1RgQ3LnPrj2RkxmXDF1XdsYS+xO6pOZwqY0y75FMWSxornuqIq3A106uhug==
   dependencies:
     "@algolia/events" "^4.0.1"
 
@@ -4999,10 +4999,10 @@ install-artifact-from-github@^1.7.0:
   resolved "https://registry.yarnpkg.com/install-artifact-from-github/-/install-artifact-from-github-1.7.0.tgz#986a8c404dc67bf62315517c993322a31f25ad4a"
   integrity sha512-qAb91yAKVF9rFY4rVP21ZtYUyCScxAFt9udwzVWNLBE1pQcdQeB2gd1HlNPcQNYCzCDvJ/QJQPuWQ6aTmSlU8g==
 
-instantsearch-ui-components@0.44.0:
-  version "0.44.0"
-  resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-0.44.0.tgz#3827cfaa6a618bfd3e8a49e300f6903ea734d06a"
-  integrity sha512-nOk8BYrcuZuCo9J1qkh4vu6dqYpJwduwXwrk4ZO4GTWSqyI25bKhCH2+N0zmzd6Mb3JUSqFNMacHScgRfrtWUg==
+instantsearch-ui-components@0.46.1:
+  version "0.46.1"
+  resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-0.46.1.tgz#bcbd28d9a39a7dfba2881c47358beba84e823557"
+  integrity sha512-C2htYrsgz/zTZigJ+SN4FxMXiyBRcNX/NqmoCqQ+58sIPK+Msns6EnJBXBP4a0uwiVjGhMfIQMQCnKVAKUYswg==
   dependencies:
     "@swc/helpers" "0.5.18"
 
@@ -5013,10 +5013,10 @@ instantsearch.css@^8.20.0:
   dependencies:
     tweakpane "4.0.5"
 
-instantsearch.js@4.121.0:
-  version "4.121.0"
-  resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-4.121.0.tgz#d68ba0016aaeb693a44e50cb931a22c0313ea84e"
-  integrity sha512-gpdpXdDahtX5beRTndM/mBBSLgU+z+5VcPM6Fcof7zLCM24UPlkjPSIu24ybqqQl4lDtigEwocu+p9uNtjYY3Q==
+instantsearch.js@4.123.1:
+  version "4.123.1"
+  resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-4.123.1.tgz#1e238db0c2dcfcb8ff3944dc7e2bcb0a3dc8396a"
+  integrity sha512-+Bgjd15AmF/EcX8XM2RDZJoOP76jEDfbV3ajcJdT+1B9pEIiUdGTCstFO7jCr5X1xbrivAtYvt8HTnrp5kDOAg==
   dependencies:
     "@algolia/events" "^4.0.1"
     "@swc/helpers" "0.5.18"
@@ -5024,10 +5024,10 @@ instantsearch.js@4.121.0:
     "@types/google.maps" "^3.55.12"
     "@types/hogan.js" "^3.0.0"
     "@types/qs" "^6.5.3"
-    algoliasearch-helper "3.30.1"
+    algoliasearch-helper "3.30.3"
     hogan.js "^3.0.2"
     htm "^3.0.0"
-    instantsearch-ui-components "0.44.0"
+    instantsearch-ui-components "0.46.1"
     preact "^10.10.0"
     qs "^6.5.1"
     react ">= 0.14.0"
@@ -8179,14 +8179,14 @@ vue-gtag@~3.7.1:
   resolved "https://registry.yarnpkg.com/vue-gtag/-/vue-gtag-3.7.1.tgz#ab1edbc676a700027933a045013e3122d70ad029"
   integrity sha512-V4S+ks1p/VdfTrxZrgrAjwdcBp3rGjuR4Ts/9KmNOeGlcATOsLZRjIxkrIDWW6oHy7HM4zcviYDEb2QOR9+AKQ==
 
-vue-instantsearch@^4.31.0:
-  version "4.31.0"
-  resolved "https://registry.yarnpkg.com/vue-instantsearch/-/vue-instantsearch-4.31.0.tgz#2adee410d20cfb873162f2f10401b8470219cb48"
-  integrity sha512-Z8PazOeOXbeqa5hZXcjPY+ItxtJC1A1LSGbh1HpUaA+Zx5AcTGeO/gkt9/Tln0ICnp/WwMvl/6B01E5IV+0IUA==
+vue-instantsearch@^4.33.1:
+  version "4.33.1"
+  resolved "https://registry.yarnpkg.com/vue-instantsearch/-/vue-instantsearch-4.33.1.tgz#4ea94fd62f98a1be04877dd1d4e6c33474d70dad"
+  integrity sha512-iedkTiF603qaR2qHWkWMVt/rX5zZNC6TnOCQjkDjFJlZ97VUEIBTA+7jgiyYBs7wzuRrnlIPogCDb6leZFJ+dA==
   dependencies:
     "@swc/helpers" "0.5.18"
-    instantsearch-ui-components "0.44.0"
-    instantsearch.js "4.121.0"
+    instantsearch-ui-components "0.46.1"
+    instantsearch.js "4.123.1"
     mitt "^2.1.0"
 
 vue-router@^5.3.1:
