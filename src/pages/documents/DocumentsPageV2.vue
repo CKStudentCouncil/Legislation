@@ -245,6 +245,13 @@ function specificIdentitiesOf(generic: DocumentGeneralIdentity | null | undefine
 // with no usable senders are therefore never offered, and are ignored when they arrive via the URL.
 const filterableGenerics = Object.values(DocumentGeneralIdentity.VALUES).filter((g) => specificIdentitiesOf(g).length > 0);
 
+// Every document whose `field` begins with `start`: from `start` up to, not including, `start` with its last character moved on by
+// one. Firestore has no substring or LIKE operator, so the beginning of a 字號 is as much of it as a query can match.
+function startsWith(field: string, start: string) {
+  const end = start.slice(0, -1) + String.fromCharCode(start.charCodeAt(start.length - 1) + 1);
+  return [where(field, '>=', start), where(field, '<', end)];
+}
+
 function buildFilterQuery(): LocationQueryRaw {
   const query: LocationQueryRaw = {};
   if (docId.value?.trim()) query.docId = docId.value.trim();
@@ -422,15 +429,16 @@ const q = computed(() => {
       if (idNumber) filters.push(where('idNumber', '==', idNumber));
       // Both halves pin a single document, and equality-only queries need no composite index.
       orderBys = idNumber ? [] : [orderBy('idNumber', 'asc')];
-    } else if (start.includes('字')) {
-      // Not .replace('字', ''): every stored idPrefix ends in 字 (建班立議錄字, 政通字 …), so
-      // stripping it made this branch match nothing at all.
-      filters.push(where('idPrefix', '==', start));
+    } else if (/^\d+$/.test(start)) {
+      // Only a number, or the start of one (08112000011, 0811): that number under every prefix.
+      filters.push(...startsWith('idNumber', start));
       orderBys = [orderBy('idNumber', 'asc')];
     } else {
-      const end = start.slice(0, -1) + String.fromCharCode(start.charCodeAt(start.length - 1) + 1);
-      filters.push(where('idNumber', '>=', start), where('idNumber', '<', end));
-      orderBys = [orderBy('idNumber', 'asc')];
+      // The start of a prefix, whole or not (建班立議錄字, 建班主, 政): every prefix that begins with it. This used to need the whole
+      // prefix up to its 字, and anything shorter fell through to the number search above and matched nothing. Ordering on idPrefix
+      // first is what Firestore requires of a range on it, and the indexes the old equality match used (…, idPrefix, idNumber) serve it.
+      filters.push(...startsWith('idPrefix', start));
+      orderBys = [orderBy('idPrefix', 'asc'), orderBy('idNumber', 'asc')];
     }
   }
 
