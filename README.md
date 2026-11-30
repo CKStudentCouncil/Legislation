@@ -9,6 +9,7 @@
 - **Legislation (法律)** — browse and full-text search the constitution, laws and orders, view each clause's amendment history, and draft and submit amendment requests for review.
 - **Documents (公文)** — publish official documents with confidentiality levels and per-role access, email them to a mailing list, and follow judicial cases (訴訟查詢) document by document.
 - **Management (`/manage`)** — signed-in council officers edit legislation and documents, review amendments, and manage accounts, roles and the mailing list.
+- **MCP server (`/mcp`)** — AI tools (Claude, ChatGPT, Cursor, …) can search and read the laws, their past versions, the public documents and judicial cases. Add `https://law.cksc.tw/mcp` as a remote MCP server; it is read-only and needs no sign-in.
 
 ## Tech stack
 
@@ -62,6 +63,7 @@ There is no test suite. `yarn build` typechecks (`vue-tsc`) and lints as part of
 One Firebase Hosting site (`cksc-law`, serving `law.cksc.tw`) fronts two builds:
 
 - **Public read pages** (`/`, `/legislation/**`, `/document/**`, `/sitemap.xml`) are server-rendered by Cloud Run.
+- **`/mcp`** goes to the `mcp` Cloud Function. Deploy functions before merging a change that first routes to it, or the Hosting deploy points at a service that does not exist yet.
 - **Everything else**, including `/manage`, falls back to the static SPA.
 
 | What                | How                                                                                                                                                 |

@@ -54,7 +54,11 @@ const CALLER_FAULT_CODES = new Set([
   'out-of-range',
 ]);
 
-async function report(error: unknown, trigger: string, enrich?: (scope: Scope) => void): Promise<void> {
+/**
+ * Report one failure, for a handler that catches its own errors and so never lets the wrappers below see them (the MCP server answers
+ * a failed tool call as a result, not an error).
+ */
+export async function report(error: unknown, trigger: string, enrich?: (scope: Scope) => void): Promise<void> {
   if (!enabled) return;
   if (error instanceof HttpsError && CALLER_FAULT_CODES.has(error.code)) return;
 

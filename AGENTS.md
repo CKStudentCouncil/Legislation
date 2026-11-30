@@ -6,7 +6,7 @@
 
 - **`.apphosting/`** - Firebase App Hosting templates and service configurations for deploying to Cloud Run.
 - **`.github/`** - GitHub Actions CI/CD workflows for building, checking PRs, and deploying on merge.
-- **`functions/`** - Firebase Cloud Functions backend logic (Node.js/TypeScript) for emails, sitemap generation, and API integrations.
+- **`functions/`** - Firebase Cloud Functions backend logic (Node.js/TypeScript) for emails, sitemap generation, and API integrations. `functions/src/mcp/` is the public read-only MCP server at `law.cksc.tw/mcp` (see CLAUDE.md).
 - **`public/`** - Static assets like `favicon.ico` hosted at the root without compilation.
 - **`src/`** - Main Vue 3 + Quasar application source code containing UI components, pages, routing, and pinia stores.
 - **`src-ssr/`** - Specific custom middleware implementations for Quasar's Server-Side Rendering mechanism.

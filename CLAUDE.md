@@ -26,7 +26,7 @@ Package manager is **Yarn** (`yarn.lock`, CI uses `yarn install --frozen-lockfil
 
 A single Firebase Hosting site (`cksc-law`, domain `law.cksc.tw`) fronts **both** a static SPA and an SSR server. `firebase.json` rewrites split traffic:
 
-- **SEO/public read routes** (`/`, `/legislation/**`, `/document/**`, `/sitemap.xml`) → Cloud Run services (`cksc-legislation` / `sitemap`, region `asia-east1`), server-rendered.
+- **SEO/public read routes** (`/`, `/legislation/**`, `/document/**`, `/sitemap.xml`) → Cloud Run services (`cksc-legislation` / `sitemap`, region `asia-east1`), server-rendered. `/mcp` → the `mcp` function's Cloud Run service (see MCP server below).
 - **Everything else** → SPA fallback `dist/spa/main.html`. The merge workflow **renames `index.html` → `main.html`** specifically so the root is never served as a non-SSR page.
 - `firebase.json` `headers` match the **request** path, not the rewrite destination (they are applied before rewrites). Content-hashed `/assets/**` + `/ssr-assets/**` are `immutable`; the SPA-fallback `no-cache` rule must therefore name the client-only route prefixes explicitly (`/manage`, `/manage/**`, `/main.html`) — a new non-SSR top-level route needs an entry there, or its `main.html` stays browser-cached for an hour after the next deploy and points at hashed assets that no longer exist. Do not reach for a `**` rule: it would also clobber the `s-maxage` Cloud Run sends on SSR pages.
 - The second hosting site, `cksc-legislation`, only 301-redirects to `law.cksc.tw` (legacy domain). `.firebaserc` default project is `cksc-legislation`.
@@ -91,6 +91,20 @@ Roles are `DocumentSpecificIdentity.firebase` strings stored in the Firebase Aut
 - Judicial document IDs do **not** start with 建班: a 啟字 is keyed `政字第N號` (the same string as its case number), others `政判字第N號`, `釋字第N號` (see `create()` in `pages/manage/document/common.ts`), and 編輯公文字號 accepts any ID, so no prefix test tells a document key from a case number. `canNameDocument()` in `shared-utils.ts` only rules out what Firestore itself rejects.
 - The store's `lawsuits` cache is filed under `'#' + id` (`lawsuitSlot`), never the bare route id: `__proto__`, `constructor` and Vue's own `__v_*` flag keys would otherwise reach the prototype or the reactive proxy. Each entry records whom it was read as (`reader`, from `currentReader` in `auth.ts`, which stays `undefined` until Auth's first callback) and whether the server built it; the lawsuit page re-reads the server's copy once the reader is known and again on every sign-in or sign-out. The page's step lives in the URL (`?d=<Firestore key>`, legacy `?c=<position>`).
 - Editing a document's ID is a copy-to-new-doc-then-delete-old operation because the ID is the Firestore key.
+
+## MCP server (`functions/src/mcp/`)
+
+`https://law.cksc.tw/mcp` is a public, read-only, no-sign-in remote MCP server through which AI tools search and read the laws, their past versions, the public 公文 and the judicial lawsuit threads. It is one gen-2 HTTPS function, `mcp`, speaking stateless Streamable HTTP: every POST is answered with JSON, with no sessions and no SSE stream (the same protocol layer as the CK Tickets server).
+
+- **It reads Firestore as a signed-out visitor, not through the Admin SDK.** `mcp/firestore.ts` calls the Firestore REST API with no credentials and no API key, so `firestore.rules` decide what it can see, and a bug cannot leak a confidential document. The consequences: a list query must carry the filters the rules require (`published == true` and `confidentiality == 'Public'` for `documents`); `settings/*` is unreadable to it; and a get the rules refuse reads as "not found".
+- **Output is an allowlist.** A public document as Firestore hands it to anyone still carries `authorEmail`, `read`, `viewerEmails`, `editorEmails`, `managerEmails` and `lastEditedBy`, which the site never shows. `mcp/data.ts` copies fields in by name and never spreads a stored record, so adding a field to an output means naming it there.
+- **Search runs over in-memory snapshots** of every law (~50) and every public document (~1,350, ~4 MB), reloaded at most every 5 minutes per instance (`SNAPSHOT_TTL_MS`). `get_legislation`, `get_legislation_version` and `get_document` read live. Matching is a substring test over `normalize()`d text (NFKC, lower case, 台→臺, whitespace removed), which suits Chinese better than tokenizing and needs no index.
+- **`get_lawsuit` does not depend on `lawsuitRoot`.** It uses the field where a document has it and otherwise walks `prosecutionId` over the public snapshot (`resolve()` in `functions/src/lawsuits.ts`, over what a visitor can read). When this was written, no document in production carried `lawsuitRoot`.
+- **Answers are capped at ~20,000 characters** (`OUTPUT_BUDGET` in `mcp/tools.ts`). Chinese runs about a token a character, and Claude Code caps a tool result at 25k tokens by default. Long laws are paged (`start`) and lists are trimmed.
+- Tool descriptions and the server instructions (`mcp/guide.ts`) are written in Chinese. Keep `guide.ts` in step with the enum classes and `getReign`.
+- `report()` in `functions/src/sentry.ts` is exported for it: a failed tool call is answered as an MCP result, so the `onRequest` wrapper never sees the error. `ToolError`s (a bad argument, nothing found) are not reported.
+- **Deploy order:** the `mcp` function must exist before the Hosting deploy that routes `/mcp` to it. Run the manual functions workflow first, then merge.
+- **Local check:** run `cd functions && yarn build`, require `lib/functions/src/mcp/rpc.js`, and call `handleBody({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments } })`. It reads production exactly as any visitor would; set `FIRESTORE_EMULATOR_HOST` to read the emulator instead.
 
 ## Error reporting (Sentry)
 

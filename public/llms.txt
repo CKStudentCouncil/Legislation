@@ -8,6 +8,9 @@
 - [評委文書 Judicial documents](https://law.cksc.tw/document/judicial): 評議委員會決議、釋字、裁判書與訴訟資料
 - [關於與使用條款 About & terms](https://law.cksc.tw/about): 系統說明、聯絡方式與授權（CC BY-SA）
 
+## MCP
+- [MCP 伺服器 MCP server](https://law.cksc.tw/mcp): 唯讀、免登入的遠端 MCP 伺服器（Streamable HTTP），可搜尋與讀取全部法令條文、立法沿革與舊版條文、公開公文及評議委員會訴訟案件。在 AI 工具中加入 `https://law.cksc.tw/mcp` 即可使用。
+
 ## 索引 (Index)
 - [Sitemap — 全部法令與公開公文 URL](https://law.cksc.tw/sitemap.xml)
 - [原始碼 Source code](https://github.com/CKStudentCouncil/Legislation)

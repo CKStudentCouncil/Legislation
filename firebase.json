@@ -57,6 +57,13 @@
           }
         },
         {
+          "source": "/mcp",
+          "run": {
+            "serviceId": "mcp",
+            "region": "asia-east1"
+          }
+        },
+        {
           "source": "**",
           "destination": "/main.html"
         }

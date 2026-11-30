@@ -35,6 +35,7 @@ import { DocumentSpecificIdentity, DocumentType, User } from '../../src/ts/model
 import { convertToChineseDay, getCurrentReign } from '../../src/ts/shared-utils';
 export { listDocumentHistory } from './history';
 export { threadLawsuit, backfillLawsuitRoots } from './lawsuits';
+export { mcp } from './mcp';
 import { onlyLawsuitRootChanged } from './lawsuits';
 
 const globalFunctionOptions = { region: 'asia-east1' };
