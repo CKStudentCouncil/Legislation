@@ -16,6 +16,14 @@ import { defineBoot } from '#q-app';
  *
  * The cost is Vue's too: Android keyboards compose plain Latin, so those fields update per
  * word rather than per keystroke. Every field here takes Chinese, so it does not bite.
+ *
+ * QInput's `debounce` prop is the other half of the problem, and nothing here can reach it.
+ * The timer a committed character starts runs on into the next composition; when it fires,
+ * QInput drops the composing text it was holding and re-renders the field with the value from
+ * before. On a phone, pausing after 建班 to type 主 had ㄓㄨˇ wiped, the keyboard's composition
+ * cancelled, and `qComposing` left set — so the field ignored input until it lost focus. Do not
+ * put `debounce` on a field people type Chinese into; debounce the model in the page instead
+ * (the 字號 box in DocumentsPageV2.vue).
  */
 
 type Composable = EventTarget & { qComposing?: boolean };

@@ -1,6 +1,6 @@
 <template>
   <q-page padding>
-    <q-input v-model="docIdInput" class="col q-pr-sm" clearable label="以公文字號查詢" debounce="500" />
+    <q-input v-model="docIdInput" class="col q-pr-sm" clearable label="以公文字號查詢" />
     <q-no-ssr v-if="filters" :class="$q.screen.gt.xs ? 'row' : ''">
       <q-input v-model="reign" :label="`屆次 (例：${getCurrentReign()})`" :rules="[isReign]" class="col q-pr-sm" clearable debounce="500" />
       <q-input
@@ -287,9 +287,14 @@ function applyQueryToFilters(query: LocationQuery) {
   const allType = Object.values(DocumentType.VALUES);
   const allGeneric = filterableGenerics;
 
-  const queryDocId = firstQueryValue(query.docId);
-  docId.value = queryDocId ?? null;
-  docIdInput.value = queryDocId ?? null;
+  // Only when the URL names another 字號 than the one already searched for: the reader went back, or followed a link. Every search
+  // echoes back through here from the router.replace below, and rewriting the box then would throw away whatever has been typed since
+  // — or cut an IME composition short.
+  const queryDocId = firstQueryValue(query.docId) ?? null;
+  if (queryDocId !== docId.value) {
+    docId.value = queryDocId;
+    docIdInput.value = queryDocId;
+  }
 
   reign.value = firstQueryValue(query.reign) ?? (props.filters ? getCurrentReign() : null);
   before.value = firstQueryValue(query.before) ?? null;
@@ -520,10 +525,19 @@ watch(
   { deep: true },
 );
 
+// Debounced here rather than with QInput's `debounce`, which breaks IME input: see src/boot/ime-composition.ts. Without it QInput emits
+// only committed text and never rewrites the box. The ✕ emits null, and clearing searches at once.
+let docIdTimer: ReturnType<typeof setTimeout> | undefined;
 watch(docIdInput, (value) => {
-  const trimmed = value?.trim() ?? '';
-  docId.value = trimmed.length > 0 ? trimmed : null;
+  clearTimeout(docIdTimer);
+  const apply = () => {
+    const trimmed = value?.trim() ?? '';
+    docId.value = trimmed.length > 0 ? trimmed : null;
+  };
+  if (value === null) apply();
+  else docIdTimer = setTimeout(apply, 500);
 });
+onUnmounted(() => clearTimeout(docIdTimer));
 
 async function loadMore(i: number, done: (stop?: boolean) => void) {
   if (searching.value) {

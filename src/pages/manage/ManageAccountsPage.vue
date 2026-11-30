@@ -17,7 +17,7 @@
       <template v-slot:top-right>
         <div class="row justify-end q-gutter-sm">
           <q-btn :icon="matAdd" @click="add">新增帳號</q-btn>
-          <q-input v-model="filter" debounce="300" dense label="搜尋">
+          <q-input v-model="filter" dense label="搜尋">
             <template v-slot:append>
               <q-icon :name="matSearch" />
             </template>

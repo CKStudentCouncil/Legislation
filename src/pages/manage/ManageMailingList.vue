@@ -20,7 +20,7 @@
           <q-btn :icon="matAddToPhotos" @click="bulkAdd">批次新增郵寄標的</q-btn>
           <q-btn :icon="matPlaylistRemove" @click="bulkRemoveUser">批次刪除郵寄標的</q-btn>
           <q-btn :icon="matAdd" @click="add">新增郵寄標的</q-btn>
-          <q-input v-model="filter" debounce="300" dense label="搜尋">
+          <q-input v-model="filter" dense label="搜尋">
             <template v-slot:append>
               <q-icon :name="matSearch" />
             </template>

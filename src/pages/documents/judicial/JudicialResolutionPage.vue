@@ -10,19 +10,19 @@
 
     <div class="row q-col-gutter-md q-mb-md">
       <div class="col-12 col-md-3">
-        <q-input v-model="idNumber" label="編號（例：1150308）" clearable debounce="400" @keyup.enter="applyFilters" />
+        <q-input v-model="idNumber" label="編號（例：1150308）" clearable @keyup.enter="applyFilters" />
       </div>
 
       <div class="col-12 col-md-3">
-        <q-input v-model="subject" label="主旨" clearable debounce="400" @keyup.enter="applyFilters" />
+        <q-input v-model="subject" label="主旨" clearable @keyup.enter="applyFilters" />
       </div>
 
       <div class="col-12 col-md-3">
-        <q-input v-model="keyword" label="關鍵字" clearable debounce="400" @keyup.enter="applyFilters" />
+        <q-input v-model="keyword" label="關鍵字" clearable @keyup.enter="applyFilters" />
       </div>
 
       <div class="col-12 col-md-3">
-        <q-input v-model="reign" label="屆次（例：80-2）" clearable debounce="400" @keyup.enter="applyFilters" />
+        <q-input v-model="reign" label="屆次（例：80-2）" clearable @keyup.enter="applyFilters" />
       </div>
     </div>
 
