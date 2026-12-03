@@ -339,7 +339,6 @@ export class DocumentSpecificIdentity {
     '02',
     DocumentGeneralIdentity.JudicialCommittee,
     undefined,
-    DocumentSpecificIdentity.JudicialCommitteeChairman,
   );
   static JudicialCommittee = new DocumentSpecificIdentity(
     'JudicialCommittee',
@@ -356,7 +355,6 @@ export class DocumentSpecificIdentity {
     '03',
     DocumentGeneralIdentity.JudicialCommittee,
     undefined,
-    DocumentSpecificIdentity.JudicialCommitteeChairman,
   );
   static JudicialConferenceChairman = new DocumentSpecificIdentity(
     'JudicialConferenceChairman',
@@ -365,7 +363,6 @@ export class DocumentSpecificIdentity {
     '04',
     DocumentGeneralIdentity.JudicialCommittee,
     undefined,
-    DocumentSpecificIdentity.JudicialCommitteeChairman,
   );
   static JudicialAssistance = new DocumentSpecificIdentity(
     'JudicialAssistance',
