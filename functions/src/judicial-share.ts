@@ -4,6 +4,7 @@ import type { DocumentData } from 'firebase-admin/firestore';
 import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
 import { checkRole } from './auth';
+import { NOT_FOUND } from './lawsuits';
 import { onCall, onDocumentWritten } from './sentry';
 import { JUDICIAL_COMMITTEE_ONLY_TYPES, JUDICIAL_COMMITTEE_SHARE_ROLE } from '../../src/ts/models';
 
@@ -16,7 +17,7 @@ const globalFunctionOptions = { region: 'asia-east1' };
 const db = admin.firestore();
 
 const isShared = (data: DocumentData | undefined) => Array.isArray(data?.editorRoles) && data.editorRoles.includes(JUDICIAL_COMMITTEE_SHARE_ROLE);
-const isJudicial = (data: DocumentData | undefined) => typeof data?.type === 'string' && JUDICIAL_COMMITTEE_ONLY_TYPES.includes(data.type);
+const isJudicialCommitteeType = (data: DocumentData | undefined) => typeof data?.type === 'string' && JUDICIAL_COMMITTEE_ONLY_TYPES.includes(data.type);
 
 // True when a write changed nothing but adding the share role to editorRoles: bookkeeping by the trigger, not an edit of the document.
 // recordDocumentHistory and updateIdCache use it to skip the write, as they do for lawsuitRoot.
@@ -35,10 +36,15 @@ export const shareJudicialDocuments = onDocumentWritten({ ...globalFunctionOptio
   const after = event.data?.after;
   if (!after?.exists) return;
   const data = after.data();
-  if (!isJudicial(data) || isShared(data)) return; // also what stops the run fired by this function's own write
+  if (!isJudicialCommitteeType(data) || isShared(data)) return; // also what stops the run fired by this function's own write
   // The snapshot's own ref, not event.params, which arrive percent-encoded (see recordDocumentHistory).
-  await after.ref.update({ editorRoles: FieldValue.arrayUnion(JUDICIAL_COMMITTEE_SHARE_ROLE) });
-  logger.info('shareJudicialDocuments', { docId: after.ref.id });
+  try {
+    await after.ref.update({ editorRoles: FieldValue.arrayUnion(JUDICIAL_COMMITTEE_SHARE_ROLE) });
+    logger.info('shareJudicialDocuments', { docId: after.ref.id });
+  } catch (e) {
+    // Deleted since the event fired, so there is nothing left to share.
+    if ((e as { code?: unknown }).code !== NOT_FOUND) throw e;
+  }
 });
 
 // Shares the documents written before shareJudicialDocuments existed.

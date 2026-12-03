@@ -18,7 +18,7 @@ const db = admin.firestore();
 const documents = () => db.collection('documents');
 
 // gRPC NOT_FOUND, which update() answers for a document deleted since it was read.
-const NOT_FOUND = 5;
+export const NOT_FOUND = 5;
 // Types that head a thread on their own, before anything points at them. The page's old walk fanned out through exactly these.
 const HEAD_TYPES = new Set([DocumentType.CourtProsecutions.firebase, DocumentType.CourtAppeals.firebase]);
 // Hops followed before a chain is given up on. Real ones are four or five (判決 → 上字 → 上字 → 啟字 → case number); the cap only bounds

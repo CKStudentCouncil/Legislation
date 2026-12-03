@@ -544,7 +544,7 @@ export class DocumentType {
 export const JUDICIAL_COMMITTEE_ONLY_TYPES: string[] = Object.values(DocumentType.VALUES)
   .filter((t) => t.judicialCommitteeOnly)
   .map((t) => t.firebase);
-export const JUDICIAL_COMMITTEE_SHARE_ROLE = 'JudicialCommittee';
+export const JUDICIAL_COMMITTEE_SHARE_ROLE = DocumentSpecificIdentity.JudicialCommittee.firebase;
 
 // Returns a shallow copy: this runs inside documentConverter.toFirestore on whatever object was
 // handed to setDoc, which is usually the live reactive document still bound to an open dialog.
