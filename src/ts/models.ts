@@ -358,13 +358,30 @@ export class DocumentSpecificIdentity {
     undefined,
     DocumentSpecificIdentity.JudicialCommitteeChairman,
   );
+  static JudicialConferenceChairman = new DocumentSpecificIdentity(
+    'JudicialConferenceChairman',
+    '評議委員會議主席',
+    '',
+    '04',
+    DocumentGeneralIdentity.JudicialCommittee,
+    undefined,
+    DocumentSpecificIdentity.JudicialCommitteeChairman,
+  );
   static JudicialAssistance = new DocumentSpecificIdentity(
     'JudicialAssistance',
     '司法助理',
-    '司助',
-    '04',
+    '',
+    '10',
     DocumentGeneralIdentity.JudicialCommittee,
     '司法助理',
+  );
+  static JudicialSecretaryGeneral = new DocumentSpecificIdentity(
+    'JudicialSecretaryGeneral',
+    '評議委員會秘書長',
+    '',
+    '11',
+    DocumentGeneralIdentity.JudicialCommittee,
+    '評議委員會秘書長',
   );
   static GeneralCourt = new DocumentSpecificIdentity('GeneralCourt', '一般法庭', '政', '02', DocumentGeneralIdentity.JudicialCommittee, '審判長');
   static LowerCourt = new DocumentSpecificIdentity('LowerCourt', '初等法庭', '政', '02', DocumentGeneralIdentity.JudicialCommittee, '審判長');
@@ -458,7 +475,9 @@ export class DocumentSpecificIdentity {
     JudicialCommitteeChairman: DocumentSpecificIdentity.JudicialCommitteeChairman,
     JudicialCommitteeViceChairman: DocumentSpecificIdentity.JudicialCommitteeViceChairman,
     JudicialCommitteeMember: DocumentSpecificIdentity.JudicialCommitteeMember,
+    JudicialConferenceChairman: DocumentSpecificIdentity.JudicialConferenceChairman,
     JudicialAssistance: DocumentSpecificIdentity.JudicialAssistance,
+    JudicialSecretaryGeneral: DocumentSpecificIdentity.JudicialSecretaryGeneral,
     JudicialCommittee: DocumentSpecificIdentity.JudicialCommittee,
     GeneralCourt: DocumentSpecificIdentity.GeneralCourt,
     LowerCourt: DocumentSpecificIdentity.LowerCourt,
