@@ -538,6 +538,15 @@ export class DocumentType {
   ) {}
 }
 
+// Documents only the Judicial Committee issues. Each one is shared, with edit permission, to every account holding
+// JUDICIAL_COMMITTEE_SHARE_ROLE (the shareJudicialDocuments trigger in functions/src/judicial-share.ts, and create() for new ones).
+// Derived from the flag, so a new Judicial Committee type is covered without touching this. CourtIndictment is not flagged: indictments
+// are the Student Council Representatives' (審檢分隸), never the Judicial Committee's.
+export const JUDICIAL_COMMITTEE_ONLY_TYPES: string[] = Object.values(DocumentType.VALUES)
+  .filter((t) => t.judicialCommitteeOnly)
+  .map((t) => t.firebase);
+export const JUDICIAL_COMMITTEE_SHARE_ROLE = 'JudicialCommittee';
+
 // Returns a shallow copy: this runs inside documentConverter.toFirestore on whatever object was
 // handed to setDoc, which is usually the live reactive document still bound to an open dialog.
 // Downgrading its enum instances to their `firebase` strings in place used to re-render that

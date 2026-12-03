@@ -5,6 +5,7 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { onCall, onDocumentWritten } from './sentry';
 import * as logger from 'firebase-functions/logger';
+import { onlyJudicialShareChanged } from './judicial-share';
 
 const globalFunctionOptions = { region: 'asia-east1' };
 const db = admin.firestore();
@@ -49,6 +50,8 @@ export const recordDocumentHistory = onDocumentWritten({ ...globalFunctionOption
   const afterData = after.data()!;
   const beforeData = before?.exists ? before.data()! : null;
   if (!meaningfulChange(beforeData, afterData)) return;
+  // shareJudicialDocuments adding the Judicial Committee to editorRoles is bookkeeping, not an edit.
+  if (onlyJudicialShareChanged(beforeData ?? undefined, afterData)) return;
 
   // NOTE: event.params values are URL-encoded in v2 Firestore triggers, so a Chinese doc ID
   // (建班…字第…號) arrives percent-encoded. Rebuilding the path from it via db.collection(...).doc(docId)
