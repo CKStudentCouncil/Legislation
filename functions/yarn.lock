@@ -2271,10 +2271,10 @@ https-proxy-agent@^7.0.1:
     agent-base "^7.0.2"
     debug "4"
 
-ical-generator@^11.1.3:
-  version "11.1.3"
-  resolved "https://registry.yarnpkg.com/ical-generator/-/ical-generator-11.1.3.tgz#f1b9ee392a490c89ca865c8f6d87c819d557b80c"
-  integrity sha512-Wim2JmodqbNtyXXKU8X8+2RFnm0NPfm/Ww6zXaTuOEa2Ui0ZlNzVrKGr8+1pfrW2ik66dfbqu6p9nRF1B9pA2g==
+ical-generator@^11.1.4:
+  version "11.1.4"
+  resolved "https://registry.yarnpkg.com/ical-generator/-/ical-generator-11.1.4.tgz#fa572f0fd3607cfa038c9464150512fb1736f803"
+  integrity sha512-mQRAdCWEroPJOG3j/xDom+AzG31bgplmGLIoGXG+mko26LB+80iexHsCnfoycvMldkaHMjW76E6aTFuGRG6JWQ==
 
 iconv-lite@^0.7.3, iconv-lite@~0.7.0:
   version "0.7.3"
