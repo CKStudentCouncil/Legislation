@@ -4,9 +4,9 @@ import { DocumentReference, FieldValue, GeoPoint, Timestamp } from 'firebase-adm
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { onCall, onDocumentWritten } from './sentry';
+import { globalFunctionOptions } from './options';
 import * as logger from 'firebase-functions/logger';
 
-const globalFunctionOptions = { region: 'asia-east1' };
 const db = admin.firestore();
 
 // Mirrors src/ts/utils.ts generateHistoryContentId — YYYYMMDD{counter} in UTC+8.

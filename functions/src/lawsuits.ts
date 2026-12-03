@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
 import { checkRole } from './auth';
 import { onCall, onDocumentWritten } from './sentry';
+import { globalFunctionOptions } from './options';
 import { DocumentType } from '../../src/ts/models';
 import { canNameDocument, isLawsuitKey } from '../../src/ts/shared-utils';
 
@@ -13,7 +14,6 @@ import { canNameDocument, isLawsuitKey } from '../../src/ts/shared-utils';
 // graph on every render. Instead every document of a thread carries `lawsuitRoot`, the key the walk would have ended at, and the page
 // reads a thread with one equality query. This file keeps that field right.
 
-const globalFunctionOptions = { region: 'asia-east1' };
 const db = admin.firestore();
 const documents = () => db.collection('documents');
 
