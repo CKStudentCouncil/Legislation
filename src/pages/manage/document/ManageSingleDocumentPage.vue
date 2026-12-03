@@ -133,7 +133,7 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
-  <DocumentDialog v-model="editing" :action="action" @canceled="action = null" @submit="update" />
+  <DocumentDialog v-model="editing" :action="action" :shareable="canManageCollaborators" @canceled="action = null" @submit="update" />
   <DocumentCollaboratorsDialog
     v-if="docu"
     v-model="managingCollaborators"

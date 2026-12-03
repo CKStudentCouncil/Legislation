@@ -37,7 +37,7 @@ export { listDocumentHistory } from './history';
 export { threadLawsuit, backfillLawsuitRoots } from './lawsuits';
 export { mcp } from './mcp';
 import { onlyLawsuitRootChanged } from './lawsuits';
-export { shareJudicialDocuments, backfillJudicialShare } from './judicial-share';
+export { backfillJudicialShare } from './judicial-share';
 import { onlyJudicialShareChanged } from './judicial-share';
 
 const globalFunctionOptions = { region: 'asia-east1' };
@@ -635,7 +635,7 @@ export const updateIdCache = onDocumentWritten({ ...globalFunctionOptions, docum
   if (type !== 'documents' && type !== 'legislation') throw new HttpsError('not-found', 'Type not found.');
   // threadLawsuit re-filing a thread is not a change to the page, so its lastmod and IndexNow stay as they were.
   if (type === 'documents' && onlyLawsuitRootChanged(event.data?.before.data(), event.data?.after.data())) return;
-  // Likewise shareJudicialDocuments stamping the Judicial Committee into editorRoles.
+  // Likewise backfillJudicialShare stamping the Judicial Committee into editorRoles.
   if (type === 'documents' && onlyJudicialShareChanged(event.data?.before.data(), event.data?.after.data())) return;
   const docId = utf8.decode(event.params.docId);
   let del = !event.data?.after.exists; // Check if it's a deletion

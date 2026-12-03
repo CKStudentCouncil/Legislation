@@ -84,10 +84,6 @@ export async function create(adding: models.Document, template = true) {
       adding.confidentiality = DocumentConfidentiality.Public;
       break;
   }
-  // Shared with the Judicial Committee from the start; shareJudicialDocuments does the same for every other write path.
-  if (adding.type.judicialCommitteeOnly && !(adding.editorRoles ?? []).includes(models.JUDICIAL_COMMITTEE_SHARE_ROLE)) {
-    adding.editorRoles = [...(adding.editorRoles ?? []), models.JUDICIAL_COMMITTEE_SHARE_ROLE];
-  }
   if (!adding.idNumber) adding.idNumber = await generateDocumentIdNumber(adding.fromSpecific, adding.type);
   Object.assign(adding, stamp());
   const id = adding.idPrefix + '第' + adding.idNumber + '號';

@@ -538,8 +538,8 @@ export class DocumentType {
   ) {}
 }
 
-// Documents only the Judicial Committee issues. Each one is shared, with edit permission, to every account holding
-// JUDICIAL_COMMITTEE_SHARE_ROLE (the shareJudicialDocuments trigger in functions/src/judicial-share.ts, and create() for new ones).
+// Documents only the Judicial Committee issues. DocumentDialog offers to share each one, with edit permission, to every account holding
+// JUDICIAL_COMMITTEE_SHARE_ROLE (ticked on a new one); backfillJudicialShare in functions/src/judicial-share.ts shares those that predate it.
 // Derived from the flag, so a new Judicial Committee type is covered without touching this.
 export const JUDICIAL_COMMITTEE_ONLY_TYPES: string[] = Object.values(DocumentType.VALUES)
   .filter((t) => t.judicialCommitteeOnly)

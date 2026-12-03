@@ -50,7 +50,7 @@ export const recordDocumentHistory = onDocumentWritten({ ...globalFunctionOption
   const afterData = after.data()!;
   const beforeData = before?.exists ? before.data()! : null;
   if (!meaningfulChange(beforeData, afterData)) return;
-  // shareJudicialDocuments adding the Judicial Committee to editorRoles is bookkeeping, not an edit.
+  // backfillJudicialShare adding the Judicial Committee to editorRoles is bookkeeping, not an edit.
   if (onlyJudicialShareChanged(beforeData ?? undefined, afterData)) return;
 
   // NOTE: event.params values are URL-encoded in v2 Firestore triggers, so a Chinese doc ID

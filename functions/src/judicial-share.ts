@@ -4,22 +4,20 @@ import type { DocumentData } from 'firebase-admin/firestore';
 import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
 import { checkRole } from './auth';
-import { NOT_FOUND } from './lawsuits';
-import { onCall, onDocumentWritten } from './sentry';
+import { onCall } from './sentry';
 import { JUDICIAL_COMMITTEE_ONLY_TYPES, JUDICIAL_COMMITTEE_SHARE_ROLE } from '../../src/ts/models';
 
-// Every document of a Judicial Committee type is shared, with edit permission, to accounts holding JUDICIAL_COMMITTEE_SHARE_ROLE, by
-// stamping it into editorRoles (firestore.rules grants editors read and update access; nothing in the rules had to change).
-// shareJudicialDocuments does it for every write path, including a later change of type; backfillJudicialShare for the documents that
-// predate it. An author who removes the entry in the collaborators dialog finds it back on the next write: that is intended.
+// A document of a Judicial Committee type is shared, with edit permission, to accounts holding JUDICIAL_COMMITTEE_SHARE_ROLE by stamping it
+// into editorRoles (firestore.rules grants editors read and update access; nothing in the rules had to change). DocumentDialog does it, with
+// the same write as the rest of the dialog, through a checkbox ticked on a new document; backfillJudicialShare does it for the documents
+// that predate that checkbox.
 
 const globalFunctionOptions = { region: 'asia-east1' };
 const db = admin.firestore();
 
 const isShared = (data: DocumentData | undefined) => Array.isArray(data?.editorRoles) && data.editorRoles.includes(JUDICIAL_COMMITTEE_SHARE_ROLE);
-const isJudicialCommitteeType = (data: DocumentData | undefined) => typeof data?.type === 'string' && JUDICIAL_COMMITTEE_ONLY_TYPES.includes(data.type);
 
-// True when a write changed nothing but adding the share role to editorRoles: bookkeeping by the trigger, not an edit of the document.
+// True when a write changed nothing but adding the share role to editorRoles: bookkeeping by the backfill, not an edit of the document.
 // recordDocumentHistory and updateIdCache use it to skip the write, as they do for lawsuitRoot.
 export function onlyJudicialShareChanged(before: DocumentData | undefined, after: DocumentData | undefined): boolean {
   if (!before || !after || isShared(before) || !isShared(after)) return false;
@@ -32,22 +30,7 @@ export function onlyJudicialShareChanged(before: DocumentData | undefined, after
   return isDeepStrictEqual([...roles(before), JUDICIAL_COMMITTEE_SHARE_ROLE], roles(after)) && isDeepStrictEqual(rest(before), rest(after));
 }
 
-export const shareJudicialDocuments = onDocumentWritten({ ...globalFunctionOptions, document: 'documents/{docId}' }, async (event) => {
-  const after = event.data?.after;
-  if (!after?.exists) return;
-  const data = after.data();
-  if (!isJudicialCommitteeType(data) || isShared(data)) return; // also what stops the run fired by this function's own write
-  // The snapshot's own ref, not event.params, which arrive percent-encoded (see recordDocumentHistory).
-  try {
-    await after.ref.update({ editorRoles: FieldValue.arrayUnion(JUDICIAL_COMMITTEE_SHARE_ROLE) });
-    logger.info('shareJudicialDocuments', { docId: after.ref.id });
-  } catch (e) {
-    // Deleted since the event fired, so there is nothing left to share.
-    if ((e as { code?: unknown }).code !== NOT_FOUND) throw e;
-  }
-});
-
-// Shares the documents written before shareJudicialDocuments existed.
+// Shares the documents written before DocumentDialog offered to.
 //
 // Deploy the functions first, so recordDocumentHistory and updateIdCache already ignore this write (otherwise each one archives a spurious
 // version and pings IndexNow), then call this. It only reads unless called with { dryRun: false }, and only writes documents that lack the
