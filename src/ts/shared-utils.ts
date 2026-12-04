@@ -53,3 +53,18 @@ export function isLawsuitKey(key: unknown): key is string {
 export function canNameDocument(key: string): boolean {
   return !key.includes('/') && key !== '.' && key !== '..' && !/^__[\s\S]*__$/.test(key);
 }
+
+// Where the list of laws on `/` and `/legislation` records when it last changed. updateIdCache writes it (Admin SDK); the SSR server reads it
+// with no credentials, to know whether the search result it kept is still the list (src/ts/search-state-cache.ts).
+//
+// It sits under `legislation/` because `match /legislation/{legislation=**}` already lets anyone read, so it needs no rule of its own. Its
+// parent, `_listing`, is never created as a document, and a query of the collection returns documents, not the paths above them, so nothing
+// that lists the laws (the app, the MCP server, buildIdCache) can mistake it for one. Do not give `_listing` a document of its own.
+export const LEGISLATION_LISTING_STAMP = { path: 'legislation/_listing/state/version', field: 'at' } as const;
+
+// Whether a write to a law changes what the list shows: the law appearing or disappearing, or a different name or category. Editing its
+// articles does not. `before` / `after` are the stored data, undefined where the law did not exist (or no longer does).
+export function listingChanged(before: Record<string, unknown> | undefined, after: Record<string, unknown> | undefined): boolean {
+  if (!before || !after) return before !== after;
+  return before.name !== after.name || before.category !== after.category;
+}

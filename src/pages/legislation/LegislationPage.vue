@@ -129,6 +129,7 @@
 import { matClose, matDraw, matEdit, matLink, matSearch, matVisibility } from '@quasar/extras/material-icons';
 import { icon } from 'src/ts/icons.ts';
 import { LegislationCategory } from 'src/ts/models.ts';
+import { rememberSearchState } from 'src/ts/search-state-cache.ts';
 import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'boot/algolia.ts';
 import { AisConfigure, AisHighlight, AisHits, AisInstantSearchSsr, AisMenu, AisPanel, AisSearchBox } from 'vue-instantsearch/vue3/es';
 import { computed, getCurrentInstance, inject, onBeforeMount, onBeforeUnmount, onServerPrefetch, onUnmounted, provide, ref, useSSRContext } from 'vue';
@@ -231,8 +232,14 @@ onBeforeMount(() => {
 });
 
 // Skipped in the clone: it renders this same setup(), so registering the hook there would
-// call findResultsState() again, and again, forever.
-if (!isAisResultsClone) {
+// call findResultsState() again, and again, forever. Skipped in the browser too, which never runs
+// a server prefetch: the condition lets the build drop the hook, and the server-renderer and
+// search-state-cache it pulls in, from the client chunk.
+if (import.meta.env.QUASAR_SERVER && !isAisResultsClone) {
+  // Taken here, in setup, not in the hook below: once that hook has awaited anything there is no component to find this request's Pinia
+  // through, and useStore() falls back to whichever one a request set last — another request's, when several render at once.
+  const algoliaStore = useAlgoliaStore();
+
   onServerPrefetch(async function () {
     try {
       const ctx = useSSRContext();
@@ -240,13 +247,22 @@ if (!isAisResultsClone) {
       // `component.$options`, which only exists on the public proxy. Passing the internal
       // instance made it clone an empty component that rendered nothing, registered no
       // widgets and always resolved with {}.
+      // Read now, before the first await: there is no current component after it.
+      const component = getCurrentInstance()!.proxy;
+      // The server renders the same empty query for everyone, and the crawlers that fetch `/` every few minutes made that one Algolia
+      // search per render, so the result is kept until the list of laws changes (see search-state-cache.ts).
       // Awaited so the results are hydrated onto `instantsearch` before this page renders,
       // and so the real state (not a pending Promise) is what gets serialized for the client.
-      const state = await instantsearch.findResultsState({
-        component: getCurrentInstance()!.proxy,
-        renderToString: (app: any) => renderToString(app, ctx),
-      });
-      useAlgoliaStore().setState(state);
+      const { state, searched } = await rememberSearchState(JSON.stringify(searchParameters.value), () =>
+        instantsearch.findResultsState({
+          component,
+          renderToString: (app: any) => renderToString(app, ctx),
+        }),
+      );
+      // findResultsState() hydrates the instance as it finishes. A state that was kept, or that another render was already fetching, never
+      // went through it, so this instance has to be told the results itself.
+      if (!searched) instantsearch.hydrate(state);
+      algoliaStore.setState(state);
     } catch (error) {
       console.error('Error during server-side rendering:', error);
     }

@@ -32,7 +32,7 @@ export { recordDocumentHistory, revertDocument } from './history';
 import { isLegacySteward } from './history';
 import * as utf8 from 'utf8';
 import { DocumentSpecificIdentity, DocumentType, User } from '../../src/ts/models';
-import { convertToChineseDay, getCurrentReign } from '../../src/ts/shared-utils';
+import { LEGISLATION_LISTING_STAMP, convertToChineseDay, getCurrentReign, listingChanged } from '../../src/ts/shared-utils';
 export { listDocumentHistory } from './history';
 export { threadLawsuit, backfillLawsuitRoots } from './lawsuits';
 export { mcp } from './mcp';
@@ -637,7 +637,16 @@ export const updateIdCache = onDocumentWritten({ ...globalFunctionOptions, docum
   if (type === 'documents' && !del && (!event.data?.after.data()!.published || event.data?.after.data()!.confidentiality !== 'Public'))
     // Reject non-public docs
     del = true;
-  await db.doc('settings/cache').update(new FieldPath(type, docId), del ? FieldValue.delete() : new Date().valueOf());
+  const writes: Promise<unknown>[] = [db.doc('settings/cache').update(new FieldPath(type, docId), del ? FieldValue.delete() : new Date().valueOf())];
+  // The SSR server keeps the search result behind the list on `/` and `/legislation` until this stamp moves, so a law appearing,
+  // disappearing or being renamed or recategorised must move it. Editing a law's articles does not change that list, so it does not.
+  if (type === 'legislation' && listingChanged(event.data?.before.data(), event.data?.after.data())) {
+    writes.push(db.doc(LEGISLATION_LISTING_STAMP.path).set({ [LEGISLATION_LISTING_STAMP.field]: FieldValue.serverTimestamp() }));
+  }
+  // Independent writes: let both finish whichever fails, so a failing sitemap cache never leaves the stamp unmoved or the other way round,
+  // then raise the first failure for the wrapper to report.
+  const failed = (await Promise.allSettled(writes)).find((write): write is PromiseRejectedResult => write.status === 'rejected');
+  if (failed) throw failed.reason;
   // Tell IndexNow about newly public/updated URLs (skip deletions / freshly-hidden docs).
   if (!del) {
     await pingIndexNow(type === 'documents' ? `/document/${docId}` : `/legislation/${docId}`);
