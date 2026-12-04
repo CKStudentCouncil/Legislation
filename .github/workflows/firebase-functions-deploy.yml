@@ -5,6 +5,14 @@ name: Deploy Cloud Functions (manual)
 # as the hosting/Cloud Run deploy.
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: >-
+          Also delete deployed functions that are no longer in the source (firebase deploy --force). Off by default: a non-interactive deploy
+          refuses to delete anything, and a rename or removal needs this on once. Leave it off otherwise, so a function dropped by accident
+          is never deleted silently.
+        type: boolean
+        default: false
 
 # Don't let two manual function deploys race each other.
 concurrency:
@@ -99,9 +107,14 @@ jobs:
 
       - name: Deploy functions
         # predeploy hooks (lint + tsc build) run automatically from firebase.json.
-        run: firebase deploy --only functions --project ${{ env.PROJECT_ID }} --non-interactive
+        # --force only when the run was started with the `force` input: see the note there.
+        run: |
+          flags=""
+          if [ "$FORCE" = "true" ]; then flags="--force"; fi
+          firebase deploy --only functions --project "$PROJECT_ID" --non-interactive $flags
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FORCE: ${{ inputs.force }}
 
       - name: Remove deploy service-account key
         if: always()

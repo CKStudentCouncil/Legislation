@@ -35,7 +35,7 @@ CI (`.github/workflows/`):
 - `firebase-hosting-merge.yml` — push to `main` (ignores `functions/**`): builds SPA + SSR, shuffles SSR assets into `dist/spa/ssr-assets`, deploys `dist/spa` to Hosting *and* builds/pushes the SSR Docker image (`Dockerfile`: `node:24-alpine`, runs `dist/ssr/index.js`) to Cloud Run.
 - `firebase-hosting-pull-request.yml` — PRs: build-only smoke test, no preview deploy.
 - `firebase-functions-pull-request.yml` — PRs touching `functions/**` **or `src/ts/models.ts` or `src/ts/shared-utils.ts`** (see shared contract below). Build + lint only; it deploys nothing.
-- `firebase-functions-deploy.yml` — the **only** way Functions are deployed, and only by **manual dispatch** (`workflow_dispatch`): Actions → *Deploy Cloud Functions (manual)* → *Run workflow*, choosing the branch (or `gh workflow run firebase-functions-deploy.yml --ref <branch>`). Nothing deploys Functions automatically, and nobody deploys them from a laptop — see *Functions deploy and `credential.json`* below.
+- `firebase-functions-deploy.yml` — the **only** way Functions are deployed, and only by **manual dispatch** (`workflow_dispatch`): Actions → *Deploy Cloud Functions (manual)* → *Run workflow*, choosing the branch (or `gh workflow run firebase-functions-deploy.yml --ref <branch>`). Its `force` input (`-f force=true`) adds `--force` so the deploy may **delete** functions that are no longer in the source; a non-interactive deploy refuses to otherwise. Needed once after a function is renamed or removed, and off otherwise. Nothing deploys Functions automatically, and nobody deploys them from a laptop — see *Functions deploy and `credential.json`* below.
 
 ## Architecture
 
