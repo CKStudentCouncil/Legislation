@@ -27,6 +27,27 @@ function isRouteNotFoundError(err: unknown): err is SsrRenderRouteNotFoundError 
  */
 const CANONICAL_QUERYLESS_PATHS = new Set(['/', '/legislation', '/legislation/']);
 
+/**
+ * How long the CDN may serve a rendered page before it asks for a fresh one (s-maxage, seconds).
+ *
+ * Nothing purges the CDN: a change reaches a page only when its cached copy expires, and each expiry costs a render and the Firestore
+ * reads behind it. A page for ONE law or ONE document (`/legislation/:id`, `/document/:id`) is what crawlers walk in full (1,300 URLs) and
+ * what changes least, so it keeps its copy longer. Lists and everything else stay at ten minutes: they change whenever anything is
+ * published.
+ *
+ * The cost of the longer time is the time it takes a correction, or the withdrawal of a document, to reach the server-rendered copy of
+ * its page. Withdrawing a document is the case to keep in mind: the copy can be served for this long, plus what stale-while-revalidate
+ * adds, after it was unpublished. (A page the server finds nothing for is a 404, which is never cached.)
+ */
+const SINGLE_PAGE_PATH = /^\/(legislation|document)\/[^/]+$/;
+const SINGLE_PAGE_TTL_S = 3600;
+const DEFAULT_TTL_S = 600;
+
+function edgeTtl(path: string): number {
+  // /document/judicial is the judicial index, a list, though it looks like a single segment.
+  return SINGLE_PAGE_PATH.test(path) && path !== '/document/judicial' ? SINGLE_PAGE_TTL_S : DEFAULT_TTL_S;
+}
+
 // This middleware should execute as last one
 // since it captures everything and tries to
 // render the page with Vue
@@ -55,11 +76,11 @@ export default defineSsrMiddleware(({ app, resolve, render, serve }) => {
 
       // Cache successfully-rendered pages at the Firebase Hosting CDN (honors
       // s-maxage) so crawlers and repeat visitors don't trigger a cold Cloud Run
-      // render + Firestore read every time. Content is invalidated on write via
-      // the updateIdCache Firestore trigger, so a short s-maxage + SWR is safe.
+      // render + Firestore read every time. Nothing purges it: a change shows when
+      // the copy expires (see edgeTtl for how long that is).
       // Not-found pages (statusCode 404, set in onServerPrefetch) are left uncached.
       if (res.statusCode === 200) {
-        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
+        res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${edgeTtl(req.path)}, stale-while-revalidate=86400`);
       }
       // now let's send the rendered html to the client
       res.send(html);
