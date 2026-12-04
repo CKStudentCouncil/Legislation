@@ -33,7 +33,8 @@ const MAX_AGE_MS = 60 * 60_000;
 const SETTLE_MS = 2 * 60_000;
 
 // How long one read of the stamp answers for: a burst of renders makes one read, and a change reaches this instance within this long.
-const STAMP_CHECK_MS = 5_000;
+// Half a minute is invisible next to the ten minutes the CDN holds the page (render.ts), and a busy instance reads the stamp a sixth as often.
+const STAMP_CHECK_MS = 30_000;
 // A render must not wait on Firestore for long: past this the stamp is unknown and the render searches.
 const STAMP_TIMEOUT_MS = 1_500;
 
