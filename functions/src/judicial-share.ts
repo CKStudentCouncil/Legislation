@@ -4,6 +4,7 @@ import type { DocumentData } from 'firebase-admin/firestore';
 import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
 import { checkRole } from './auth';
+import { globalFunctionOptions } from './options';
 import { onCall } from './sentry';
 import { JUDICIAL_COMMITTEE_ONLY_TYPES, JUDICIAL_COMMITTEE_SHARE_ROLE } from '../../src/ts/models';
 
@@ -12,7 +13,6 @@ import { JUDICIAL_COMMITTEE_ONLY_TYPES, JUDICIAL_COMMITTEE_SHARE_ROLE } from '..
 // the same write as the rest of the dialog, through a checkbox ticked on a new document; backfillJudicialShare does it for the documents
 // that predate that checkbox.
 
-const globalFunctionOptions = { region: 'asia-east1' };
 const db = admin.firestore();
 
 const isShared = (data: DocumentData | undefined) => Array.isArray(data?.editorRoles) && data.editorRoles.includes(JUDICIAL_COMMITTEE_SHARE_ROLE);
