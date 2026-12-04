@@ -37,7 +37,7 @@ const IGNORED_FIELDS = new Set(['read', 'lastEditedAt', 'lastEditedBy', 'revertS
 // an orderBy on it. Older documents simply do not have the field, and backfillDocumentPublishedAt adds the null: no edit, so no version.
 const NULL_WHEN_ABSENT = new Set(['publishedAt']);
 
-function meaningfulChange(before: any, after: any): boolean {
+export function meaningfulChange(before: any, after: any): boolean {
   if (!before) return true;
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   for (const k of keys) {

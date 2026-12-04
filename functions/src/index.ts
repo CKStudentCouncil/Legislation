@@ -10,6 +10,7 @@
 import * as admin from 'firebase-admin';
 admin.initializeApp(); // This must run before everything else
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
+import type { DocumentData } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError } from 'firebase-functions/https';
 import type { Change, DocumentSnapshot, FirestoreEvent } from 'firebase-functions/firestore';
 // Trigger wrappers, not the raw firebase-functions ones: same signatures, plus Sentry
@@ -30,7 +31,7 @@ import { createGzip } from 'zlib';
 import * as https from 'https';
 export { submitAmendmentRequest, resolveAmendmentRequest } from './amendments';
 export { recordDocumentHistory, revertDocument } from './history';
-import { isLegacySteward } from './history';
+import { isLegacySteward, meaningfulChange } from './history';
 import * as utf8 from 'utf8';
 import { DocumentSpecificIdentity, DocumentType, User } from '../../src/ts/models';
 import { LEGISLATION_LISTING_STAMP, convertToChineseDay, getCurrentReign, listingChanged } from '../../src/ts/shared-utils';
@@ -633,17 +634,27 @@ type WriteEvent = FirestoreEvent<Change<DocumentSnapshot> | undefined, { docId: 
 // One trigger per collection, not one on '{type}/{docId}'. That wildcard also matched settings/cache, which this very function writes, so every
 // run started a second one that did nothing but throw 'not found', and every edit of settings/mailingList and amendmentRequests/* started one too.
 async function refreshIdCache(type: 'documents' | 'legislation', event: WriteEvent) {
-  // threadLawsuit re-filing a thread is not a change to the page, so its lastmod and IndexNow stay as they were.
-  if (type === 'documents' && onlyLawsuitRootChanged(event.data?.before.data(), event.data?.after.data())) return;
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  // What the sitemap lists and the public site shows: published and Public, the same filter as buildIdCache.
+  const isPublic = (data: DocumentData | undefined) => !!data && !!data.published && data.confidentiality === 'Public';
+  if (type === 'documents') {
+    // threadLawsuit re-filing a thread is not a change to the page, so its lastmod and IndexNow stay as they were.
+    if (onlyLawsuitRootChanged(before, after)) return;
+    // A document that was not listed and is not now (every save of a draft or a confidential document) has nothing to add to the cache or
+    // take out of it. This used to delete a field that was never there, on every save.
+    if (!isPublic(before) && !isPublic(after)) return;
+    // Still public and changed only in what recordDocumentHistory ignores (read, lastEdited…): the page is the same, so its lastmod stays and
+    // IndexNow is not told of an edit that was not one.
+    if (isPublic(before) && isPublic(after) && !meaningfulChange(before, after)) return;
+  }
   const docId = utf8.decode(event.params.docId);
-  let del = !event.data?.after.exists; // Check if it's a deletion
-  if (type === 'documents' && !del && (!event.data?.after.data()!.published || event.data?.after.data()!.confidentiality !== 'Public'))
-    // Reject non-public docs
-    del = true;
+  // Removed from the cache: a deletion, or (documents only) a document that is no longer public.
+  const del = type === 'documents' ? !isPublic(after) : !event.data?.after.exists;
   const writes: Promise<unknown>[] = [db.doc('settings/cache').update(new FieldPath(type, docId), del ? FieldValue.delete() : new Date().valueOf())];
   // The SSR server keeps the search result behind the list on `/` and `/legislation` until this stamp moves, so a law appearing,
   // disappearing or being renamed or recategorised must move it. Editing a law's articles does not change that list, so it does not.
-  if (type === 'legislation' && listingChanged(event.data?.before.data(), event.data?.after.data())) {
+  if (type === 'legislation' && listingChanged(before, after)) {
     writes.push(db.doc(LEGISLATION_LISTING_STAMP.path).set({ [LEGISLATION_LISTING_STAMP.field]: FieldValue.serverTimestamp() }));
   }
   // Independent writes: let both finish whichever fails, so a failing sitemap cache never leaves the stamp unmoved or the other way round,
