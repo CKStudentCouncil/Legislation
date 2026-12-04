@@ -85,7 +85,9 @@ const reign = ref<null | string>(null);
 const reignInput = ref();
 const reignValid = computed(() => reignInput.value?.hasError === false || step.value === 2);
 const q = ref<any>(null);
-const options = useCollection(q);
+// Once per search: a live listener on a reign's 啟字 list would stay open, and be re-read whole when its stream resumed, for as long as the
+// reader stays on this page.
+const options = useCollection(q, { once: true });
 const sortedOptions = computed(() => orderBy(options.value, ['idNumber'], ['asc']));
 
 const courtTypeOptions = ['憲章法庭', '一般法庭'];

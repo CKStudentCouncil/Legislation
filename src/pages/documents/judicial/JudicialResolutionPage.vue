@@ -114,7 +114,11 @@ const q = query(
   where('published', '==', true),
 );
 
-const docs = useCollection(q);
+// Read once, not listened to. The browser used to hold a live listener on every published 決議文 for as long as the tab was open, and a
+// listener re-reads the whole collection each time its stream is dropped and resumed after a while (a backgrounded phone tab, say). The server
+// render already reads once the same way (vuefire forces it there). The browser still needs the documents itself to filter them and to hydrate
+// the list the server rendered; sending them in the page state too would add roughly what the page's HTML already weighs.
+const docs = useCollection(q, { once: true });
 
 const loading = computed(() => docs.value === undefined);
 
