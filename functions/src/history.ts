@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as admin from 'firebase-admin';
-import { DocumentReference, FieldValue, GeoPoint, Timestamp } from 'firebase-admin/firestore';
+import { DocumentReference, FieldPath, FieldValue, GeoPoint, Timestamp } from 'firebase-admin/firestore';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { onCall, onDocumentWritten } from './sentry';
@@ -9,17 +9,25 @@ import * as logger from 'firebase-functions/logger';
 
 const db = admin.firestore();
 
-// Mirrors src/ts/utils.ts generateHistoryContentId — YYYYMMDD{counter} in UTC+8.
-function generateHistoryContentId(refDate: Date, existingIds: string[]): string {
+// The YYYYMMDD (UTC+8) every version ID of that day starts with. Mirrors src/ts/utils.ts generateHistoryContentId.
+function historyDatePrefix(refDate: Date): string {
   const utc8 = new Date(refDate.getTime() + 8 * 60 * 60 * 1000);
   const year = utc8.getUTCFullYear().toString();
   const month = (utc8.getUTCMonth() + 1).toString().padStart(2, '0');
   const day = utc8.getUTCDate().toString().padStart(2, '0');
-  const dateStr = year + month + day;
+  return year + month + day;
+}
+
+// YYYYMMDD{counter}: the first counter, from 1, that `existingIds` (those of the same day are enough) does not hold.
+function generateHistoryContentId(refDate: Date, existingIds: string[]): string {
+  const dateStr = historyDatePrefix(refDate);
   let counter = 1;
   while (existingIds.includes(dateStr + counter)) counter++;
   return dateStr + counter;
 }
+
+// gRPC ALREADY_EXISTS, which create() answers when another run took the ID first.
+const ALREADY_EXISTS = 6;
 
 // Fields that, when changed alone, should NOT create a new history version. lawsuitRoot is the threadLawsuit trigger's bookkeeping
 // (functions/src/lawsuits.ts), rewritten whenever another document of the thread moves, so it is never an edit of this one.
@@ -57,21 +65,40 @@ export const recordDocumentHistory = onDocumentWritten({ ...globalFunctionOption
   const docRef = after.ref;
   const docId = docRef.id;
   const historyCol = docRef.collection('history');
-  const existing = await historyCol.orderBy('editedAt', 'desc').get();
-  const existingIds = existing.docs.map((d) => d.id);
-  const parentVersionId = existing.docs[0]?.id;
-  const versionId = generateHistoryContentId(new Date(), existingIds);
+  // Only two things are needed of the existing history, and neither is the history: the newest entry (the parent), and which IDs today
+  // already uses. This used to read every entry, snapshots and all, so the cost of an edit grew with each one before it. select() with no
+  // field names returns the IDs alone.
+  const now = new Date();
+  const today = historyDatePrefix(now);
+  const [newest, sameDay] = await Promise.all([
+    historyCol.orderBy('editedAt', 'desc').limit(1).select().get(),
+    historyCol.where(FieldPath.documentId(), '>=', today).where(FieldPath.documentId(), '<', today + '').select().get(),
+  ]);
+  const parentVersionId = newest.docs[0]?.id;
+  const existingIds = sameDay.docs.map((d) => d.id);
   const changeType = !beforeData ? 'create' : afterData.revertSource ? 'revert' : 'update';
 
-  const entry: any = {
-    versionId,
-    snapshot: afterData,
-    editedAt: FieldValue.serverTimestamp(),
-    editedBy: afterData.lastEditedBy ?? { email: null, uid: null, name: null },
-    changeType,
-  };
-  if (parentVersionId) entry.parentVersionId = parentVersionId;
-  await historyCol.doc(versionId).set(entry);
+  // create(), not set(): two runs for the same document at once (a write racing the trigger it fired) would otherwise pick the same ID and
+  // the second would overwrite the first's version. The loser takes the next counter.
+  let versionId: string;
+  for (let attempt = 0; ; attempt++) {
+    versionId = generateHistoryContentId(now, existingIds);
+    const entry: any = {
+      versionId,
+      snapshot: afterData,
+      editedAt: FieldValue.serverTimestamp(),
+      editedBy: afterData.lastEditedBy ?? { email: null, uid: null, name: null },
+      changeType,
+    };
+    if (parentVersionId) entry.parentVersionId = parentVersionId;
+    try {
+      await historyCol.doc(versionId).create(entry);
+      break;
+    } catch (e) {
+      if ((e as { code?: unknown }).code !== ALREADY_EXISTS || attempt >= 5) throw e;
+      existingIds.push(versionId);
+    }
+  }
   logger.info('Recorded document history', { docId, versionId, changeType });
 
   // Clear the revertSource marker so subsequent normal edits aren't mislabeled. This write only
