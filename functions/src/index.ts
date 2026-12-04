@@ -11,6 +11,7 @@ import * as admin from 'firebase-admin';
 admin.initializeApp(); // This must run before everything else
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError } from 'firebase-functions/https';
+import type { Change, DocumentSnapshot, FirestoreEvent } from 'firebase-functions/firestore';
 // Trigger wrappers, not the raw firebase-functions ones: same signatures, plus Sentry
 // reporting of anything a handler throws. See ./sentry.
 import { onCall, onDocumentWritten, onRequest } from './sentry';
@@ -627,9 +628,11 @@ function pingIndexNow(path: string): Promise<void> {
   });
 }
 
-export const updateIdCache = onDocumentWritten({ ...globalFunctionOptions, document: '{type}/{docId}' }, async (event) => {
-  const type = event.params.type;
-  if (type !== 'documents' && type !== 'legislation') throw new HttpsError('not-found', 'Type not found.');
+type WriteEvent = FirestoreEvent<Change<DocumentSnapshot> | undefined, { docId: string }>;
+
+// One trigger per collection, not one on '{type}/{docId}'. That wildcard also matched settings/cache, which this very function writes, so every
+// run started a second one that did nothing but throw 'not found', and every edit of settings/mailingList and amendmentRequests/* started one too.
+async function refreshIdCache(type: 'documents' | 'legislation', event: WriteEvent) {
   // threadLawsuit re-filing a thread is not a change to the page, so its lastmod and IndexNow stay as they were.
   if (type === 'documents' && onlyLawsuitRootChanged(event.data?.before.data(), event.data?.after.data())) return;
   const docId = utf8.decode(event.params.docId);
@@ -651,4 +654,12 @@ export const updateIdCache = onDocumentWritten({ ...globalFunctionOptions, docum
   if (!del) {
     await pingIndexNow(type === 'documents' ? `/document/${docId}` : `/legislation/${docId}`);
   }
-});
+}
+
+export const updateDocumentIdCache = onDocumentWritten({ ...globalFunctionOptions, document: 'documents/{docId}' }, (event) =>
+  refreshIdCache('documents', event),
+);
+
+export const updateLegislationIdCache = onDocumentWritten({ ...globalFunctionOptions, document: 'legislation/{docId}' }, (event) =>
+  refreshIdCache('legislation', event),
+);
