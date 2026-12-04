@@ -3,15 +3,15 @@
     <ais-instant-search-ssr :insights="true" :search-client="searchClient" index-name="legislation">
       <ais-configure v-bind="searchParameters" />
       <q-no-ssr>
-        <ais-search-box>
-          <template v-slot="{ currentRefinement, isSearchStalled, refine }">
+        <ais-search-box :query-hook="searchQueryHook">
+          <template v-slot="{ isSearchStalled, refine }">
             <q-input
-              :model-value="currentRefinement"
+              :model-value="typed"
               placeholder="以關鍵字搜尋法律"
               type="search"
               @update:model-value="
-                query = String($event ?? '');
-                refine($event);
+                typed = String($event ?? '');
+                refine(typed);
               "
             >
               <template v-slot:prepend>
@@ -21,7 +21,7 @@
                 <q-icon
                   :name="matClose"
                   @click="
-                    query = '';
+                    typed = '';
                     refine('');
                   "
                 />
@@ -142,10 +142,34 @@ import { useAlgoliaStore } from 'stores/algolia.ts';
 
 const selected = ref('');
 
-// The current search box text. Always '' during SSR — the search box lives inside
+// The text last SEARCHED for. Always '' during SSR — the search box lives inside
 // <q-no-ssr>, and this page reads nothing from the URL query — so the server render always
-// takes the narrow branch of searchParameters below.
+// takes the narrow branch of searchParameters below. It moves with the search, not with the
+// keystroke (see searchQueryHook), so that the parameters below and the query reach Algolia together.
 const query = ref('');
+
+// What the box shows. Kept apart from `query` because the search is delayed and the box must not be:
+// a box bound to the connector's currentRefinement would not change until the search ran, and a
+// controlled input that lags its own typing drops characters and cuts an IME composition short.
+const typed = ref('');
+
+// Every keystroke used to be an Algolia search request, so typing a word was one request per letter.
+// The search now waits for a pause in typing. Clearing the box searches at once, since the list it
+// goes back to is the one already on the page. Debounced here and not with QInput's `debounce`,
+// which breaks IME input (see src/boot/ime-composition.ts): the box above is not delayed, only the
+// search is. A stable function: vue-instantsearch rebuilds the widget when the hook changes.
+const SEARCH_DELAY_MS = 300;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+function searchQueryHook(text: string, search: (text: string) => void) {
+  clearTimeout(searchTimer);
+  const run = () => {
+    query.value = text;
+    search(text);
+  };
+  if (text === '') run();
+  else searchTimer = setTimeout(run, SEARCH_DELAY_MS);
+}
+onBeforeUnmount(() => clearTimeout(searchTimer));
 
 /**
  * What Algolia is allowed to put in each hit. Without this the index defaults apply, and
