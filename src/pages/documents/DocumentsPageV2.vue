@@ -134,8 +134,8 @@ import { DocumentConfidentiality, DocumentGeneralIdentity, DocumentSpecificIdent
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { useDocumentStore } from 'stores/document.ts';
 import { itemListJsonLd, ldJsonScript, SITE } from 'src/ts/structured-data.ts';
-import { getCountFromServer, getDocs, limit, orderBy, query, startAfter, where, or, and } from 'firebase/firestore';
-import type { QueryDocumentSnapshot } from 'firebase/firestore';
+import { doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, startAfter, where, or, and } from 'firebase/firestore';
+import type { DocumentReference, DocumentSnapshot } from 'firebase/firestore';
 import { isReign, optionalDate, parseDateInput } from 'src/ts/checks.ts';
 import { useMeta } from 'quasar';
 import { loggedInUser, useCurrentClaims } from 'src/ts/auth.ts';
@@ -453,7 +453,10 @@ const q = computed(() => {
     return query(documentsCollection(), ...orderBys);
   }
 });
-const lastVisibleDoc = ref(undefined) as Ref<QueryDocumentSnapshot<Document | null> | undefined>;
+const lastVisibleDoc = ref(undefined) as Ref<DocumentSnapshot<Document | null> | undefined>;
+// Set only on the default public index, whose first page the server rendered: the last document of that page. The page's data came with the
+// HTML, so only its cursor is missing, and one read of that document (loadMore) gives it, where reading the page again costs ten.
+let seedCursorRef: DocumentReference<Document | null> | undefined;
 const totalDocs = ref(0);
 const scroll = ref();
 const paginatedQ = computed(() => {
@@ -478,6 +481,7 @@ const updateTotal = async () => {
   const request = ++latestTotalRequest;
   try {
     lastVisibleDoc.value = undefined;
+    seedCursorRef = undefined; // the seeded page is not this query's
     Object.keys(allDocs).forEach((k) => delete allDocs[k]);
     const total = (await getCountFromServer(q.value)).data().count;
     if (unmounted || request !== latestTotalRequest) return;
@@ -548,6 +552,16 @@ async function loadMore(i: number, done: (stop?: boolean) => void) {
   } else {
     searching.value = true;
     try {
+      if (seedCursorRef) {
+        // The page the server rendered is already shown, so continue after its last document instead of reading that page again. The cursor
+        // is a snapshot, so it orders exactly as the query does. A read that fails, or finds the document gone, just falls back to the first
+        // page again (allDocs is keyed by id, so that is harmless), and a filter changed meanwhile has already dropped the cursor.
+        const cursorRef = seedCursorRef;
+        seedCursorRef = undefined;
+        const request = latestTotalRequest;
+        const cursor = await getDoc(cursorRef).catch(() => undefined);
+        if (cursor?.exists() && request === latestTotalRequest) lastVisibleDoc.value = cursor;
+      }
       const docs = await getDocs(paginatedQ.value);
       docs.forEach((doc) => {
         allDocs[doc.id] = doc.data() as Document;
@@ -578,13 +592,14 @@ function choosePublished() {
 
 // On the default public index the first page was SSR-prefetched into the store; seed the
 // visible list + total from it so it renders server-side and hydrates without a flash. The
-// client infinite scroll then re-fetches page 1 (idempotent — keyed by doc id) and continues.
+// client infinite scroll then continues after that page's last document (see seedCursorRef).
 // Any active filter falls back to the live count query + client-side load (as before).
 const hasActiveFilters = Object.keys(route.query).some((k) => FILTER_QUERY_KEYS.has(k));
 const seededFromSSR = showCrawlIndex && !hasActiveFilters && documentStore.getPublicList.length > 0;
 if (seededFromSSR) {
   documentStore.getPublicList.forEach((d) => (allDocs[d.getFullId()] = d));
   totalDocs.value = documentStore.publicListTotal;
+  if (documentStore.publicListLastId) seedCursorRef = doc(documentsCollection(), documentStore.publicListLastId);
 } else if (!import.meta.env.QUASAR_SERVER) {
   void updateTotal();
 }

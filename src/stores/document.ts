@@ -103,6 +103,9 @@ interface DocumentState {
   publicList: models.Document[];
   // Total count matching the default public query (the "共 N 件" figure).
   publicListTotal: number;
+  // The Firestore key of the last document of publicList (the data itself does not carry it), so the browser can continue the list after it
+  // instead of reading the first page again.
+  publicListLastId: string | null;
   // Per-prosecution document threads for SSR-rendered judicial lawsuit pages, filed by lawsuitSlot().
   lawsuits: Record<string, LawsuitThread>;
 }
@@ -112,6 +115,7 @@ export const useDocumentStore = defineStore('document', {
     document: {},
     publicList: [],
     publicListTotal: 0,
+    publicListLastId: null,
     lawsuits: {},
   }),
   getters: {
@@ -164,6 +168,7 @@ export const useDocumentStore = defineStore('document', {
       );
       const [snap, count] = await readWithRetry(() => Promise.all([getDocs(query(base, limit(10))), getCountFromServer(base)]));
       this.publicList = snap.docs.map((d) => d.data() as models.Document);
+      this.publicListLastId = snap.docs.at(-1)?.id ?? null;
       this.publicListTotal = count.data().count;
       return this.getPublicList;
     },
