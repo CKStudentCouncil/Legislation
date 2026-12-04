@@ -27,6 +27,16 @@ const MAX_CHAIN = 32;
 // Documents re-filed after one write before the rest are left for the backfill. Real threads are a few dozen.
 const MAX_FOLLOWERS = 500;
 
+// The judicial types: the same test the MCP server's isJudicial and the app's DocumentRenderer make (a Court… or JudicialCommittee… type).
+const isJudicialType = (type: unknown): boolean => typeof type === 'string' && (type.startsWith('Court') || type.startsWith('JudicialCommittee'));
+
+// Whether a document can have anything to do with a thread: it is a judicial document, or it already points somewhere or carries a root.
+// Everything a prosecutionId can name is a judicial document (a 啟字, a 上字, a case number), so an ordinary 公文 that none of this holds of
+// is in no thread and heads none, and threading it costs reads (the followers query, the node, the "does anything point here" query) to
+// learn nothing. backfillLawsuitRoots checks every document regardless, so a document this skips wrongly is found by the next run of it.
+const mayBeThreaded = (node: Node | null): boolean =>
+  !!node && (isJudicialType(node.type) || isLawsuitKey(node.prosecutionId) || isLawsuitKey(node.lawsuitRoot));
+
 // What threading reads of a document. Stored values are whatever their author wrote, so nothing here is trusted to be a string.
 interface Node {
   prosecutionId?: unknown;
@@ -176,6 +186,7 @@ export const threadLawsuit = onDocumentWritten({ ...globalFunctionOptions, docum
   // The snapshot's own ref, not event.params, which arrive percent-encoded (see recordDocumentHistory).
   const id = (after ?? before)?.ref.id;
   if (!id) return;
+  if (!mayBeThreaded(b) && !mayBeThreaded(a)) return;
   const moved = !b !== !a || b?.prosecutionId !== a?.prosecutionId;
   if (!moved && b?.type === a?.type && b?.lawsuitRoot === a?.lawsuitRoot) return;
 
