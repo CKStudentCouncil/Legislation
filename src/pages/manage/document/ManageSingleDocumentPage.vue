@@ -150,12 +150,13 @@ import { useRoute, useRouter } from 'vue-router';
 import type { Attachment } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { arrayRemove, arrayUnion, deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { date, Loading, useQuasar } from 'quasar';
+import { date, Dialog, Loading, useQuasar } from 'quasar';
 import JSConfetti from 'js-confetti';
 import ProEditor from 'components/ProEditor.vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import DocumentDialog from 'components/DocumentDialog.vue';
 import type * as models from 'src/ts/models';
+import { JUDICIAL_COMMITTEE_SHARE_ROLE } from 'src/ts/models';
 import AttachmentUploader from 'components/AttachmentUploader.vue';
 import ListEditor from 'components/ListEditor.vue';
 import { VueDraggable } from 'vue-draggable-plus';
@@ -210,6 +211,24 @@ const canOwnDoc = computed(() => isAuthor.value); // owner-only actions (transfe
 // A rename creates the doc under its new ID, owned by the caller, then deletes the old one.
 const canRename = computed(() => isAuthor.value || isLegacySteward.value);
 const managingCollaborators = ref(false);
+
+// A Judicial Committee document created from a template never went through DocumentDialog and its share checkbox, so the template page sends
+// it here with ?askShare and the question is asked once the document has loaded. The write changes editorRoles alone (no stamp()), which
+// recordDocumentHistory and updateIdCache treat as bookkeeping (onlyJudicialShareChanged).
+watch(docu, (d) => {
+  if (!d || route.query.askShare === undefined) return;
+  void router.replace({ query: { ...route.query, askShare: undefined } });
+  if (!d.type?.judicialCommitteeOnly || !canManageCollaborators.value || (d.editorRoles ?? []).includes(JUDICIAL_COMMITTEE_SHARE_ROLE)) return;
+  const target = doc(documentsCollection(), (d as any).id);
+  Dialog.create({ title: '共用公文', message: '是否提供評議委員會共編權限？', cancel: true, persistent: true }).onOk(async () => {
+    try {
+      await updateDoc(target, { editorRoles: arrayUnion(JUDICIAL_COMMITTEE_SHARE_ROLE) });
+      notifySuccess('已提供評議委員會共編權限');
+    } catch (e) {
+      notifyError('共用失敗', e);
+    }
+  });
+});
 const showHistory = ref(false);
 
 const content = ref('');
