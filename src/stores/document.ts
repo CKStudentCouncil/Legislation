@@ -18,6 +18,20 @@ export interface LawsuitThread {
   reader: string | null | undefined;
   // Built by the server render. That is anonymous too, but it can reach the browser as a CDN copy up to a day old.
   server: boolean;
+  // When it was read, in ms since the epoch by the clock of whoever read it (the server's, for a server-built one).
+  builtAt: number;
+}
+
+// How old a thread the server rendered may be and still stand in, for an anonymous reader, for the one their browser would read itself.
+// The server reads as nobody and so does an anonymous browser, so the two threads can differ only by what changed in between; the
+// CDN holds a page for ten minutes (s-maxage) before it is refreshed, so within this a copy is as fresh as the page itself is meant to be.
+// Older than this, it may be one of the day-old copies served while the CDN refreshes, and the browser reads again.
+const SERVER_THREAD_FRESH_MS = 15 * 60_000;
+
+function isFreshServerThread(thread: LawsuitThread): boolean {
+  const age = Date.now() - thread.builtAt;
+  // A negative age is a browser clock behind the server's: nothing can be said of the copy then, so it is not trusted.
+  return age >= 0 && age < SERVER_THREAD_FRESH_MS;
 }
 
 /**
@@ -182,8 +196,14 @@ export const useDocumentStore = defineStore('document', {
       const readAs = server ? null : reader;
       const cached = this.lawsuits[lawsuitSlot(id)];
       if (cached && cached.server === server && readAs !== undefined && cached.reader === readAs) return this.getLawsuit(id)!;
+      // An anonymous reader's browser and the server read under the same rules, so a thread the server built a moment ago is the one the
+      // browser would read: it does not read every visitor's thread again (one read per document of it, for each visit). Not for a signed-in
+      // reader, who may see more than the server could; not for an empty thread, which is cheap to check and the case a new filing changes.
+      if (cached && !server && cached.server && readAs === null && cached.docs.length > 0 && isFreshServerThread(cached)) {
+        return this.getLawsuit(id)!;
+      }
       const docs = isLawsuitKey(id) ? await readLawsuit(id, readAs) : [];
-      this.lawsuits[lawsuitSlot(id)] = { docs, reader: readAs, server };
+      this.lawsuits[lawsuitSlot(id)] = { docs, reader: readAs, server, builtAt: Date.now() };
       return this.getLawsuit(id)!;
     },
   },
