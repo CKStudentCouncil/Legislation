@@ -3,8 +3,9 @@ import * as admin from 'firebase-admin';
 import { DocumentReference, FieldPath, FieldValue, GeoPoint, Timestamp } from 'firebase-admin/firestore';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
-import { onCall, onDocumentWritten } from './sentry';
+import { onCall } from './sentry';
 import { globalFunctionOptions } from './options';
+import type { WriteEvent } from './write-event';
 import * as logger from 'firebase-functions/logger';
 
 const db = admin.firestore();
@@ -50,7 +51,8 @@ export function meaningfulChange(before: any, after: any): boolean {
 
 // Server-side, tamper-proof edit history. Archives the committed document snapshot on every
 // meaningful write. Editor identity comes from the rules-validated lastEditedBy field.
-export const recordDocumentHistory = onDocumentWritten({ ...globalFunctionOptions, document: 'documents/{docId}' }, async (event) => {
+// (Run by the recordDocumentHistory trigger in index.ts, alongside the ID cache and the lawsuit threading.)
+export async function recordHistory(event: WriteEvent): Promise<void> {
   const after = event.data?.after;
   if (!after?.exists) return; // deletion — nothing to archive
   const before = event.data?.before;
@@ -106,7 +108,7 @@ export const recordDocumentHistory = onDocumentWritten({ ...globalFunctionOption
   if (changeType === 'revert' && afterData.revertSource) {
     await after.ref.update({ revertSource: FieldValue.delete() });
   }
-});
+}
 
 // Mirrors isLegacySteward() in firestore.rules: only council leadership may maintain an unowned (legacy)
 // document, and only one they can already read. Callers check the author/editor/manager tiers themselves,

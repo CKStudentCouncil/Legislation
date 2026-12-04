@@ -437,7 +437,7 @@ export const resolveAmendmentRequest = onCall(globalFunctionOptions, async (requ
   }
 
   // Note: publishDocument function manually handles `published=true` downstream triggers,
-  // currently we just created the doc in DB. The user's system often publishes via `updateIdCache` triggering sitemap.
+  // currently we just created the doc in DB. The sitemap is refreshed by the ID-cache trigger when the document publishes.
 
   return { success: true, result };
 });

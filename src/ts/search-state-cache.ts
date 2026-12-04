@@ -5,7 +5,7 @@
  * the crawlers that fetch `/` every few minutes were most of the site's searches. So the result is kept in this process and handed back
  * for as long as the list has not changed.
  *
- * "Has not changed" is read from a stamp that updateIdCache (functions/src/index.ts) moves whenever a law appears, disappears or is
+ * "Has not changed" is read from a stamp that the ID-cache trigger (functions/src/index.ts) moves whenever a law appears, disappears or is
  * renamed or recategorised (listingChanged in shared-utils). Cloud Run runs many instances and a Cloud Function cannot reach into one,
  * so the stamp is a Firestore document each instance looks at; it is read as a signed-out visitor, like the MCP server reads, so
  * firestore.rules decide what it can see and this needs no credentials.

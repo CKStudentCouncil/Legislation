@@ -4,8 +4,9 @@ import type { DocumentData, DocumentReference } from 'firebase-admin/firestore';
 import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
 import { checkRole } from './auth';
-import { onCall, onDocumentWritten } from './sentry';
+import { onCall } from './sentry';
 import { globalFunctionOptions } from './options';
+import type { WriteEvent } from './write-event';
 import { DocumentType } from '../../src/ts/models';
 import { canNameDocument, isLawsuitKey } from '../../src/ts/shared-utils';
 
@@ -137,7 +138,7 @@ class LiveGraph implements Graph {
 }
 
 // Brings each document's lawsuitRoot in line with the graph and returns how many it wrote. A write that loses a race with a newer edit is
-// put right by the run it fires itself: a change to lawsuitRoot is one threadLawsuit answers by computing that document's root again.
+// put right by the run it fires itself: a change to lawsuitRoot is one threadDocument answers by computing that document's root again.
 async function settle(graph: Graph, ids: Iterable<string>): Promise<number> {
   let written = 0;
   for (const id of ids) {
@@ -159,7 +160,7 @@ async function settle(graph: Graph, ids: Iterable<string>): Promise<number> {
 }
 
 // True when a write changed lawsuitRoot and nothing else: the threading bookkeeping, not an edit of the document. recordDocumentHistory
-// ignores the field the same way (IGNORED_FIELDS); updateIdCache uses this so re-filing a thread does not bump its documents' sitemap
+// ignores the field the same way (IGNORED_FIELDS); the ID cache uses this so re-filing a thread does not bump its documents' sitemap
 // lastmod or ping IndexNow for pages that did not change.
 export function onlyLawsuitRootChanged(before: DocumentData | undefined, after: DocumentData | undefined): boolean {
   if (!before || !after || before.lawsuitRoot === after.lawsuitRoot) return false;
@@ -178,7 +179,8 @@ export function onlyLawsuitRootChanged(before: DocumentData | undefined, after: 
 //   whether one that is not a 啟字 or 上字 heads a thread.
 // Any other edit returns at once, and so does the run fired by the write this makes: that one changes only lawsuitRoot, so it computes
 // the same root and stops.
-export const threadLawsuit = onDocumentWritten({ ...globalFunctionOptions, document: 'documents/{docId}' }, async (event) => {
+// (Run by the recordDocumentHistory trigger in index.ts, alongside the document history and the ID cache.)
+export async function threadDocument(event: WriteEvent): Promise<void> {
   const before = event.data?.before;
   const after = event.data?.after;
   const b = before?.exists ? (before.data() as Node) : null;
@@ -198,11 +200,11 @@ export const threadLawsuit = onDocumentWritten({ ...globalFunctionOptions, docum
   }
   const written = await settle(graph, ids);
   if (written > 0) logger.info('threadLawsuit', { docId: id, checked: ids.size, written });
-});
+}
 
-// Files every document the way threadLawsuit would, for the documents written before it existed.
+// Files every document the way threadDocument would, for the documents written before it existed.
 //
-// Order matters. Deploy the functions first, so recordDocumentHistory already ignores the field and updateIdCache already skips writes
+// Order matters. Deploy the functions first, so recordDocumentHistory already ignores the field and the ID cache already skips writes
 // that only change it (otherwise every write here archives a spurious version and pings IndexNow). Then run this, then ship the app that
 // reads lawsuitRoot: until this has run, that app finds no thread at all. It only writes documents whose field is wrong, so repeating it
 // is safe.
@@ -227,7 +229,7 @@ export const backfillLawsuitRoots = onCall({ ...globalFunctionOptions, timeoutSe
   }
   if (!dryRun) {
     // Small batches, because every write fires the history, ID-cache and threading triggers. A document edited meanwhile is re-filed by
-    // threadLawsuit itself, so no precondition is needed.
+    // threadDocument itself, so no precondition is needed.
     for (let i = 0; i < changes.length; i += 20) {
       const batch = db.batch();
       for (const c of changes.slice(i, i + 20)) batch.update(c.ref, { lawsuitRoot: c.root ?? FieldValue.delete() });

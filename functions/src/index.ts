@@ -12,10 +12,10 @@ admin.initializeApp(); // This must run before everything else
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import type { DocumentData } from 'firebase-admin/firestore';
 import { CallableRequest, HttpsError } from 'firebase-functions/https';
-import type { Change, DocumentSnapshot, FirestoreEvent } from 'firebase-functions/firestore';
 // Trigger wrappers, not the raw firebase-functions ones: same signatures, plus Sentry
 // reporting of anything a handler throws. See ./sentry.
-import { onCall, onDocumentWritten, onRequest } from './sentry';
+import { onCall, onDocumentWritten, onRequest, report } from './sentry';
+import type { WriteEvent } from './write-event';
 import * as logger from 'firebase-functions/logger';
 import { drive_v3, google } from 'googleapis';
 import * as Stream from 'stream';
@@ -30,15 +30,15 @@ import { SitemapStream } from 'sitemap';
 import { createGzip } from 'zlib';
 import * as https from 'https';
 export { submitAmendmentRequest, resolveAmendmentRequest } from './amendments';
-export { recordDocumentHistory, revertDocument } from './history';
-import { isLegacySteward, meaningfulChange } from './history';
+export { revertDocument } from './history';
+import { isLegacySteward, meaningfulChange, recordHistory } from './history';
 import * as utf8 from 'utf8';
 import { DocumentSpecificIdentity, DocumentType, User } from '../../src/ts/models';
 import { LEGISLATION_LISTING_STAMP, PUBLIC_CONTENT_STAMP, convertToChineseDay, getCurrentReign, listingChanged } from '../../src/ts/shared-utils';
 export { listDocumentHistory } from './history';
-export { threadLawsuit, backfillLawsuitRoots } from './lawsuits';
+export { backfillLawsuitRoots } from './lawsuits';
 export { mcp } from './mcp';
-import { onlyLawsuitRootChanged } from './lawsuits';
+import { onlyLawsuitRootChanged, threadDocument } from './lawsuits';
 import { globalFunctionOptions } from './options';
 
 const ACCOUNT_MANAGER_ROLES = ['Chairman', 'Speaker', 'JudicialCommitteeChairman'];
@@ -498,7 +498,7 @@ export const buildIdCache = onCall(globalFunctionOptions, async (request) => {
   const lawCache = {} as { [id: string]: number };
   for (const doc of documents.docs) {
     const data = doc.data();
-    // Same filter as updateIdCache: settings/cache feeds the public sitemap, so only published, Public documents may be listed.
+    // Same filter as the ID-cache trigger: settings/cache feeds the public sitemap, so only published, Public documents may be listed.
     if (!data.published || data.confidentiality !== 'Public') continue;
     docCache[doc.id] = data.publishedAt?.toMillis() ?? data.createdAt.toMillis();
   }
@@ -557,7 +557,7 @@ export const sitemap = onRequest(globalFunctionOptions, async (request, response
   // Without an explicit Cache-Control, Firebase Hosting stamps `private` on a Cloud
   // Function response and its CDN never stores it — so every crawler fetch of a 1300-URL
   // sitemap was a cold invocation plus a `settings/cache` read. The document this is built
-  // from only changes when updateIdCache fires on a publish, so an hour at the edge (with a
+  // from only changes when the ID-cache trigger fires on a publish, so an hour at the edge (with a
   // day of stale-while-revalidate behind it) costs nothing in freshness.
   response.header('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
 
@@ -629,10 +629,9 @@ function pingIndexNow(path: string): Promise<void> {
   });
 }
 
-type WriteEvent = FirestoreEvent<Change<DocumentSnapshot> | undefined, { docId: string }>;
-
-// One trigger per collection, not one on '{type}/{docId}'. That wildcard also matched settings/cache, which this very function writes, so every
-// run started a second one that did nothing but throw 'not found', and every edit of settings/mailingList and amendmentRequests/* started one too.
+// Keeps settings/cache (the sitemap), the two public stamps and IndexNow in step with a write to a document or a law. One trigger per collection,
+// not one on '{type}/{docId}': that wildcard also matched settings/cache, which this writes, so every run started a second one that did nothing
+// but throw 'not found', and every edit of settings/mailingList and amendmentRequests/* started one too.
 async function refreshIdCache(type: 'documents' | 'legislation', event: WriteEvent) {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
@@ -670,9 +669,21 @@ async function refreshIdCache(type: 'documents' | 'legislation', event: WriteEve
   }
 }
 
-export const updateDocumentIdCache = onDocumentWritten({ ...globalFunctionOptions, document: 'documents/{docId}' }, (event) =>
-  refreshIdCache('documents', event),
-);
+// Everything that follows a write to a document, in ONE function. These were three (the history, the ID cache, the lawsuit threading), each woken
+// by every write and each paying its own invocation, so a save cost three and a threading write that fired them again cost three more. The jobs
+// are independent: each runs to the end whichever of the others fails, and the first failure is raised for the wrapper to report (the others
+// are reported here, since the wrapper only ever sees one).
+//
+// The name is the history trigger's, kept so that trigger is updated in place rather than deleted and created again: nothing a document is
+// edited into while a function is being replaced would be archived.
+export const recordDocumentHistory = onDocumentWritten({ ...globalFunctionOptions, document: 'documents/{docId}' }, async (event) => {
+  const results = await Promise.allSettled([recordHistory(event), refreshIdCache('documents', event), threadDocument(event)]);
+  const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+  for (const { reason } of failures.slice(1)) {
+    await report(reason, 'firestore', (scope) => scope.setContext('event', { id: event.id, params: event.params, document: event.document }));
+  }
+  if (failures.length > 0) throw failures[0].reason;
+});
 
 export const updateLegislationIdCache = onDocumentWritten({ ...globalFunctionOptions, document: 'legislation/{docId}' }, (event) =>
   refreshIdCache('legislation', event),

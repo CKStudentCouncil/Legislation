@@ -54,7 +54,7 @@ export function canNameDocument(key: string): boolean {
   return !key.includes('/') && key !== '.' && key !== '..' && !/^__[\s\S]*__$/.test(key);
 }
 
-// Where the list of laws on `/` and `/legislation` records when it last changed. updateIdCache writes it (Admin SDK); the SSR server reads it
+// Where the list of laws on `/` and `/legislation` records when it last changed. The ID-cache trigger writes it (Admin SDK); the SSR server reads it
 // with no credentials, to know whether the search result it kept is still the list (src/ts/search-state-cache.ts).
 //
 // It sits under `legislation/` because `match /legislation/{legislation=**}` already lets anyone read, so it needs no rule of its own. Its
