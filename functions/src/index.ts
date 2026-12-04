@@ -39,8 +39,8 @@ export { mcp } from './mcp';
 import { onlyLawsuitRootChanged } from './lawsuits';
 export { backfillJudicialShare } from './judicial-share';
 import { onlyJudicialShareChanged } from './judicial-share';
+import { globalFunctionOptions } from './options';
 
-const globalFunctionOptions = { region: 'asia-east1' };
 const ACCOUNT_MANAGER_ROLES = ['Chairman', 'Speaker', 'JudicialCommitteeChairman'];
 // IndexNow: instantly notify Bing/Yandex (which feed ChatGPT & Perplexity) of changed
 // URLs. The key is verified via the matching public/<key>.txt file served at the domain root.
@@ -141,7 +141,6 @@ export const getAllUsers = onCall(globalFunctionOptions, async (request) => {
 export const uploadAttachment = onCall(
   {
     ...globalFunctionOptions,
-    memory: '512MiB',
   },
   async (request) => {
     if (request.auth == null) {

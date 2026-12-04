@@ -2,6 +2,7 @@
 import * as admin from 'firebase-admin';
 import { HttpsError } from 'firebase-functions/https';
 import { onCall } from './sentry';
+import { globalFunctionOptions } from './options';
 import * as logger from 'firebase-functions/logger';
 import { createTransport } from 'nodemailer';
 import type { SendMailOptions } from 'nodemailer';
@@ -10,7 +11,6 @@ import { hasOwn } from '../../src/ts/shared-utils';
 import { amendmentNotificationMail } from './mail/amendment-notification';
 import { amendmentResolvedMail } from './mail/amendment-resolved';
 
-const globalFunctionOptions = { region: 'asia-east1' };
 const gmailEmail = process.env.GMAIL_EMAIL;
 const gmailPassword = process.env.GMAIL_PASSWORD;
 const mailTransport = createTransport({

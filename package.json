@@ -34,7 +34,7 @@
     "vue": "^3.5.45",
     "vue-draggable-plus": "^0.6.1",
     "vue-gtag": "~3.7.1",
-    "vue-instantsearch": "^4.31.0",
+    "vue-instantsearch": "^4.33.1",
     "vue-router": "^5.3.1",
     "vuefire": "^3.2.3"
   },
@@ -50,7 +50,7 @@
     "@vue/eslint-config-typescript": "^14.9.0",
     "autoprefixer": "^10.5.4",
     "eslint": "^10.9.1",
-    "eslint-plugin-vue": "^10.10.0",
+    "eslint-plugin-vue": "^10.12.1",
     "firebase-tools": "^15.30.0",
     "globals": "^17.12.0",
     "prettier": "^3.9.8",
