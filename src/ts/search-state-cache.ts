@@ -102,7 +102,7 @@ export async function rememberSearchState<T>(key: string, search: () => Promise<
   });
   searching.set(flightKey, flight);
   try {
-    return { state: (await flight).state as T, searched: true };
+    return { state: (await flight).state, searched: true };
   } finally {
     searching.delete(flightKey);
   }
