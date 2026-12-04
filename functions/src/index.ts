@@ -34,7 +34,7 @@ export { recordDocumentHistory, revertDocument } from './history';
 import { isLegacySteward, meaningfulChange } from './history';
 import * as utf8 from 'utf8';
 import { DocumentSpecificIdentity, DocumentType, User } from '../../src/ts/models';
-import { LEGISLATION_LISTING_STAMP, convertToChineseDay, getCurrentReign, listingChanged } from '../../src/ts/shared-utils';
+import { LEGISLATION_LISTING_STAMP, PUBLIC_CONTENT_STAMP, convertToChineseDay, getCurrentReign, listingChanged } from '../../src/ts/shared-utils';
 export { listDocumentHistory } from './history';
 export { threadLawsuit, backfillLawsuitRoots } from './lawsuits';
 export { mcp } from './mcp';
@@ -657,7 +657,10 @@ async function refreshIdCache(type: 'documents' | 'legislation', event: WriteEve
   if (type === 'legislation' && listingChanged(before, after)) {
     writes.push(db.doc(LEGISLATION_LISTING_STAMP.path).set({ [LEGISLATION_LISTING_STAMP.field]: FieldValue.serverTimestamp() }));
   }
-  // Independent writes: let both finish whichever fails, so a failing sitemap cache never leaves the stamp unmoved or the other way round,
+  // The MCP server's snapshot of every law and public 公文 lasts until this moves. Everything that gets this far is a change to one of them:
+  // any write to a law, and (documents) one that was or is public and changed in more than the bookkeeping fields.
+  writes.push(db.doc(PUBLIC_CONTENT_STAMP.path).set({ [PUBLIC_CONTENT_STAMP.field]: FieldValue.serverTimestamp() }));
+  // Independent writes: let all of them finish whichever fails, so a failing sitemap cache never leaves a stamp unmoved or the other way round,
   // then raise the first failure for the wrapper to report.
   const failed = (await Promise.allSettled(writes)).find((write): write is PromiseRejectedResult => write.status === 'rejected');
   if (failed) throw failed.reason;

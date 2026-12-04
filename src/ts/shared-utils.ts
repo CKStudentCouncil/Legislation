@@ -62,6 +62,11 @@ export function canNameDocument(key: string): boolean {
 // that lists the laws (the app, the MCP server, buildIdCache) can mistake it for one. Do not give `_listing` a document of its own.
 export const LEGISLATION_LISTING_STAMP = { path: 'legislation/_listing/state/version', field: 'at' } as const;
 
+// Where all public content records when it last changed: any write to a law, and any write that adds, changes or removes a public 公文. The
+// MCP server keeps its snapshot of every law and every public 公文 (some 1,400 reads to rebuild) until this moves, instead of rebuilding it
+// on a timer. Same place and same reasons as the stamp above: public to read through the existing rule, and not a law.
+export const PUBLIC_CONTENT_STAMP = { path: 'legislation/_listing/state/content', field: 'at' } as const;
+
 // Whether a write to a law changes what the list shows: the law appearing or disappearing, or a different name or category. Editing its
 // articles does not. `before` / `after` are the stored data, undefined where the law did not exist (or no longer does).
 export function listingChanged(before: Record<string, unknown> | undefined, after: Record<string, unknown> | undefined): boolean {
