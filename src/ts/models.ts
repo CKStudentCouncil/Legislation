@@ -554,6 +554,14 @@ export class DocumentType {
   ) {}
 }
 
+// Documents only the Judicial Committee issues. DocumentDialog offers to share each one, with edit permission, to every account holding
+// JUDICIAL_COMMITTEE_SHARE_ROLE (ticked on a new one); backfillJudicialShare in functions/src/judicial-share.ts shares those that predate it.
+// Derived from the flag, so a new Judicial Committee type is covered without touching this.
+export const JUDICIAL_COMMITTEE_ONLY_TYPES: string[] = Object.values(DocumentType.VALUES)
+  .filter((t) => t.judicialCommitteeOnly)
+  .map((t) => t.firebase);
+export const JUDICIAL_COMMITTEE_SHARE_ROLE = DocumentSpecificIdentity.JudicialCommittee.firebase;
+
 // Returns a shallow copy: this runs inside documentConverter.toFirestore on whatever object was
 // handed to setDoc, which is usually the live reactive document still bound to an open dialog.
 // Downgrading its enum instances to their `firebase` strings in place used to re-render that

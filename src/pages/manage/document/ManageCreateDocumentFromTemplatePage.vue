@@ -112,7 +112,8 @@ async function proceed(content: string) {
       adding[key] = parsedValue;
     }
     const id = await create(adding, false);
-    await router.push(`/manage/document/${id}`);
+    // No DocumentDialog on this path, so the document page asks whether to share it with the Judicial Committee instead.
+    await router.push({ path: `/manage/document/${id}`, query: adding.type?.judicialCommitteeOnly ? { askShare: '1' } : {} });
   } catch (e) {
     // An account without a council role is refused by firestore.rules, correctly (LEGISLATION-7).
     const { message, report } = explainWriteError(e, '起草公文失敗');
