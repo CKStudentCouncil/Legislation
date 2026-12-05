@@ -69,5 +69,3 @@ function removeItem(index: number) {
   parentValue.value = parentValue.value.filter((_: string, i: number) => i !== index);
 }
 </script>
-
-<style scoped></style>

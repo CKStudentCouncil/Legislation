@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-import HeaderSidebar from 'layouts/HeaderSidebar.vue';
+import HeaderSidebar from 'components/layout/HeaderSidebar.vue';
 import { useMeta } from 'quasar';
 
 // Management, editor and amendment-tool routes use this layout. Keep them out of the

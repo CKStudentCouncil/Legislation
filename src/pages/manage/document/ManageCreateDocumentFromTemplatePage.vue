@@ -3,41 +3,11 @@
 <script lang="ts" setup>
 import { useRouter } from 'vue-router';
 import { Dialog, Loading } from 'quasar';
-import { create, getEmptyDocument } from 'pages/manage/document/common.ts';
-import { DocumentConfidentiality, DocumentSpecificIdentity, DocumentType } from 'src/ts/models.ts';
+import { create, getEmptyDocument } from 'src/ts/document-actions.ts';
+import type { TemplateContent } from 'src/ts/document-template.ts';
+import { applyTemplate, parseTemplateText, TemplateError } from 'src/ts/document-template.ts';
 import { notifyError } from 'src/ts/utils.ts';
 import { explainWriteError } from 'src/ts/firebase-errors.ts';
-
-// The only keys a template may set: the document's content and classification. Everything else is ignored, notably the owner (authorEmail),
-// the viewer/editor/manager grants (viewers, viewerEmails, editor*, manager*), the published state and the ID (idNumber). firestore.rules keeps
-// the owner and the grants for the document's owner/managers, and create() writes whatever it is handed with setDoc, so a hostile template could
-// otherwise take over the new document, publish it, or overwrite an existing document by naming its ID. An allow-list also drops unknown keys
-// and '__proto__' (which would re-parent `adding` and let an inherited idNumber slip past the filter).
-const TEMPLATE_KEYS = new Set<string>([
-  'reign',
-  'subject',
-  'location',
-  'fromSpecific',
-  'fromName',
-  'secretarySpecific',
-  'secretaryName',
-  'toSpecific',
-  'toOther',
-  'ccSpecific',
-  'ccOther',
-  'type',
-  'content',
-  'attachments',
-  'confidentiality',
-  'declassifyAt',
-  'meetingTime',
-  'prosecutionId',
-  'plaintiff',
-  'Defendant',
-  'AbsentMeeting1',
-  'AbsentMeeting2',
-  'AbsentMeeting3',
-]);
 
 const router = useRouter();
 Dialog.create({
@@ -63,57 +33,45 @@ Dialog.create({
       } else {
         notifyError('請先複製模板內容');
       }
-    } catch (e) {
+    } catch {
+      // The clipboard is unreadable (permission refused, or no support): ask for the template to be pasted instead.
       Dialog.create({
         title: '自動起草公文',
-        message: '無法讀取剪貼簿內容，請手動貼上。',
+        message: '無法讀取剪貼簿內容，請手動貼上模板內容。',
+        prompt: { model: '', type: 'textarea' },
         cancel: true,
         persistent: true,
-      }).onOk(async (c) => {
-        await proceed(c);
-      });
+      })
+        .onOk(async (text: string) => {
+          const content = parseTemplateText(text);
+          if (content === 'not-a-template') {
+            notifyError('請先複製模板內容');
+          } else if (content === 'invalid') {
+            notifyError('模板內容格式不正確');
+          } else {
+            await proceed(content);
+          }
+        })
+        .onCancel(async () => {
+          await router.push('/manage/document/');
+        });
     }
   })
   .onCancel(async () => {
     await router.push('/manage/document/');
   });
 
-async function proceed(content: string) {
+async function proceed(content: TemplateContent) {
   try {
     Loading.show();
-    const adding = getEmptyDocument();
-    for (const [key, value] of Object.entries(content)) {
-      if (!TEMPLATE_KEYS.has(key)) continue;
-      let parsedValue: any;
-      switch (key) {
-        case 'fromSpecific':
-        case 'secretarySpecific':
-          parsedValue = DocumentSpecificIdentity.VALUES[value];
-          break;
-        case 'toSpecific':
-        case 'ccSpecific':
-          parsedValue = (value as unknown as string[]).map((v) => DocumentSpecificIdentity.VALUES[v]);
-          break;
-        case 'type':
-          parsedValue = DocumentType.VALUES[value];
-          break;
-        case 'meetingTime':
-        case 'declassifyAt':
-          parsedValue = new Date(value);
-          break;
-        case 'confidentiality':
-          parsedValue = DocumentConfidentiality.VALUES[value];
-          break;
-        default:
-          parsedValue = value;
-          break;
-      }
-      // @ts-expect-error I know what I'm doing
-      adding[key] = parsedValue;
-    }
-    const id = await create(adding, false);
+    const id = await create(applyTemplate(getEmptyDocument(), content), false);
     await router.push(`/manage/document/${id}`);
   } catch (e) {
+    if (e instanceof TemplateError) {
+      // The template names something this version does not know. That is the template's fault, not a bug to report.
+      notifyError(`${e.message}。請確認模板來自最新版本的系統`, e, { report: false });
+      return;
+    }
     // An account without a council role is refused by firestore.rules, correctly (LEGISLATION-7).
     const { message, report } = explainWriteError(e, '起草公文失敗');
     notifyError(message, e, { report });
@@ -123,5 +81,3 @@ async function proceed(content: string) {
   }
 }
 </script>
-
-<style scoped></style>

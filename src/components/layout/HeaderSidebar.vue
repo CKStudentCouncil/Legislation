@@ -83,7 +83,8 @@ import { init, loggedInUserClaims, login, logout, useCurrentUser } from 'src/ts/
 import { isModuleLoadError, recoverFromModuleLoadError } from 'boot/chunk-recovery.ts';
 import { captureError } from 'boot/sentry.ts';
 import { Dark, LocalStorage } from 'quasar';
-import { DocumentSpecificIdentity } from '../ts/models.ts';
+import { DocumentSpecificIdentity } from 'src/ts/models.ts';
+import { ROOT_ACCOUNT_UID } from 'src/ts/shared-utils.ts';
 
 type Endpoint = {
   name: string;
@@ -170,7 +171,7 @@ function toggleFullscreen() {
 }
 
 function hasRole(role: DocumentSpecificIdentity | DocumentSpecificIdentity[]) {
-  if (loggedInUser.value?.uid === '5MK7Kr4O9GVg76lHCsy6ex45kP03') return true;
+  if (loggedInUser.value?.uid === ROOT_ACCOUNT_UID) return true;
   if (Array.isArray(role)) {
     return role.some((r) => loggedInUserClaims.roles?.includes(r.firebase));
   }

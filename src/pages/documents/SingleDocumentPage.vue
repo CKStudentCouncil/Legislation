@@ -45,7 +45,8 @@ import { useDocumentStore } from 'stores/document.ts';
 import { useMeta } from 'quasar';
 import { DocumentType } from 'src/ts/models.ts';
 import { event } from 'vue-gtag';
-import { copyDocLink, getMeta, stripHtml } from 'src/ts/utils.ts';
+import { copyDocLink } from 'src/ts/utils.ts';
+import { getMeta, stripHtml } from 'src/ts/text-utils.ts';
 import { errorCode } from 'src/ts/firebase-errors.ts';
 import { documentJsonLd, ldJsonScript } from 'src/ts/structured-data.ts';
 import { convertToChineseDay } from 'src/ts/shared-utils.ts';
@@ -171,5 +172,3 @@ async function share() {
   }
 }
 </script>
-
-<style scoped></style>

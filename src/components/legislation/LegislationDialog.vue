@@ -51,7 +51,7 @@ import { matAdd, matDelete, matEdit } from '@quasar/extras/material-icons';
 import type { ResolutionUrl } from 'src/ts/models.ts';
 import { LegislationCategory } from 'src/ts/models.ts';
 import { computed, ref } from 'vue';
-import { Dialog } from 'quasar';
+import { promptResolution, replacingResolution, withoutResolution, withResolution } from 'src/ts/resolution-prompts.ts';
 import { isUrl } from 'src/ts/checks.ts';
 
 const props = defineProps<{
@@ -95,53 +95,20 @@ function validate() {
 }
 
 function addResolution() {
-  Dialog.create({
-    title: '新增決議文',
-    prompt: { model: '', label: '標題' },
-    persistent: true,
-    ok: true,
-    cancel: true,
-  }).onOk((title: string) => {
-    Dialog.create({
-      title: '新增決議文',
-      prompt: { model: '', label: '連結' },
-      persistent: true,
-      ok: true,
-      cancel: true,
-    }).onOk((url: string) => {
-      parentValue.value.resolutionUrls = [...(parentValue.value.resolutionUrls ?? []), { title, url }];
-    });
+  promptResolution('新增決議文', { title: '', url: '' }, (resolution) => {
+    parentValue.value.resolutionUrls = withResolution(parentValue.value.resolutionUrls, resolution);
   });
 }
 
 function editResolution(index: number) {
-  const current = parentValue.value.resolutionUrls![index]!;
-  Dialog.create({
-    title: '編輯決議文',
-    prompt: { model: current.title, label: '標題' },
-    persistent: true,
-    ok: true,
-    cancel: true,
-  }).onOk((title: string) => {
-    Dialog.create({
-      title: '編輯決議文',
-      prompt: { model: current.url, label: '連結' },
-      persistent: true,
-      ok: true,
-      cancel: true,
-    }).onOk((url: string) => {
-      const updated = [...parentValue.value.resolutionUrls!];
-      updated[index] = { title, url };
-      parentValue.value.resolutionUrls = updated;
-    });
+  promptResolution('編輯決議文', parentValue.value.resolutionUrls![index]!, (resolution) => {
+    parentValue.value.resolutionUrls = replacingResolution(parentValue.value.resolutionUrls!, index, resolution);
   });
 }
 
 function removeResolution(index: number) {
-  parentValue.value.resolutionUrls = parentValue.value.resolutionUrls!.filter((_: ResolutionUrl, i: number) => i !== index);
+  parentValue.value.resolutionUrls = withoutResolution(parentValue.value.resolutionUrls!, index);
 }
 
 defineExpose({ validate });
 </script>
-
-<style scoped></style>

@@ -125,9 +125,10 @@ import { doc as firestoreDoc, updateDoc } from 'firebase/firestore';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { DocumentSpecificIdentity } from 'src/ts/models.ts';
 import type * as models from 'src/ts/models.ts';
-import { stamp } from 'pages/manage/document/common.ts';
+import { stamp } from 'src/ts/document-actions.ts';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainFunctionError } from 'src/ts/firebase-errors.ts';
+import { withLoading } from 'src/ts/with-loading.ts';
 import { useFunctionAsync } from 'src/boot/vuefire.ts';
 import { Loading } from 'quasar';
 
@@ -379,24 +380,19 @@ async function transferOwnership() {
   const managers = new Set(emailsForTier('manager'));
   if (oldOwner && oldOwner !== 'legacy') managers.add(oldOwner.toLowerCase());
   managers.delete(newOwner);
-  Loading.show();
-  try {
-    await updateDoc(firestoreDoc(documentsCollection(), props.docId), {
-      ...collaboratorArrays(),
-      authorEmail: newOwner,
-      managerEmails: [...managers],
-      ...stamp(),
-    });
-  } catch (e) {
-    notifyError('轉移所有權失敗', e);
-    Loading.hide();
-    return;
-  }
-  Loading.hide();
+  const transferred = await withLoading(
+    () =>
+      updateDoc(firestoreDoc(documentsCollection(), props.docId), {
+        ...collaboratorArrays(),
+        authorEmail: newOwner,
+        managerEmails: [...managers],
+        ...stamp(),
+      }),
+    '轉移所有權失敗',
+  );
+  if (!transferred) return;
   notifySuccess('已轉移所有權');
   confirmTransfer.value = false;
   dialogModel.value = false;
 }
 </script>
-
-<style scoped></style>

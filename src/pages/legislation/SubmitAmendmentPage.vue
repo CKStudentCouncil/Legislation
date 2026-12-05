@@ -74,9 +74,8 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useQuasar } from 'quasar';
 import { useDocument } from 'vuefire';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { legislationDocument } from 'src/ts/model-converters.ts';
-import { useDraftAmendmentStore } from 'src/pages/legislation/draft-amendment';
+import { useDraftAmendmentStore } from 'src/stores/draft-amendment';
 import DraftAmendmentDiffPrint from 'components/legislation/DraftAmendmentDiffPrint.vue';
 import { loggedInUser as user } from 'src/ts/auth.ts';
 import { useFunctionAsync } from 'src/boot/vuefire';
@@ -84,7 +83,6 @@ import { useFunctionAsync } from 'src/boot/vuefire';
 const route = useRoute();
 const router = useRouter();
 const $q = useQuasar();
-const functions = getFunctions();
 
 const legislationData = useDocument(computed(() => legislationDocument(route.params.id as string)));
 const amendmentStore = useDraftAmendmentStore();

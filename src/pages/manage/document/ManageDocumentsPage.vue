@@ -1,17 +1,17 @@
 <template>
   <q-btn class="q-ma-md" color="positive" :icon="matAdd" label="起草公文" @click="add" />
-  <DocumentsPageV2 manage />
+  <DocumentsPage manage />
   <DocumentDialog v-model="adding" :action="action" @canceled="action = null" @submit="submit" />
 </template>
 <script lang="ts" setup>
 import { matAdd } from '@quasar/extras/material-icons';
-import DocumentDialog from 'components/DocumentDialog.vue';
+import DocumentDialog from 'components/documents/DocumentDialog.vue';
 import { reactive, ref } from 'vue';
-import type * as models from '../../../ts/models';
+import type * as models from 'src/ts/models.ts';
 import { Loading } from 'quasar';
 import { useRouter } from 'vue-router';
-import { create, getEmptyDocument } from 'pages/manage/document/common.ts';
-import DocumentsPageV2 from 'pages/documents/DocumentsPageV2.vue';
+import { create, getEmptyDocument } from 'src/ts/document-actions.ts';
+import DocumentsPage from 'pages/documents/DocumentsPage.vue';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainWriteError } from 'src/ts/firebase-errors.ts';
 
@@ -42,4 +42,3 @@ async function submit() {
   }
 }
 </script>
-<style scoped></style>

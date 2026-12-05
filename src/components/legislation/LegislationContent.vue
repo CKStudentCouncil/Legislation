@@ -44,9 +44,6 @@ import { ContentType } from 'src/ts/models.ts';
 import type { PropType } from 'vue';
 import LegislationContentClause from 'components/legislation/LegislationContentClause.vue';
 import LegislationContentGeneric from 'components/legislation/LegislationContentGeneric.vue';
-import { useQuasar } from 'quasar';
-
-const $q = useQuasar();
 
 const props = defineProps({
   content: {
@@ -66,5 +63,3 @@ defineEmits({
   'update:expanded': (value: boolean) => true,
 });
 </script>
-
-<style scoped></style>

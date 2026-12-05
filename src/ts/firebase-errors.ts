@@ -8,7 +8,7 @@
  * person what to do next; none of them needs a stack trace filed against a release, where it
  * only buries the failures that *are* ours.
  *
- * Pure functions with no imports — DocumentsPageV2 renders server-side, so this is reached
+ * Pure functions with no imports — DocumentsPage renders server-side, so this is reached
  * during the SSR pass too.
  */
 
@@ -151,7 +151,7 @@ export function explainWriteError(e: unknown, fallback: string): ExplainedError 
  * Failures of a Firestore read issued on the reader's behalf.
  *
  * 'permission-denied' stays reportable: after the exact-公文字號 lookup stopped being a
- * single-document get (see DocumentsPageV2), the only way a public list query earns one is if
+ * single-document get (see DocumentsPage), the only way a public list query earns one is if
  * firestore.rules and the query have drifted apart — which is ours to fix.
  */
 export function explainQueryError(e: unknown, fallback: string): ExplainedError {

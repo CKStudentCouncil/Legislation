@@ -30,7 +30,7 @@ export default defineBoot(({ app }) => {
    * document and legislation pages, whose content is already in the HTML and whose store is
    * hydrated from the serialized SSR state (`loadDocument` returns early and never opens a
    * Firestore connection). Every other vuefire/Firestore importer — model-converters.ts, the
-   * /manage pages, the judicial pages, DocumentsPageV2 — is behind a lazy route chunk, so
+   * /manage pages, the judicial pages, DocumentsPage — is behind a lazy route chunk, so
    * dropping this line is what actually lets Rolldown keep Firestore out of the entry.
    *
    * `firebaseApp` is still initialized eagerly at module scope above, which is what

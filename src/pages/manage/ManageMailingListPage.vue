@@ -85,10 +85,11 @@ import type { DocumentSpecificIdentity } from 'src/ts/models.ts';
 import { convertMailingListEntryToFirebase } from 'src/ts/models.ts';
 import { mailingListDoc, useMailingList } from 'src/ts/model-converters.ts';
 import type { QTableColumn } from 'quasar';
-import { Dialog, Loading } from 'quasar';
+import { Dialog } from 'quasar';
 import { computed, reactive, ref } from 'vue';
 import RoleSelect from 'components/RoleSelect.vue';
-import { notifyError, notifySuccess } from 'src/ts/utils.ts';
+import { notifySuccess } from 'src/ts/utils.ts';
+import { withLoading } from 'src/ts/with-loading.ts';
 import { arrayRemove, arrayUnion, updateDoc } from 'firebase/firestore';
 
 const columns = [
@@ -136,23 +137,19 @@ function del(row: any) {
     cancel: true,
     persistent: true,
   }).onOk(async () => {
-    Loading.show();
-    try {
-      await updateDoc(mailingListDoc(), {
-        main: arrayRemove(convertMailingListEntryToFirebase(row)),
-      });
-    } catch (e) {
-      notifyError('刪除失敗', e);
-      return;
-    }
-    Loading.hide();
-    notifySuccess('成功刪除郵寄標的');
+    const ok = await withLoading(
+      () =>
+        updateDoc(mailingListDoc(), {
+          main: arrayRemove(convertMailingListEntryToFirebase(row)),
+        }),
+      '刪除失敗',
+    );
+    if (ok) notifySuccess('成功刪除郵寄標的');
   });
 }
 
 async function submit() {
-  Loading.show();
-  try {
+  const ok = await withLoading(async () => {
     if (action.value === 'edit') {
       mailingList.value!.main[target.index] = target;
       await updateDoc(mailingListDoc(), {
@@ -163,35 +160,28 @@ async function submit() {
         main: arrayUnion(convertMailingListEntryToFirebase(target)),
       });
     }
-  } catch (e) {
-    notifyError('更新失敗', e);
-    return;
-  }
-  Loading.hide();
+  }, '更新失敗');
+  if (!ok) return;
   action.value = '';
   notifySuccess('郵寄標的已更新');
 }
 
 async function bulkSubmit() {
-  Loading.show();
-  try {
+  const ok = await withLoading(() => {
     const emails = bulkEmail.value
       .split('\n')
       .map((e) => e.trim())
       .filter((e) => !!e);
     const roles = bulkRole.value;
-    await updateDoc(mailingListDoc(), {
+    return updateDoc(mailingListDoc(), {
       main: arrayUnion(
         ...emails.map((email) => {
           return { email, roles };
         }),
       ),
     });
-  } catch (e) {
-    notifyError('批次新增失敗', e);
-    return;
-  }
-  Loading.hide();
+  }, '批次新增失敗');
+  if (!ok) return;
   bulkAction.value = false;
   notifySuccess('成功批次新增郵寄標的');
 }
@@ -208,16 +198,14 @@ function bulkRemoveUser() {
     cancel: true,
     persistent: true,
   }).onOk(async (data: any) => {
-    try {
-      await updateDoc(mailingListDoc(), {
-        main: mailingList.value!.main.filter((a) => !data.includes(a.email)).map(convertMailingListEntryToFirebase),
-      });
-    } catch (e) {
-      notifyError('刪除失敗', e);
-    }
-    notifySuccess('郵寄標的已批次刪除');
+    const ok = await withLoading(
+      () =>
+        updateDoc(mailingListDoc(), {
+          main: mailingList.value!.main.filter((a) => !data.includes(a.email)).map(convertMailingListEntryToFirebase),
+        }),
+      '刪除失敗',
+    );
+    if (ok) notifySuccess('郵寄標的已批次刪除');
   });
 }
 </script>
-
-<style scoped></style>

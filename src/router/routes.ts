@@ -44,7 +44,7 @@ const routes: RouteRecordRaw[] = [
         path: 'accounts',
         children: [
           { path: '', component: () => import('pages/manage/ManageAccountsPage.vue') },
-          { path: 'mailing_list', component: () => import('pages/manage/ManageMailingList.vue') },
+          { path: 'mailing_list', component: () => import('pages/manage/ManageMailingListPage.vue') },
         ],
       },
       {
@@ -57,7 +57,7 @@ const routes: RouteRecordRaw[] = [
     path: '/document',
     component: () => import('layouts/SSRLayout.vue'),
     children: [
-      { path: '', component: () => import('pages/documents/DocumentsPageV2.vue') },
+      { path: '', component: () => import('pages/documents/DocumentsPage.vue') },
       { path: ':id', component: () => import('pages/documents/SingleDocumentPage.vue') },
     ],
   },

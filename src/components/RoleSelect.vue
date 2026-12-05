@@ -36,5 +36,3 @@ const parentValue = computed({
   },
 });
 </script>
-
-<style scoped></style>

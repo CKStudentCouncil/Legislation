@@ -34,9 +34,6 @@ export function customSanitize(text: string): string {
         // Match any number with px, em, %, or small, medium, large
         'font-size': [/^\d+(px|em|%)$/, /^(small|medium|large)$/],
       },
-      p: {
-        'font-size': [/^\d+(px|em|%)$/, /^(small|medium|large)$/],
-      },
     },
   });
 }

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { matDelete, matEdit } from '@quasar/extras/material-icons';
-import { translateNumberToChinese } from 'src/ts/utils.ts';
+import { translateNumberToChinese } from 'src/ts/text-utils.ts';
 
 defineProps({
   addendum: {
@@ -35,5 +35,3 @@ defineEmits({
     </div>
   </div>
 </template>
-
-<style scoped></style>

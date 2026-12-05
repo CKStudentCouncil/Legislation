@@ -1,3 +1,11 @@
+/**
+ * The Firebase Auth UID of the root account, which passes every role check in the Cloud Functions (`checkRole`, functions/src/auth.ts) whatever
+ * custom claims it carries. The header menu mirrors that (it shows this account every entry) so the account is not locked out of the pages it
+ * can in fact use. It is only a convenience of the UI: firestore.rules never mention it, so on the data layer this account is an ordinary
+ * user holding whatever roles its claims name.
+ */
+export const ROOT_ACCOUNT_UID = '5MK7Kr4O9GVg76lHCsy6ex45kP03';
+
 export function randomChars(length: number) {
   let result = '';
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -72,4 +80,27 @@ export const PUBLIC_CONTENT_STAMP = { path: 'legislation/_listing/state/content'
 export function listingChanged(before: Record<string, unknown> | undefined, after: Record<string, unknown> | undefined): boolean {
   if (!before || !after) return before !== after;
   return before.name !== after.name || before.category !== after.category;
+}
+
+// A 公文's full ID, which is also its Firestore document key: the prefix (e.g. 建班主公字), 第, the number, 號.
+export function formatDocumentId(prefix: string, number: string | number): string {
+  return `${prefix}第${number}號`;
+}
+
+// The YYYYMMDD (UTC+8, Taiwan time) every history ID of that day starts with: both the clause snapshots of a law
+// (legislation/{id}/historyContent/{contentId}) and the versions of a 公文 (documents/{id}/history/{versionId}) are keyed this way.
+export function historyDatePrefix(refDate: Date): string {
+  const utc8 = new Date(refDate.getTime() + 8 * 60 * 60 * 1000);
+  const year = utc8.getUTCFullYear().toString();
+  const month = (utc8.getUTCMonth() + 1).toString().padStart(2, '0');
+  const day = utc8.getUTCDate().toString().padStart(2, '0');
+  return year + month + day;
+}
+
+// YYYYMMDD{counter}: the first counter, from 1, that `existingIds` (those of the same day are enough) does not hold.
+export function generateHistoryContentId(refDate: Date, existingIds: string[]): string {
+  const dateStr = historyDatePrefix(refDate);
+  let counter = 1;
+  while (existingIds.includes(dateStr + counter)) counter++;
+  return dateStr + counter;
 }

@@ -130,10 +130,11 @@ import { matClose, matDraw, matEdit, matLink, matSearch, matVisibility } from '@
 import { icon } from 'src/ts/icons.ts';
 import { LegislationCategory } from 'src/ts/models.ts';
 import { rememberSearchState } from 'src/ts/search-state-cache.ts';
-import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'boot/algolia.ts';
+import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'src/ts/algolia.ts';
 import { AisConfigure, AisHighlight, AisHits, AisInstantSearchSsr, AisMenu, AisPanel, AisSearchBox } from 'vue-instantsearch/vue3/es';
 import { computed, getCurrentInstance, inject, onBeforeMount, onBeforeUnmount, onServerPrefetch, onUnmounted, provide, ref, useSSRContext } from 'vue';
-import { copyLawLink, getMeta, notifyError } from 'src/ts/utils.ts';
+import { copyLawLink, notifyError } from 'src/ts/utils.ts';
+import { getMeta } from 'src/ts/text-utils.ts';
 import { explainSearchError } from 'src/ts/firebase-errors.ts';
 import { renderToString } from 'vue/server-renderer';
 import { useMeta } from 'quasar';
@@ -206,16 +207,6 @@ const inheritedInstantSearch = inject<any>(AIS_SSR_INSTANCE_KEY, null);
 const isAisResultsClone = inheritedInstantSearch !== null;
 const instantsearch = inheritedInstantSearch ?? (createAisRootMixin() as any).data().instantsearch;
 provide(AIS_SSR_INSTANCE_KEY, instantsearch);
-
-const components = {
-  AisInstantSearchSsr,
-  AisConfigure,
-  AisSearchBox,
-  AisMenu,
-  AisHits,
-  AisPanel,
-  AisHighlight,
-};
 
 if (!import.meta.env.QUASAR_SERVER) {
   // InstantSearch and its helper are event emitters that *throw* an 'error' event nobody is
@@ -299,7 +290,9 @@ if (useRoute().path !== '/') {
 </script>
 
 <style>
-ol {
+/* The search results are an <ol> (instantsearch's ais-Hits-list) that should look like a plain stack of cards. Not a bare `ol` rule: this stylesheet is
+   global, and once this page's chunk had loaded it stripped the numbering from every ordered list a law or a document is written with. */
+.ais-Hits-list {
   list-style-type: none !important;
   padding-left: 0;
 }

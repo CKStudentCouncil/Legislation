@@ -2,7 +2,7 @@ import * as models from 'src/ts/models.ts';
 import { DocumentConfidentiality, DocumentSpecificIdentity, DocumentType } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { generateDocumentIdNumber } from 'src/ts/utils.ts';
-import { getCurrentReign } from 'src/ts/shared-utils.ts';
+import { formatDocumentId, getCurrentReign } from 'src/ts/shared-utils.ts';
 import { meetingNoticeTemplate, meetingRecordTemplate } from 'src/ts/template.ts';
 import { doc, setDoc } from 'firebase/firestore';
 import { loggedInUser } from 'src/ts/auth.ts';
@@ -86,7 +86,7 @@ export async function create(adding: models.Document, template = true) {
   }
   if (!adding.idNumber) adding.idNumber = await generateDocumentIdNumber(adding.fromSpecific, adding.type);
   Object.assign(adding, stamp());
-  const id = adding.idPrefix + '第' + adding.idNumber + '號';
+  const id = formatDocumentId(adding.idPrefix, adding.idNumber);
   await setDoc(doc(documentsCollection(), id), adding);
   return id;
 }

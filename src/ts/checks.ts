@@ -24,7 +24,3 @@ export function optionalDate(s: string) {
 export function isReign(s: string) {
   return /^\d+-\d$/.test(s) || '請輸入有效的屆次';
 }
-
-export function isNumber(s: string) {
-  return /^\d+$/.test(s) || '請輸入阿拉伯數字';
-}

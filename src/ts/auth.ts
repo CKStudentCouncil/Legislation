@@ -87,11 +87,6 @@ export function init(): Promise<void> {
         loggedInUser.value = user;
         authSettled.value = true;
         void updateCustomClaims();
-        if (user) {
-          console.log('Logged In.');
-        } else {
-          console.log('Logged Out.');
-        }
       });
     })
     .catch((error: unknown) => {
@@ -105,7 +100,6 @@ export function init(): Promise<void> {
 }
 
 export async function login() {
-  console.log('Opening login page.');
   Loading.show();
   try {
     // Concurrently, not one await after the other: a popup only opens while the browser still
@@ -120,7 +114,6 @@ export async function login() {
     // The resolver is passed here rather than baked into the Auth instance (see useAuth):
     // it is what loads the …/__/auth/iframe helper, and only sign-in actually needs it.
     await signInWithPopup(auth, provider, browserPopupRedirectResolver);
-    console.log('Logged in successfully.');
     Loading.hide();
     notifySuccess('登入成功');
   } catch (error) {

@@ -30,7 +30,7 @@
 import { computed } from 'vue';
 import type * as models from 'src/ts/models.ts';
 import { DocumentGeneralIdentity, DocumentSpecificIdentity } from 'src/ts/models.ts';
-import { getReadableRecipient } from 'src/ts/utils.ts';
+import { getReadableRecipient } from 'src/ts/text-utils.ts';
 import SafeHtml from 'components/SafeHtml.vue';
 import DocumentSeparator from 'components/DocumentSeparator.vue';
 
@@ -82,5 +82,3 @@ const title = computed(() => {
   }
 });
 </script>
-
-<style scoped></style>

@@ -115,6 +115,7 @@
     </q-scroll-area>
   </q-drawer>
   <LegislationHistoryDiffDialog
+    v-if="historyDiffRequested"
     v-model="historyDiffDialog"
     :compare-target="diffCompareTarget"
     :current-content="legislation?.content ?? []"
@@ -129,14 +130,14 @@ import { matCompareArrows, matLink, matMergeType, matOpenInNew, matPrint, matUnf
 import { useRoute } from 'vue-router';
 import { ContentType } from 'src/ts/models.ts';
 import type { LegislationHistory } from 'src/ts/models.ts';
-import { computed, onMounted, onServerPrefetch, reactive, ref, useSSRContext, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onServerPrefetch, reactive, ref, useSSRContext, watch } from 'vue';
 import { event } from 'vue-gtag';
 import LegislationContent from 'components/legislation/LegislationContent.vue';
-import { copyLink, getMeta } from 'src/ts/utils.ts';
+import { copyLink } from 'src/ts/utils.ts';
+import { getMeta } from 'src/ts/text-utils.ts';
 import { safeUrl } from 'src/ts/safe-url.ts';
 import { legislationJsonLd, ldJsonScript } from 'src/ts/structured-data.ts';
 import LegislationAddendum from 'components/legislation/LegislationAddendum.vue';
-import LegislationHistoryDiffDialog from 'components/legislation/LegislationHistoryDiffDialog.vue';
 import { usePrint } from 'src/ts/print.ts';
 import AttachmentDisplay from 'components/AttachmentDisplay.vue';
 import { Dark, useMeta } from 'quasar';
@@ -146,6 +147,9 @@ const legislation = ref();
 const content = ref();
 const printing = ref(false);
 const expanded = reactive<Record<number, boolean>>({});
+// The diff dialog (and the diff library behind it, a chunk of its own) is fetched when a reader first asks to compare, not with every law.
+const LegislationHistoryDiffDialog = defineAsyncComponent(() => import('components/legislation/LegislationHistoryDiffDialog.vue'));
+const historyDiffRequested = ref(false);
 const historyDiffDialog = ref(false);
 const selectedHistory = ref<LegislationHistory | null>(null);
 const diffCompareTarget = ref<'previous' | 'current'>('previous');
@@ -214,6 +218,7 @@ function expandAll() {
 function openHistoryDiff(history: LegislationHistory, compareTarget: 'previous' | 'current' = 'previous') {
   selectedHistory.value = history;
   diffCompareTarget.value = compareTarget;
+  historyDiffRequested.value = true;
   historyDiffDialog.value = true;
 }
 

@@ -75,7 +75,6 @@
               :disabled="!draggable.partial"
               :style="draggable.partial ? 'cursor: move' : ''"
               class="q-gutter-md q-mt-md"
-              @update="rearrangePartial"
             >
               <div v-for="(draftInfo, index) in amendmentStore.partialContent" :key="draftInfo.id" class="row items-start border-bottom q-pb-md">
                 <q-icon v-if="draggable.partial" class="col-auto q-mr-sm q-mt-sm" :name="matDragIndicator" style="cursor: grab" />
@@ -256,14 +255,15 @@
 import { matAdd, matBorderColor, matDelete, matDescription, matDownload, matDownloading, matDragIndicator, matEdit, matLink, matList, matPrint, matRestore, matSend, matUpload } from '@quasar/extras/material-icons';
 import { computed, ref, reactive, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { copyLink, translateNumber, translateNumberToChinese } from 'src/ts/utils.ts';
+import { copyLink } from 'src/ts/utils.ts';
+import { generateContentTitle, normalizeClauseSubtitle, normalizeClauseText } from 'src/ts/legislation-editing.ts';
 import { legislationDocument } from 'src/ts/model-converters.ts';
 import * as models from 'src/ts/models.ts';
 import { ContentType } from 'src/ts/models.ts';
 import LegislationContent from 'components/legislation/LegislationContent.vue';
 import DraftAmendmentDiffPrint from 'components/legislation/DraftAmendmentDiffPrint.vue';
-import { useDraftAmendmentStore } from 'src/pages/legislation/draft-amendment';
-import type { AmendmentType, DraftContent, DraftImportPayload } from 'src/pages/legislation/draft-amendment';
+import { useDraftAmendmentStore } from 'src/stores/draft-amendment';
+import type { AmendmentType, DraftContent, DraftImportPayload } from 'src/stores/draft-amendment';
 import { VueDraggable } from 'vue-draggable-plus';
 import { Dialog, exportFile } from 'quasar';
 import InlineDiffRenderer from 'components/legislation/InlineDiffRenderer.vue';
@@ -552,10 +552,6 @@ function removePartial(index: number) {
   });
 }
 
-function rearrangePartial() {
-  // Can add sorting logic or validation if needed
-}
-
 // FULL EDITOR LOGIC
 function addContent(index?: number) {
   targetContent.type = models.ContentType.Clause;
@@ -598,25 +594,13 @@ function rearrangeFull() {
 
 // SHARED EDITOR LOGIC
 function generateTitle() {
-  let last = 0;
   const list = targetContent.isPartial ? amendmentStore.partialContent.map((x) => x.current) : amendmentStore.fullContent;
-  for (const content of list) {
-    if (content.type.firebase == targetContent.type.firebase) {
-      const title = content.title.split('-')[0]?.match(/[\d零一二三四五六七八九十百千]+/g);
-      if (title) {
-        const count = parseInt(title[0].replace(/[零一二三四五六七八九十百千]+/g, (c) => translateNumber(c).toString()));
-        if (count > last) {
-          last = count;
-        }
-      }
-    }
-  }
-  targetContent.title = `第 ${targetContent.type.arabicOrdinal ? last + 1 : translateNumberToChinese(last + 1)} ${targetContent.type.translation}`;
+  targetContent.title = generateContentTitle(list, targetContent.type);
 }
 
 function submitContent() {
-  targetContent.content = targetContent.content?.replaceAll(',', '，').replaceAll(';', '；').replaceAll(':', '：').trim();
-  targetContent.subtitle = targetContent.subtitle?.replaceAll('【', '').replaceAll('】', '');
+  targetContent.content = normalizeClauseText(targetContent.content);
+  targetContent.subtitle = normalizeClauseSubtitle(targetContent.subtitle);
 
   if (targetContent.isPartial) {
     if (contentAction.value === 'add') {

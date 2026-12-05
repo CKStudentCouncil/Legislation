@@ -44,7 +44,7 @@
           <q-input v-model="parentValue.location" label="會議地點" />
         </div>
         <q-select
-          v-if="!hideTo"
+          v-if="!hideAudience"
           v-model="parentValue.toSpecific"
           :label="`${isMeetingNotice ? '出席人' : '受文者'} (可多選)`"
           :option-label="(o) => o.translation"
@@ -52,12 +52,12 @@
           multiple
           use-chips
         />
-        <div v-if="parentValue.toSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase) && !hideTo">
+        <div v-if="parentValue.toSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase) && !hideAudience">
           <div class="q-mt-sm q-mb-sm">其他{{ isMeetingNotice ? '出席人' : '受文者' }}</div>
           <ListEditor v-model="parentValue.toOther" />
         </div>
         <q-select
-          v-if="!hideTo"
+          v-if="!hideAudience"
           v-model="parentValue.ccSpecific"
           :label="`${isMeetingNotice ? '列席人' : '副本受文者'} (可多選)`"
           :option-label="(o) => o.translation"
@@ -65,12 +65,12 @@
           multiple
           use-chips
         />
-        <div v-if="parentValue.ccSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase) && !hideTo">
+        <div v-if="parentValue.ccSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase) && !hideAudience">
           <div class="q-mt-sm q-mb-sm">其他{{ isMeetingNotice ? '列席人' : '副本受文者' }}</div>
           <ListEditor v-model="parentValue.ccOther" />
         </div>
         <q-select
-          v-if="!hideConfidentiality"
+          v-if="!hideAudience"
           v-model="parentValue.confidentiality"
           :option-label="(o) => o.translation"
           :options="Object.values(DocumentConfidentiality.VALUES)"
@@ -80,7 +80,7 @@
           v-if="
             parentValue.confidentiality &&
             parentValue.confidentiality.firebase === DocumentConfidentiality.Confidential.firebase &&
-            !hideConfidentiality
+            !hideAudience
           "
         >
           <q-select
@@ -116,8 +116,8 @@
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
-import * as models from '../ts/models';
-import { DocumentConfidentiality, DocumentGeneralIdentity, DocumentSpecificIdentity, DocumentType } from '../ts/models';
+import * as models from 'src/ts/models.ts';
+import { DocumentConfidentiality, DocumentGeneralIdentity, DocumentSpecificIdentity, DocumentType } from 'src/ts/models.ts';
 import { canNameDocument, isLawsuitKey } from 'src/ts/shared-utils.ts';
 import ListEditor from 'components/ListEditor.vue';
 import { date } from 'quasar';
@@ -149,10 +149,9 @@ const types = computed(() =>
   ),
 );
 
-const hideTo = computed(
-  () => isOrder.value || isAnnouncement.value || parentValue.value.type.firebase.startsWith('JudicialCommittee') || isMeetingRecord.value,
-);
-const hideConfidentiality = computed(
+// Orders, announcements, meeting records and the judicial committee's documents are addressed to no one in particular and are not kept
+// confidential, so neither the recipients nor the confidentiality are asked for.
+const hideAudience = computed(
   () => isOrder.value || isAnnouncement.value || parentValue.value.type.firebase.startsWith('JudicialCommittee') || isMeetingRecord.value,
 );
 const isMeetingNotice = computed(() => parentValue.value.type.firebase == DocumentType.MeetingNotice.firebase);
@@ -160,26 +159,40 @@ const isMeetingRecord = computed(() => parentValue.value.type.firebase == Docume
 const isOrder = computed(() => parentValue.value.type.firebase == DocumentType.Order.firebase);
 const isAnnouncement = computed(() => parentValue.value.type.firebase == DocumentType.Announcement.firebase);
 const isJudicial = computed(() => parentValue.value.type.judicialCommitteeOnly);
+// A date field edited through a separate date picker and time picker: the text each shows, and what to do when either is changed. The Date is
+// changed in place (a new one is stored first only when there was none), exactly as it always was.
 //TODO: fix/why doesn't the date selector update while the data does?
-const meetingDate = computed(() => date.formatDate(parentValue.value.meetingTime ?? new Date(), 'YYYY-MM-DD'));
-const meetingTime = computed(() => date.formatDate(parentValue.value.meetingTime ?? new Date(), 'HH:mm'));
+function dateTimeField(field: 'meetingTime' | 'declassifyAt') {
+  const dateText = computed(() => date.formatDate(parentValue.value[field] ?? new Date(), 'YYYY-MM-DD'));
+  const timeText = computed(() => date.formatDate(parentValue.value[field] ?? new Date(), 'HH:mm'));
 
-function updateMeetingDate(dt: string) {
-  const d = dt.split('-');
-  if (parentValue.value.meetingTime == null || d.length < 3) {
-    parentValue.value.meetingTime = new Date();
+  function updateDate(dt: string) {
+    const d = dt.split('-');
+    if (parentValue.value[field] == null || d.length < 3) {
+      parentValue.value[field] = new Date();
+    }
+    parentValue.value[field]?.setFullYear(parseInt(d[0]!), parseInt(d[1]!) - 1, parseInt(d[2]!));
   }
-  parentValue.value.meetingTime?.setFullYear(parseInt(d[0]!), parseInt(d[1]!) - 1, parseInt(d[2]!));
+
+  function updateTime(tm: string | null) {
+    if (tm == null) return;
+    const t = tm.split(':');
+    if (parentValue.value[field] == null || t.length < 2) {
+      parentValue.value[field] = new Date();
+    }
+    parentValue.value[field]?.setHours(parseInt(t[0]!), parseInt(t[1]!), 0);
+  }
+
+  return { dateText, timeText, updateDate, updateTime };
 }
 
-function updateMeetingTime(tm: string | null) {
-  if (tm == null) return;
-  const t = tm.split(':');
-  if (parentValue.value.meetingTime == null || t.length < 2) {
-    parentValue.value.meetingTime = new Date();
-  }
-  parentValue.value.meetingTime?.setHours(parseInt(t[0]!), parseInt(t[1]!), 0);
-}
+const { dateText: meetingDate, timeText: meetingTime, updateDate: updateMeetingDate, updateTime: updateMeetingTime } = dateTimeField('meetingTime');
+const {
+  dateText: declassifyDate,
+  timeText: declassifyTime,
+  updateDate: updateDeclassifyDate,
+  updateTime: updateDeclassifyTime,
+} = dateTimeField('declassifyAt');
 
 const hasDeclassifyAt = computed(() => parentValue.value.declassifyAt != null);
 
@@ -189,26 +202,6 @@ function updateHasDeclassifyAt(val: boolean) {
   } else {
     parentValue.value.declassifyAt = null;
   }
-}
-
-const declassifyDate = computed(() => date.formatDate(parentValue.value.declassifyAt ?? new Date(), 'YYYY-MM-DD'));
-const declassifyTime = computed(() => date.formatDate(parentValue.value.declassifyAt ?? new Date(), 'HH:mm'));
-
-function updateDeclassifyDate(dt: string) {
-  const d = dt.split('-');
-  if (parentValue.value.declassifyAt == null || d.length < 3) {
-    parentValue.value.declassifyAt = new Date();
-  }
-  parentValue.value.declassifyAt?.setFullYear(parseInt(d[0]!), parseInt(d[1]!) - 1, parseInt(d[2]!));
-}
-
-function updateDeclassifyTime(tm: string | null) {
-  if (tm == null) return;
-  const t = tm.split(':');
-  if (parentValue.value.declassifyAt == null || t.length < 2) {
-    parentValue.value.declassifyAt = new Date();
-  }
-  parentValue.value.declassifyAt?.setHours(parseInt(t[0]!), parseInt(t[1]!), 0);
 }
 
 // What the 案號 field shows, kept apart from the model: input that cannot be used stays on screen with its error (and 確定 disabled) instead of
@@ -259,5 +252,3 @@ function updateProsecutionId(input: string | number | null) {
   if (parsed.fromLink) prosecutionText.value = parsed.key;
 }
 </script>
-
-<style scoped></style>

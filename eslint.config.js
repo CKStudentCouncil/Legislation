@@ -51,13 +51,9 @@ export default defineConfigWithVueTs(
 
       globals: {
         ...globals.browser,
-        ...globals.node, // SSR, Electron, config files
+        ...globals.node, // SSR, config files
         process: 'readonly', // process.env.*
         ga: 'readonly', // Google Analytics
-        cordova: 'readonly',
-        Capacitor: 'readonly',
-        chrome: 'readonly', // BEX related
-        browser: 'readonly', // BEX related
       },
     },
 
@@ -85,12 +81,13 @@ export default defineConfigWithVueTs(
     },
   },
 
+  // Tests. The rules below are right for application code and wrong for a test double: a mock that must return a promise has nothing to await,
+  // and a test of error handling throws what real code may be handed (a redirect object, `undefined`, a string) rather than an Error.
   {
-    files: ['src-pwa/custom-service-worker.ts'],
-    languageOptions: {
-      globals: {
-        ...globals.serviceworker,
-      },
+    files: ['test/**/*.ts', 'vitest*.ts'],
+    rules: {
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/only-throw-error': 'off',
     },
   },
 
