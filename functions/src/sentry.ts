@@ -121,9 +121,8 @@ export const onDocumentWritten: typeof baseOnDocumentWritten = ((...args: any[])
       return await handler(event);
     } catch (error) {
       await report(error, 'firestore', (scope) => {
-        // params is what identifies the document the trigger fired for — with the
-        // wildcard triggers in use here ('{type}/{docId}') it is the only way to tell
-        // a legislation write from a document write after the fact.
+        // params is what identifies the document the trigger fired for (its docId), and
+        // `document` the path pattern, which says whether it was a law or a 公文.
         scope.setContext('event', { id: event?.id, params: event?.params, document: event?.document });
       });
       throw error;

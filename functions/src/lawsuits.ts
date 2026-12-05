@@ -1,4 +1,4 @@
-import * as admin from 'firebase-admin';
+import { db } from './firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import type { DocumentData, DocumentReference } from 'firebase-admin/firestore';
 import { isDeepStrictEqual } from 'util';
@@ -9,22 +9,19 @@ import { globalFunctionOptions } from './options';
 import type { WriteEvent } from './write-event';
 import { DocumentType } from '../../src/ts/models';
 import { canNameDocument, isLawsuitKey } from '../../src/ts/shared-utils';
+import { resolveChain } from './lawsuit-chain';
 
 // A judicial document's `prosecutionId` holds one of three kinds of key: the first-instance case number (確字第…號), a 啟字's ID, or a 上字's
 // ID, and a document it names may itself point further on. So one case is filed under several keys, and the lawsuit page used to walk that
 // graph on every render. Instead every document of a thread carries `lawsuitRoot`, the key the walk would have ended at, and the page
 // reads a thread with one equality query. This file keeps that field right.
 
-const db = admin.firestore();
 const documents = () => db.collection('documents');
 
 // gRPC NOT_FOUND, which update() answers for a document deleted since it was read.
 const NOT_FOUND = 5;
 // Types that head a thread on their own, before anything points at them. The page's old walk fanned out through exactly these.
 const HEAD_TYPES = new Set([DocumentType.CourtProsecutions.firebase, DocumentType.CourtAppeals.firebase]);
-// Hops followed before a chain is given up on. Real ones are four or five (判決 → 上字 → 上字 → 啟字 → case number); the cap only bounds
-// the reads a malformed chain can cost.
-const MAX_CHAIN = 32;
 // Documents re-filed after one write before the rest are left for the backfill. Real threads are a few dozen.
 const MAX_FOLLOWERS = 500;
 
@@ -52,24 +49,13 @@ interface Graph {
   followed(id: string): Promise<boolean>;
 }
 
-// Where following prosecutionId from `key` ends: the first key that names no document, or names one that points nowhere. A cycle ends at
-// its least key, so every document on it, and every one leading into it, reaches the same root.
-async function resolve(graph: Graph, key: string): Promise<string> {
-  const path: string[] = [];
-  let k = key;
-  while (path.length < MAX_CHAIN) {
-    const seen = path.indexOf(k);
-    if (seen >= 0) return path.slice(seen).sort()[0];
-    path.push(k);
-    const node = canNameDocument(k) ? await graph.node(k) : null;
-    if (!node || !isLawsuitKey(node.prosecutionId)) return k;
-    k = node.prosecutionId;
-  }
-  return k;
+// Where following prosecutionId from `key` ends (see resolveChain: the same walk the MCP server makes over the public snapshot).
+export function resolve(graph: Graph, key: string): Promise<string> {
+  return resolveChain((id) => graph.node(id), key);
 }
 
 // The lawsuitRoot the document `id` should carry, or null for one in no thread.
-async function rootOf(graph: Graph, id: string): Promise<string | null> {
+export async function rootOf(graph: Graph, id: string): Promise<string | null> {
   const root = await resolve(graph, id);
   if (root !== id) return root;
   // It points nowhere (or is the least key of a cycle), so it heads a thread if there is one to head: a 啟字 or 上字 always does, any other

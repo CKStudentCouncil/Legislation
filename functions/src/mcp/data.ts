@@ -18,6 +18,7 @@ import {
   type ResolutionUrl,
 } from '../../../src/ts/models';
 import { PUBLIC_CONTENT_STAMP, hasOwn, isLawsuitKey } from '../../../src/ts/shared-utils';
+import { resolveChain } from '../lawsuit-chain';
 import { getDocument, queryCollection, type Fields, type StoredDocument } from './firestore';
 import { normalize, stripHtml } from './text';
 
@@ -345,22 +346,9 @@ export const allDocuments = new Snapshot(async (): Promise<IndexedDocument[]> =>
 
 /* ---------- lawsuits ---------- */
 
-// Hops followed before a chain is given up on, as in functions/src/lawsuits.ts.
-const MAX_CHAIN = 32;
-
-/** Where following prosecutionId from `key` ends, through `byId`: functions/src/lawsuits.ts resolve(), over the public documents. */
-function walk(byId: Map<string, PublicDocument>, key: string): string {
-  const path: string[] = [];
-  let k = key;
-  while (path.length < MAX_CHAIN) {
-    const seen = path.indexOf(k);
-    if (seen >= 0) return path.slice(seen).sort()[0];
-    path.push(k);
-    const next = byId.get(k)?.prosecutionId;
-    if (!isLawsuitKey(next)) return k;
-    k = next;
-  }
-  return k;
+/** Where following prosecutionId from `key` ends, through `byId`: the walk functions/src/lawsuits.ts makes over the live collection, over the public documents. */
+export function walk(byId: Map<string, PublicDocument>, key: string): Promise<string> {
+  return resolveChain(async (id) => byId.get(id) ?? null, key);
 }
 
 /**
@@ -374,10 +362,11 @@ function walk(byId: Map<string, PublicDocument>, key: string): string {
 export async function findLawsuit(key: string): Promise<{ root: string; docs: PublicDocument[] }> {
   const docs = (await allDocuments.get()).map((entry) => entry.doc);
   const byId = new Map(docs.map((doc) => [doc.id, doc]));
-  const rootOf = (doc: PublicDocument) => (isLawsuitKey(doc.lawsuitRoot) ? doc.lawsuitRoot : walk(byId, doc.id));
+  const rootOf = async (doc: PublicDocument) => (isLawsuitKey(doc.lawsuitRoot) ? doc.lawsuitRoot : await walk(byId, doc.id));
   const named = byId.get(key);
-  const root = named ? rootOf(named) : walk(byId, key);
-  return { root, docs: docs.filter((doc) => rootOf(doc) === root) };
+  const root = named ? await rootOf(named) : await walk(byId, key);
+  const roots = await Promise.all(docs.map(rootOf));
+  return { root, docs: docs.filter((_doc, i) => roots[i] === root) };
 }
 
 /* ---------- enumerations, by key or by name ---------- */

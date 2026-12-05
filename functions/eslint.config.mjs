@@ -16,8 +16,14 @@ export default [
     rules: {
       'quotes': ['error', 'single'],
       'import/no-unresolved': 'off',
-      'indent': ['error', 2],
     }
+  },
+  {
+    // Test doubles are deliberately loose: a stubbed Firestore snapshot or request body is not the real type.
+    files: ['test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
   },
   {
     ignores: [

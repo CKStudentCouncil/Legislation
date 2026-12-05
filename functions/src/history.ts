@@ -1,31 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import * as admin from 'firebase-admin';
+import { db } from './firebase';
 import { DocumentReference, FieldPath, FieldValue, GeoPoint, Timestamp } from 'firebase-admin/firestore';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
+import { callerOf, documentAccess, isLegacySteward } from './access';
 import { onCall } from './sentry';
 import { globalFunctionOptions } from './options';
 import type { WriteEvent } from './write-event';
+import { generateHistoryContentId, historyDatePrefix } from '../../src/ts/shared-utils';
 import * as logger from 'firebase-functions/logger';
-
-const db = admin.firestore();
-
-// The YYYYMMDD (UTC+8) every version ID of that day starts with. Mirrors src/ts/utils.ts generateHistoryContentId.
-function historyDatePrefix(refDate: Date): string {
-  const utc8 = new Date(refDate.getTime() + 8 * 60 * 60 * 1000);
-  const year = utc8.getUTCFullYear().toString();
-  const month = (utc8.getUTCMonth() + 1).toString().padStart(2, '0');
-  const day = utc8.getUTCDate().toString().padStart(2, '0');
-  return year + month + day;
-}
-
-// YYYYMMDD{counter}: the first counter, from 1, that `existingIds` (those of the same day are enough) does not hold.
-function generateHistoryContentId(refDate: Date, existingIds: string[]): string {
-  const dateStr = historyDatePrefix(refDate);
-  let counter = 1;
-  while (existingIds.includes(dateStr + counter)) counter++;
-  return dateStr + counter;
-}
 
 // gRPC ALREADY_EXISTS, which create() answers when another run took the ID first.
 const ALREADY_EXISTS = 6;
@@ -74,7 +57,7 @@ export async function recordHistory(event: WriteEvent): Promise<void> {
   const today = historyDatePrefix(now);
   const [newest, sameDay] = await Promise.all([
     historyCol.orderBy('editedAt', 'desc').limit(1).select().get(),
-    historyCol.where(FieldPath.documentId(), '>=', today).where(FieldPath.documentId(), '<', today + '').select().get(),
+    historyCol.where(FieldPath.documentId(), '>=', today).where(FieldPath.documentId(), '<', today + '\uf8ff').select().get(),
   ]);
   const parentVersionId = newest.docs[0]?.id;
   const existingIds = sameDay.docs.map((d) => d.id);
@@ -110,22 +93,6 @@ export async function recordHistory(event: WriteEvent): Promise<void> {
   }
 }
 
-// Mirrors isLegacySteward() in firestore.rules: only council leadership may maintain an unowned (legacy)
-// document, and only one they can already read. Callers check the author/editor/manager tiers themselves,
-// so the read check here only needs the paths that don't go through those tiers.
-const LEGACY_STEWARD_ROLES = ['Chairman', 'Speaker', 'DeputySpeaker', 'JudicialCommitteeChairman'];
-export function isLegacySteward(doc: Record<string, any>, email: string | null | undefined, roles: string[]): boolean {
-  const hasNoAuthor = doc.authorEmail == null || doc.authorEmail === 'legacy';
-  if (!hasNoAuthor || !roles.some((r) => LEGACY_STEWARD_ROLES.includes(r))) return false;
-  const isDeclassified = doc.published === true && doc.declassifyAt != null && doc.declassifyAt.toMillis() <= Date.now();
-  return (
-    doc.confidentiality === 'Public' ||
-    isDeclassified ||
-    (Array.isArray(doc.viewers) && doc.viewers.some((r: string) => roles.includes(r))) ||
-    (Array.isArray(doc.viewerEmails) && email != null && doc.viewerEmails.includes(email))
-  );
-}
-
 // Non-destructive revert (git-revert semantics). Restores a historical snapshot's content/metadata
 // while preserving the live ownership/permission fields; the trigger then records it as a new version.
 export const revertDocument = onCall(globalFunctionOptions, async (request) => {
@@ -137,8 +104,7 @@ export const revertDocument = onCall(globalFunctionOptions, async (request) => {
     throw new HttpsError('invalid-argument', 'Missing docId or versionId.');
   }
 
-  const email = (request.auth.token.email as string | undefined) ?? null;
-  const roles = (request.auth.token.roles as string[] | undefined) ?? [];
+  const caller = callerOf(request);
   const PERMISSION_FIELDS = ['authorEmail', 'viewers', 'viewerEmails', 'editorRoles', 'editorEmails', 'managerRoles', 'managerEmails', 'read'];
 
   await db.runTransaction(async (transaction) => {
@@ -148,12 +114,8 @@ export const revertDocument = onCall(globalFunctionOptions, async (request) => {
     const live = docSnap.data()!;
 
     // Authorize: caller must be editor-or-above (author, manager, or editor) or a legacy steward on the LIVE doc.
-    const inList = (arr: any) => Array.isArray(arr) && email != null && arr.includes(email);
-    const hasRole = (arr: any) => Array.isArray(arr) && arr.some((r: string) => roles.includes(r));
-    const isAuthor = !!live.authorEmail && live.authorEmail === email;
-    const isManager = inList(live.managerEmails) || hasRole(live.managerRoles);
-    const isEditor = isManager || inList(live.editorEmails) || hasRole(live.editorRoles);
-    if (!(isAuthor || isEditor || isLegacySteward(live, email, roles))) {
+    const access = documentAccess(live, caller);
+    if (!(access.isAuthor || access.isEditor || isLegacySteward(live, caller.email, caller.roles))) {
       throw new HttpsError('permission-denied', 'You do not have permission to revert this document.');
     }
 
@@ -180,11 +142,11 @@ export const revertDocument = onCall(globalFunctionOptions, async (request) => {
     // A snapshot from before publishedAt was always stored has no such field, and a document without it drops out of the sorted list.
     if (restored.publishedAt === undefined) restored.publishedAt = null;
     restored.lastEditedBy = {
-      email,
+      email: caller.email,
       uid: request.auth?.uid ?? null,
       name: (request.auth?.token.name as string | undefined) ?? null,
     };
-    restored.lastEditedAt = admin.firestore.Timestamp.now();
+    restored.lastEditedAt = Timestamp.now();
     restored.revertSource = versionId;
 
     transaction.set(docRef, restored);
@@ -209,7 +171,7 @@ const MAX_WIRE_DEPTH = 30;
 // other class instance become null, a reference becomes its path and a GeoPoint its coordinates; a number the
 // encoding cannot carry (NaN, Infinity) becomes null, as it would in JSON. Nothing else is ever iterated, so no
 // value can fan out into more than it holds.
-function toWire(value: any, depth = 0): any {
+export function toWire(value: any, depth = 0): any {
   if (value === null || value === undefined || typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'object') return null; // bigint, symbol, function
@@ -242,7 +204,7 @@ const HISTORY_QUERY_LIMIT = 10;
 
 // Whether id could be the ID of a history entry: what Firestore accepts as a document ID (not '.', '..' or __name__, no
 // '/') and no longer than any generated one. Anything else is turned away before it reaches a reference.
-function isEntryId(id: string): boolean {
+export function isEntryId(id: string): boolean {
   return id.length > 0 && id.length <= 128 && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id);
 }
 
@@ -281,11 +243,7 @@ export const listDocumentHistory = onCall(globalFunctionOptions, async (request)
     throw new HttpsError('invalid-argument', 'Invalid cursor.');
   }
 
-  const email = (request.auth.token.email as string | undefined) ?? null;
-  const claimRoles = request.auth.token.roles as unknown;
-  const roles: string[] = Array.isArray(claimRoles) ? claimRoles : [];
-  const inList = (arr: any) => Array.isArray(arr) && email != null && arr.includes(email);
-  const hasRole = (arr: any) => Array.isArray(arr) && arr.some((r: string) => roles.includes(r));
+  const caller = callerOf(request);
 
   // One read-only transaction, so the document that is authorized against, the createTime that is compared with,
   // the cursor that is checked and the entries that are returned are all the same instance of the document.
@@ -294,17 +252,8 @@ export const listDocumentHistory = onCall(globalFunctionOptions, async (request)
       const docSnap = await transaction.get(db.collection('documents').doc(docId));
       const parent = docSnap.data();
       // A missing document gets the same answer as an unauthorized caller, as it did from the rules.
-      if (
-        !docSnap.exists ||
-        !parent ||
-        !(
-          (!!parent.authorEmail && parent.authorEmail === email) ||
-          inList(parent.editorEmails) ||
-          inList(parent.managerEmails) ||
-          hasRole(parent.editorRoles) ||
-          hasRole(parent.managerRoles)
-        )
-      ) {
+      const access = parent ? documentAccess(parent, caller) : undefined;
+      if (!docSnap.exists || !access || !(access.isAuthor || access.isEditor)) {
         throw new HttpsError('permission-denied', 'You do not have permission to view the history of this document.');
       }
 
