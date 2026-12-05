@@ -19,7 +19,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         # .nvmrc is the one place the Node version lives. It is a 24.16.x patch, and deliberately not newer: later Node patches trip a node-fetch@2
         # gzip bug (nodejs/node#63989) that makes firebase-tools' OAuth token exchange fail with "Premature close", which the CLI mislabels
