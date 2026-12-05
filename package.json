@@ -51,7 +51,7 @@
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.6.0",
     "autoprefixer": "^10.5.4",
-    "eslint": "^10.9.1",
+    "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.12.1",
     "firebase-tools": "^15.30.0",
     "globals": "^17.12.0",
