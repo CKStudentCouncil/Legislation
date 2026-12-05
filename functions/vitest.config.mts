@@ -9,6 +9,8 @@ process.env.TZ = 'Asia/Taipei';
  * deployed, and `.mts` keeps this config ESM although the package itself is CommonJS.
  */
 export default defineConfig({
+  // Not the nearest tsconfig, which would be the root one and needs the generated .quasar/tsconfig.json: see tsconfig.vitest.json.
+  tsconfig: 'tsconfig.vitest.json',
   test: {
     include: ['test/**/*.test.ts'],
     environment: 'node',
