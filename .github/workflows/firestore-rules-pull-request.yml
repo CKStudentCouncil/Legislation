@@ -28,16 +28,16 @@ jobs:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # firebase-tools 15 needs a JDK 21 or newer for the Firestore emulator.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
       - uses: ./.github/actions/setup
       # The emulator is a ~60 MB jar that firebase-tools downloads on first use. Which jar it wants follows the firebase-tools version, which the
       # lockfile pins, so the lockfile's hash is the cache key (and an older cache is still a better start than none).
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-${{ hashFiles('yarn.lock') }}

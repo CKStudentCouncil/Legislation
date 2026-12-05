@@ -29,7 +29,7 @@ jobs:
   deploy_functions:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Node comes from .nvmrc (a 24.16.x patch, NOT 24.17+: see the note in the action), and the functions' dependencies are installed frozen.
       - uses: ./.github/actions/setup
