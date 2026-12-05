@@ -38,7 +38,8 @@ service cloud.firestore {
       function isDeclassified() {
         return 'declassifyAt' in resource.data && resource.data.declassifyAt != null && request.time >= resource.data.declassifyAt;
       }
-      // viewer tier by role (also gates confidential read)
+      // viewer tier by role: gates the read of a PUBLISHED Confidential document (canReadDocument). It does not open a draft; that is what the
+      // editor tiers and viewerEmails are for (isViewerGrant).
       function isViewer() {
         return 'viewers' in resource.data && 'roles' in request.auth.token && resource.data.viewers.hasAny(request.auth.token.roles);
       }
@@ -65,13 +66,17 @@ service cloud.firestore {
       function isViewerByEmail() {
         return 'email' in request.auth.token && 'viewerEmails' in resource.data && resource.data.viewerEmails.hasAny([request.auth.token.email]);
       }
+      // A grant that opens a document even before it is published (or while it is Confidential). The `viewers` ROLE list is not one: it only
+      // counts once the document is published, in canReadDocument().
       function isViewerGrant() {
-        return isEditor() || isViewerByEmail() || isViewer();
+        return isEditor() || isViewerByEmail();
       }
 
+      // Nothing here opens a document that is not published, except to its author. In particular there is no branch for an author-less (pre-ownership)
+      // document: it used to be readable by anyone while Public, published or not, and a list query that left `authorEmail` unconstrained matched it for
+      // the whole query, which returned every unpublished Public draft in the collection.
       function canReadDocument() {
         return (isSignedIn() && isAuthor()) ||
-               (hasNoAuthor() && isPublic()) ||
                (isPublished() && isPublic()) ||
                (isPublished() && (!isPublic()) && isSignedIn() && (isDeclassified() || isViewer()));
       }
@@ -150,8 +155,10 @@ service cloud.firestore {
     // /manage/accounts/mailing_list page, so only the council leadership may read it. Every other settings document
     // (settings/cache, the sitemap ID cache) is read and written by Cloud Functions through the Admin SDK, which
     // bypasses these rules, so clients get no read on it.
+    // The same four roles read it and save it, so the JudicialCommitteeChairman, who could open the mailing list page, can also save what they change
+    // there. (The wider rule below, over every settings document, stays with the three it always named.)
     match /settings/mailingList {
-      allow read: if isSignedIn() && (
+      allow read, write: if isSignedIn() && (
         hasRole('Chairman') || hasRole('Speaker') || hasRole('DeputySpeaker') || hasRole('JudicialCommitteeChairman')
       );
     }
