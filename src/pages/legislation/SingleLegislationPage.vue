@@ -130,7 +130,7 @@ import { matCompareArrows, matLink, matMergeType, matOpenInNew, matPrint, matUnf
 import { useRoute } from 'vue-router';
 import { ContentType } from 'src/ts/models.ts';
 import type { LegislationHistory } from 'src/ts/models.ts';
-import { computed, defineAsyncComponent, onMounted, onServerPrefetch, reactive, ref, useSSRContext, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onServerPrefetch, reactive, ref, useSSRContext } from 'vue';
 import { event } from 'vue-gtag';
 import LegislationContent from 'components/legislation/LegislationContent.vue';
 import { copyLink } from 'src/ts/utils.ts';
@@ -143,7 +143,6 @@ import AttachmentDisplay from 'components/AttachmentDisplay.vue';
 import { Dark, useMeta } from 'quasar';
 import { useLegislationStore } from 'stores/legislation.ts';
 
-const legislation = ref();
 const content = ref();
 const printing = ref(false);
 const expanded = reactive<Record<number, boolean>>({});
@@ -154,6 +153,10 @@ const historyDiffDialog = ref(false);
 const selectedHistory = ref<LegislationHistory | null>(null);
 const diffCompareTarget = ref<'previous' | 'current'>('previous');
 const route = useRoute();
+// Filled from the store as the page is set up, not after it is mounted. On a direct load the server has already put the law into the store
+// (and the browser got it with the page), so the first client render is the one the server wrote; filling it later made hydration throw the
+// server's markup away and draw it again. A law the store does not hold yet (or none at all) leaves it null, and onMounted reads it.
+const legislation = ref(useLegislationStore().getLegislation(route.params.id as string));
 const ssrContext = import.meta.env.QUASAR_SERVER ? useSSRContext() : null;
 const hash = ref(route.hash?.substring(1));
 
@@ -165,11 +168,34 @@ const sortedHistory = computed(() =>
   (legislation.value?.history ?? []).slice().sort((a: LegislationHistory, b: LegislationHistory) => a.amendedAt.valueOf() - b.amendedAt.valueOf()),
 );
 
+// What happens once the law is on screen, in the browser: go to the clause the URL names, and open the special clauses. This used to be a
+// `watch(legislation, …, { once: true })`, which only fired because the ref was filled after mount; with it filled at setup there is nothing
+// to watch, and it must not run on the server (it would render the special clauses open in the crawlers' copy).
+function revealRequestedClause() {
+  if (hash.value) {
+    setTimeout(() => {
+      scrollTo(hash.value);
+    }, 250);
+  }
+  for (const contentItem of legislation.value?.content ?? []) {
+    if (contentItem.type.firebase === ContentType.SpecialClause.firebase) {
+      expanded[contentItem.index] = true;
+    }
+  }
+}
+
 onMounted(() => {
-  useLegislationStore()
-    .loadLegislation(route.params.id as string)
-    .then((l) => (legislation.value = l))
-    .catch((e) => console.error(e));
+  if (legislation.value) {
+    revealRequestedClause();
+  } else {
+    useLegislationStore()
+      .loadLegislation(route.params.id as string)
+      .then((l) => {
+        legislation.value = l;
+        revealRequestedClause();
+      })
+      .catch((e) => console.error(e));
+  }
   event('view_legislation', {
     id: route.params.id!,
     name: legislation.value?.name,
@@ -177,23 +203,6 @@ onMounted(() => {
     type: legislation.value?.category.type.translation,
   });
 });
-
-watch(
-  legislation,
-  () => {
-    if (hash.value) {
-      setTimeout(() => {
-        scrollTo(hash.value);
-      }, 250);
-    }
-    for (const contentItem of legislation.value?.content ?? []) {
-      if (contentItem.type.firebase === ContentType.SpecialClause.firebase) {
-        expanded[contentItem.index] = true;
-      }
-    }
-  },
-  { once: true },
-);
 
 const { handlePrint } = usePrint({
   content: content,
