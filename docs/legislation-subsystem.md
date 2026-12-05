@@ -40,14 +40,15 @@ src/
 
 ## Routes
 
-| Path                         | Layout       | Component                     | Access        |
-| ---------------------------- | ------------ | ----------------------------- | ------------- |
-| `/`                          | `SSRLayout`  | `LegislationPage`             | Public        |
-| `/legislation`               | `SSRLayout`  | `LegislationPage`             | Public        |
-| `/legislation/:id`           | `SSRLayout`  | `SingleLegislationPage`       | Public        |
-| `/legislation/:id/amendment` | `SSRLayout`  | `DraftAmendmentPage`          | Public        |
-| `/manage/legislation`        | `MainLayout` | `ManageLegislationPage`       | Authenticated |
-| `/manage/legislation/:id`    | `MainLayout` | `ManageSingleLegislationPage` | Authenticated |
+| Path                                | Layout       | Component                     | Access                                |
+| ----------------------------------- | ------------ | ----------------------------- | ------------------------------------- |
+| `/`                                 | `SSRLayout`  | `LegislationPage`             | Public                                |
+| `/legislation`                      | `SSRLayout`  | `LegislationPage`             | Public                                |
+| `/legislation/:id`                  | `SSRLayout`  | `SingleLegislationPage`       | Public                                |
+| `/legislation/:id/amendment`        | `MainLayout` | `DraftAmendmentPage`          | Public                                |
+| `/legislation/:id/amendment/submit` | `MainLayout` | `SubmitAmendmentPage`         | Public page; submitting needs sign-in |
+| `/manage/legislation`               | `MainLayout` | `ManageLegislationPage`       | Authenticated                         |
+| `/manage/legislation/:id`           | `MainLayout` | `ManageSingleLegislationPage` | Authenticated                         |
 
 > **Note:** `/manage/*` routes are **not** protected by a router navigation guard — `src/router/index.ts` is the stock Quasar factory with no `beforeEach`. Authorization is enforced only at (a) the UI layer (`HeaderSidebar.vue` hides nav links based on auth/role) and (b) the data layer (`firestore.rules` + per-scope `where(...)` clauses in the page queries). Typing a `/manage/...` URL directly is not blocked at the route level; the `MainLayout` used by these routes is client-only (`<q-no-ssr>`) because Firebase Auth is unavailable during SSR.
 
@@ -86,7 +87,7 @@ historyContent/{contentId}
 
 ---
 
-## TypeScript Models (`src/ts/models.ts`)
+## TypeScript Models (`src/ts/models.ts` → `src/ts/models/`)
 
 ### `Legislation`
 
@@ -169,7 +170,6 @@ A new legislation document ID is generated as `{idPrefix}` + zero-padded counter
 | `legislationCollection()`                          | function                 | Returns the `legislation` collection reference with converter applied.                                                              |
 | `legislationDocument(id)`                          | function                 | Returns a single legislation `DocumentReference` with converter.                                                                    |
 | `historyContentDocument(legislationId, contentId)` | function                 | Returns a `DocumentReference` into the `historyContent` subcollection (no converter — raw `{ content: [...] }`).                    |
-| `useLegislations()`                                | composable               | `useCollection()` binding for all legislation documents — used in `ManageLegislationPage`.                                          |
 | `useLegislation(id)`                               | composable               | `useDocument()` reactive binding for a single law — used in `ManageSingleLegislationPage` and `DraftAmendmentPage`.                 |
 | `convertContentToFirebase(data)`                   | function                 | Converts a `LegislationContent` object to a plain Firestore-safe object.                                                            |
 | `convertContentFromFirebase(data)`                 | function                 | Rehydrates a raw Firestore map into a `LegislationContent` with proper `ContentType` instance.                                      |
@@ -182,13 +182,13 @@ A new legislation document ID is generated as `{idPrefix}` + zero-padded counter
 
 `useLegislationStore` — provides a client-side cache for legislation objects fetched on-demand (used by `SingleLegislationPage` to avoid re-fetching on SSR hydration).
 
-| Member                | Description                                                                                   |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| `state.legislations`  | `Record<string, Legislation>` keyed by legislation document ID                                |
-| `getLegislation(id)`  | Getter — returns the cached `Legislation` or `null`; re-hydrates `Date` fields on each access |
-| `loadLegislation(id)` | Action — fetches from Firestore if not cached, stores result, returns `Legislation \| null`   |
+| Member                | Description                                                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `state.legislations`  | `Record<string, Legislation>` keyed by legislation document ID                                                               |
+| `getLegislation(id)`  | Getter — returns a copy of the cached `Legislation` (or `null`) with the `Date` fields rebuilt; it never writes to the state |
+| `loadLegislation(id)` | Action — fetches from Firestore if not cached, stores result, returns `Legislation \| null`                                  |
 
-### Draft Amendments (`src/pages/legislation/draft-amendment.ts`)
+### Draft Amendments (`src/stores/draft-amendment.ts`)
 
 `useDraftAmendmentStore` — Handles offline persistence for the draft amendment editor using VueUse's `useLocalStorage`.
 
@@ -295,13 +295,14 @@ Addendum content is a `string[]` managed via `ListEditor` component.
 
 #### Attachment Management
 
-| Function                       | Description                                              |
-| ------------------------------ | -------------------------------------------------------- |
-| `addAttachment()`              | Opens attachment form.                                   |
-| `submitAttachment()`           | Add: `arrayUnion`. Edit: full `attachments` array write. |
-| `removeAttachment(attachment)` | `arrayRemove`.                                           |
+| Function                               | Description                                                            |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `addAttachment(attachment)`            | `arrayUnion`; then closes the editor's dialog.                         |
+| `replaceAttachment(index, attachment)` | Replaces the entry at `index` and writes the full `attachments` array. |
+| `removeAttachment(attachment)`         | `arrayRemove`.                                                         |
+| `rearrangeAttachment()`                | Writes the full `attachments` array after a drag.                      |
 
-Uses `AttachmentUploader` component for Firebase Storage uploads; resolves to URL strings pushed into `targetAttachment.urls`.
+The page renders `AttachmentListEditor` (also used by the document editor), which owns the list, the add/edit dialog and the drag handle. It edits a **clone** of an attachment and only emits `add` / `replace` / `remove` / `reorder` when the person confirms, so the stored array is never changed by a cancelled edit. Files are uploaded by its `AttachmentUploader` through the `uploadAttachment` Cloud Function (to Google Drive, not Firebase Storage); the resulting URL strings are pushed into the draft's `urls`.
 
 #### Legislation Metadata Edit
 
