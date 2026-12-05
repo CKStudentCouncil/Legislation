@@ -1,0 +1,4 @@
+# The image is built from the Quasar SSR output alone (see the Dockerfile: `COPY dist/ssr`), so
+# nothing else in the checkout belongs in the build context — not node_modules, not .git, not dist/spa.
+*
+!dist/ssr
