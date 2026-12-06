@@ -22,7 +22,7 @@
     "html-to-text": "^10.0.1",
     "ical-generator": "^11.1.4",
     "nodemailer": "^10.6.3",
-    "sitemap": "^9.0.1"
+    "sitemap": "^10.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
