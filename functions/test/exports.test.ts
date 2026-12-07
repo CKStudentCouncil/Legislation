@@ -13,6 +13,7 @@ vi.mock('googleapis', () => {
 const DEPLOYED = [
   'addUser',
   'backfillDocumentPublishedAt',
+  'backfillJudicialShare',
   'backfillLawsuitRoots',
   'buildIdCache',
   'deleteUser',

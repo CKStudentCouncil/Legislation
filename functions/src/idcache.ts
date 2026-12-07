@@ -13,6 +13,7 @@ import { isPublicDocument } from './access';
 import { checkRole } from './auth';
 import { db } from './firebase';
 import { meaningfulChange, recordHistory } from './history';
+import { onlyJudicialShareChanged } from './judicial-share';
 import { onlyLawsuitRootChanged, threadDocument } from './lawsuits';
 import { globalFunctionOptions } from './options';
 // Trigger wrappers, not the raw firebase-functions ones: same signatures, plus Sentry reporting of anything a handler throws. See ./sentry.
@@ -139,6 +140,8 @@ export async function refreshIdCache(type: 'documents' | 'legislation', event: W
   if (type === 'documents') {
     // threadLawsuit re-filing a thread is not a change to the page, so its lastmod and IndexNow stay as they were.
     if (onlyLawsuitRootChanged(before, after)) return;
+    // Likewise backfillJudicialShare stamping the Judicial Committee into editorRoles.
+    if (onlyJudicialShareChanged(before, after)) return;
     // A document that was not listed and is not now (every save of a draft or a confidential document) has nothing to add to the cache or
     // take out of it. This used to delete a field that was never there, on every save.
     if (!isPublicDocument(before) && !isPublicDocument(after)) return;

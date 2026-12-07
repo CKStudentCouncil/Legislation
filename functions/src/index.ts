@@ -10,4 +10,5 @@ export { buildIdCache, sitemap, recordDocumentHistory, updateLegislationIdCache 
 export { submitAmendmentRequest, resolveAmendmentRequest } from './amendments';
 export { revertDocument, listDocumentHistory } from './history';
 export { backfillLawsuitRoots } from './lawsuits';
+export { backfillJudicialShare } from './judicial-share';
 export { mcp } from './mcp';

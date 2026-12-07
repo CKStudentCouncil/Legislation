@@ -64,8 +64,10 @@ Dialog.create({
 async function proceed(content: TemplateContent) {
   try {
     Loading.show();
-    const id = await create(applyTemplate(getEmptyDocument(), content), false);
-    await router.push(`/manage/document/${id}`);
+    const adding = applyTemplate(getEmptyDocument(), content);
+    const id = await create(adding, false);
+    // No DocumentDialog on this path, so the document page asks whether to share it with the Judicial Committee instead.
+    await router.push({ path: `/manage/document/${id}`, query: adding.type?.judicialCommitteeOnly ? { askShare: '1' } : {} });
   } catch (e) {
     if (e instanceof TemplateError) {
       // The template names something this version does not know. That is the template's fault, not a bug to report.

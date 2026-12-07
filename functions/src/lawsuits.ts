@@ -197,7 +197,7 @@ export async function threadDocument(event: WriteEvent): Promise<void> {
 //
 // It only reads unless called with { dryRun: false }. The result counts the threads it found and lists what it would change.
 export const backfillLawsuitRoots = onCall({ ...globalFunctionOptions, timeoutSeconds: 540 }, async (request) => {
-  await checkRole(request, 'Chairman');
+  await checkRole(request, ['Chairman', 'JudicialCommittee']);
   const dryRun = request.data?.dryRun !== false;
   const snapshot = await documents().select('prosecutionId', 'type', 'lawsuitRoot').get();
   const nodes = new Map(snapshot.docs.map((d) => [d.id, d.data() as Node]));

@@ -105,10 +105,11 @@
           label="一審案號、啟字或上字公文字號或連結"
           @update:model-value="updateProsecutionId"
         />
+        <q-checkbox v-if="offerShare" v-model="shareWithJudicialCommittee" label="提供評議委員會共編權限" />
       </q-card-section>
       <q-card-actions align="right">
         <q-btn color="negative" flat label="取消" @click="$emit('canceled')" />
-        <q-btn color="positive" :disable="isJudicial && prosecutionError !== null" flat label="確定" @click="$emit('submit')" />
+        <q-btn color="positive" :disable="isJudicial && prosecutionError !== null" flat label="確定" @click="submit" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -125,6 +126,8 @@ import { date } from 'quasar';
 const props = defineProps<{
   action: 'edit' | 'add' | null;
   modelValue: models.Document;
+  // Whether the caller may change the collaborator lists (firestore.rules: author or manager), which the share checkbox writes to.
+  shareable?: boolean;
 }>();
 const emits = defineEmits({
   submit: null,
@@ -208,14 +211,28 @@ function updateHasDeclassifyAt(val: boolean) {
 // looking as if it were set, and a pasted link is replaced by the key it was read as, which is what gets saved.
 const prosecutionText = ref('');
 const prosecutionError = ref<string | null>(null);
+const shareWithJudicialCommittee = ref(true);
+const offerShare = computed(() => props.shareable && isJudicial.value);
 watch(
   () => [props.action, props.modelValue] as const,
   () => {
     prosecutionText.value = props.modelValue.prosecutionId ?? '';
     prosecutionError.value = null;
+    shareWithJudicialCommittee.value =
+      props.action === 'add' || (props.modelValue.editorRoles ?? []).includes(models.JUDICIAL_COMMITTEE_SHARE_ROLE);
   },
   { immediate: true },
 );
+
+// Sharing a Judicial Committee document with the committee: ticked on a new one, as it stands on an existing one. Written into
+// editorRoles here so it goes out with the same write as the rest of the dialog.
+function submit() {
+  if (offerShare.value) {
+    const roles = (parentValue.value.editorRoles ?? []).filter((r) => r !== models.JUDICIAL_COMMITTEE_SHARE_ROLE);
+    parentValue.value.editorRoles = shareWithJudicialCommittee.value ? [...roles, models.JUDICIAL_COMMITTEE_SHARE_ROLE] : roles;
+  }
+  emits('submit');
+}
 
 const UNREADABLE_LINK = '無法辨識此連結，請貼上公文頁面或訴訟頁面的連結';
 

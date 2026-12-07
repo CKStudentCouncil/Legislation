@@ -1,7 +1,7 @@
 <template>
   <q-btn class="q-ma-md" color="positive" :icon="matAdd" label="起草公文" @click="add" />
   <DocumentsPage manage />
-  <DocumentDialog v-model="adding" :action="action" @canceled="action = null" @submit="submit" />
+  <DocumentDialog v-model="adding" :action="action" shareable @canceled="action = null" @submit="submit" />
 </template>
 <script lang="ts" setup>
 import { matAdd } from '@quasar/extras/material-icons';

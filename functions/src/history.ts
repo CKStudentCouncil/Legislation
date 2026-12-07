@@ -9,6 +9,7 @@ import { globalFunctionOptions } from './options';
 import type { WriteEvent } from './write-event';
 import { generateHistoryContentId, historyDatePrefix } from '../../src/ts/shared-utils';
 import * as logger from 'firebase-functions/logger';
+import { onlyJudicialShareChanged } from './judicial-share';
 
 // gRPC ALREADY_EXISTS, which create() answers when another run took the ID first.
 const ALREADY_EXISTS = 6;
@@ -42,6 +43,8 @@ export async function recordHistory(event: WriteEvent): Promise<void> {
   const afterData = after.data()!;
   const beforeData = before?.exists ? before.data()! : null;
   if (!meaningfulChange(beforeData, afterData)) return;
+  // backfillJudicialShare adding the Judicial Committee to editorRoles is bookkeeping, not an edit.
+  if (onlyJudicialShareChanged(beforeData ?? undefined, afterData)) return;
 
   // NOTE: event.params values are URL-encoded in v2 Firestore triggers, so a Chinese doc ID
   // (建班…字第…號) arrives percent-encoded. Rebuilding the path from it via db.collection(...).doc(docId)
