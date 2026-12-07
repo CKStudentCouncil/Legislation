@@ -56,26 +56,17 @@
       </div>
       <div>
         <div class="text-h5">附件</div>
-        <q-btn color="positive" flat :icon="matAdd" label="新增附件" @click="addAttachment"></q-btn>
-        <q-toggle v-model="draggable.attachment" label="拖曳排序" />
-        <VueDraggable
-          v-if="legislation.attachments"
-          ref="el"
-          v-model="legislation.attachments!"
-          :disabled="!draggable.attachment"
-          :style="draggable.attachment ? 'cursor: move' : ''"
-          class="q-gutter-md"
-          @update="rearrangeAttachment"
-        >
-          <div v-for="(attachment, index) of legislation.attachments" :key="attachment.description + attachment.urls.toString()" class="row">
-            <q-icon v-if="draggable.attachment" class="col self-center q-mr-sm" :name="matDragIndicator" style="max-width: 10px">
-              <q-tooltip>拖曳以重新排序</q-tooltip>
-            </q-icon>
-            <AttachmentDisplay :attachment="attachment" :order="index + 1" class="col" />
-            <q-btn flat :icon="matEdit" size="10px" @click="editAttachment(attachment)" />
-            <q-btn color="negative" flat :icon="matDelete" size="10px" @click="removeAttachment(attachment)" />
-          </div>
-        </VueDraggable>
+        <AttachmentListEditor
+          ref="attachmentEditor"
+          v-model="legislation.attachments"
+          add-label="新增附件"
+          default-draggable
+          :filename-prefix="legislation?.name + '_附件_'"
+          @add="addAttachment"
+          @replace="replaceAttachment"
+          @remove="removeAttachment"
+          @reorder="rearrangeAttachment"
+        />
       </div>
     </div>
   </q-page>
@@ -154,30 +145,12 @@
         <q-date v-model="targetHistory.rawAmendedAt" class="q-mb-md" label="日期" mask="YYYY-MM-DD" />
         <q-input v-model="targetHistory.brief" label="簡述" />
         <q-input ref="historyLinkRef" v-model="targetHistory.link" :rules="[isUrl]" label="發布公文連結" />
-        <!--<q-checkbox v-model="targetHistory.recordCurrent" :disable="recordCurrentDisabled" label="記錄目前法條內容為修改後內容" />-->
         <div v-if="recordCurrentDisabled" class="text-caption text-warning q-mt-xs">此功能為記錄立法沿革比對用，若發現錯誤請聯絡系統管理員</div>
         <q-checkbox v-model="targetHistory.totalAmendment" label="全文修正" />
       </q-card-section>
       <q-card-actions align="right">
         <q-btn color="negative" flat label="取消" @click="historyAction = null" />
         <q-btn color="positive" flat label="確定" @click="submitHistory(false)" @click.ctrl.shift="submitHistory(true)" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-  <q-dialog :model-value="attachmentAction != null" persistent>
-    <q-card style="min-width: 30vw">
-      <q-card-section>
-        <q-input v-model="targetAttachment.description" label="說明" type="textarea" />
-        <ListEditor v-model="targetAttachment.urls" />
-        <AttachmentUploader
-          ref="attachmentUploader"
-          :filename-prefix="legislation?.name + '_附件_'"
-          @uploaded="(s) => targetAttachment.urls.push(...s)"
-        />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="attachmentAction = null" />
-        <q-btn color="positive" flat label="確定" @click="submitAttachment" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -192,8 +165,12 @@ import * as models from 'src/ts/models.ts';
 import { ContentType, convertContentToFirebase, convertHistoryToFirebase } from 'src/ts/models.ts';
 import { historyContentDocument, legislationDocument, useLegislation } from 'src/ts/model-converters.ts';
 import LegislationContent from 'components/legislation/LegislationContent.vue';
-import { copyLink, generateHistoryContentId, notifyError, notifySuccess, translateNumber, translateNumberToChinese } from 'src/ts/utils.ts';
-import { date, Dialog, Loading } from 'quasar';
+import { copyLink, notifySuccess } from 'src/ts/utils.ts';
+import { withLoading } from 'src/ts/with-loading.ts';
+import { generateHistoryContentId } from 'src/ts/shared-utils.ts';
+import { generateContentTitle, normalizeClauseSubtitle, normalizeClauseText } from 'src/ts/legislation-editing.ts';
+import { promptResolution, replacingResolution, withoutResolution, withResolution } from 'src/ts/resolution-prompts.ts';
+import { date, Dialog } from 'quasar';
 import { arrayRemove, arrayUnion, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { VueDraggable } from 'vue-draggable-plus';
 import type { Ref } from 'vue';
@@ -201,8 +178,7 @@ import { reactive, ref, computed } from 'vue';
 import ListEditor from 'components/ListEditor.vue';
 import LegislationAddendum from 'components/legislation/LegislationAddendum.vue';
 import LegislationDialog from 'components/legislation/LegislationDialog.vue';
-import AttachmentDisplay from 'components/AttachmentDisplay.vue';
-import AttachmentUploader from 'components/AttachmentUploader.vue';
+import AttachmentListEditor from 'components/AttachmentListEditor.vue';
 import { isUrl } from 'src/ts/checks.ts';
 import { deleteField } from 'firebase/firestore';
 
@@ -223,7 +199,6 @@ const legislation = useLegislation(route.params.id! as string);
 const targetContent = reactive({} as EditingLegislationContent);
 const targetAddendum = reactive({} as { content: string[]; createdAt: string; index: number });
 const targetHistory = reactive({} as EditingLegislationHistory);
-const targetAttachment = reactive({} as { description: string; urls: string[]; index: number });
 const target = reactive(
   {} as {
     name: string;
@@ -237,14 +212,12 @@ const target = reactive(
 const contentAction = ref<'edit' | 'add' | null>(null);
 const addendumAction = ref<'edit' | 'add' | null>(null);
 const historyAction = ref<'edit' | 'add' | null>(null);
-const attachmentAction = ref<'edit' | 'add' | null>(null);
-const attachmentUploader = ref<InstanceType<typeof AttachmentUploader> | null>(null);
+const attachmentEditor = ref<InstanceType<typeof AttachmentListEditor> | null>(null);
 const action = ref<'edit' | null>(null);
-const draggable = reactive({ content: true, attachment: true });
+const draggable = reactive({ content: true });
 const historyLinkRef = ref();
 const contentFrozenByRef = ref();
 const frozenByRef = ref();
-const resolutionUrlRef = ref();
 const hasResolutionUrls = computed({
   get() {
     return !!targetContent.resolutionUrls;
@@ -302,12 +275,6 @@ function addHistory() {
   });
 }
 
-function addAttachment() {
-  targetAttachment.description = '';
-  targetAttachment.urls = [];
-  attachmentAction.value = 'add';
-}
-
 function editContent(legislationContent: models.LegislationContent) {
   Object.assign(targetContent, legislationContent);
   targetContent.resolutionUrls = legislationContent.resolutionUrls ? legislationContent.resolutionUrls.slice() : undefined; // Clone
@@ -331,13 +298,6 @@ function editHistory(history: models.LegislationHistory) {
   historyAction.value = 'edit';
 }
 
-function editAttachment(attachment: models.Attachment) {
-  targetAttachment.description = attachment.description;
-  targetAttachment.urls = attachment.urls.slice(); // Clone
-  targetAttachment.index = legislation.value!.attachments!.indexOf(attachment);
-  attachmentAction.value = 'edit';
-}
-
 function edit() {
   target.name = legislation.value!.name;
   target.category = legislation.value!.category;
@@ -349,82 +309,34 @@ function edit() {
 }
 
 function generateTitle() {
-  let last = 0;
-  for (const content of legislation.value!.content) {
-    if (content.type.firebase == targetContent.type.firebase) {
-      const title = content.title.split('-')[0]?.match(/[\d零一二三四五六七八九十百千]+/g);
-      if (title) {
-        const count = parseInt(title[0].replace(/[零一二三四五六七八九十百千]+/g, (c) => translateNumber(c).toString()));
-        if (count > last) {
-          last = count;
-        }
-      }
-    }
-  }
-  targetContent.title = `第 ${targetContent.type.arabicOrdinal ? last + 1 : translateNumberToChinese(last + 1)} ${targetContent.type.translation}`;
+  targetContent.title = generateContentTitle(legislation.value!.content, targetContent.type);
 }
 
 function addResolution() {
-  Dialog.create({
-    title: '新增決議文',
-    prompt: { model: '', label: '標題' },
-    persistent: true,
-    ok: true,
-    cancel: true,
-  }).onOk((title: string) => {
-    Dialog.create({
-      title: '新增決議文',
-      prompt: { model: '', label: '連結' },
-      persistent: true,
-      ok: true,
-      cancel: true,
-    }).onOk((url: string) => {
-      targetContent.resolutionUrls = [...(targetContent.resolutionUrls ?? []), { title, url }];
-    });
+  promptResolution('新增決議文', { title: '', url: '' }, (resolution) => {
+    targetContent.resolutionUrls = withResolution(targetContent.resolutionUrls, resolution);
   });
 }
 
 function editResolution(index: number) {
-  const current = targetContent.resolutionUrls![index]!;
-  Dialog.create({
-    title: '編輯決議文',
-    prompt: { model: current.title, label: '標題' },
-    persistent: true,
-    ok: true,
-    cancel: true,
-  }).onOk((title: string) => {
-    Dialog.create({
-      title: '編輯決議文',
-      prompt: { model: current.url, label: '連結' },
-      persistent: true,
-      ok: true,
-      cancel: true,
-    }).onOk((url: string) => {
-      const updated = [...targetContent.resolutionUrls!];
-      updated[index] = { title, url };
-      targetContent.resolutionUrls = updated;
-    });
+  promptResolution('編輯決議文', targetContent.resolutionUrls![index]!, (resolution) => {
+    targetContent.resolutionUrls = replacingResolution(targetContent.resolutionUrls!, index, resolution);
   });
 }
 
 function removeResolution(index: number) {
-  targetContent.resolutionUrls = targetContent.resolutionUrls!.filter((_: ResolutionUrl, i: number) => i !== index);
+  targetContent.resolutionUrls = withoutResolution(targetContent.resolutionUrls!, index);
 }
 
 async function submitProperty(determinant: Ref<'edit' | 'add' | null>, addCallback: () => Promise<void>, editCallback: () => Promise<void>) {
-  Loading.show();
-  try {
+  const done = await withLoading(async () => {
     if (determinant.value == 'add') {
       await addCallback();
     } else if (determinant.value == 'edit') {
       await editCallback();
     }
-  } catch (e) {
-    notifyError('操作失敗', e);
-    Loading.hide();
-    return;
-  }
-  Loading.hide();
+  }, '操作失敗');
+  if (!done) return;
   notifySuccess('操作成功');
   determinant.value = null;
 }
@@ -439,8 +351,8 @@ async function submitContent() {
   } else if (contentFrozenByRef.value?.validate() !== true) {
     return;
   }
-  targetContent.content = targetContent.content?.replaceAll(',', '，').replaceAll(';', '；').replaceAll(':', '：').trim();
-  targetContent.subtitle = targetContent.subtitle?.replaceAll('【', '').replaceAll('】', '');
+  targetContent.content = normalizeClauseText(targetContent.content);
+  targetContent.subtitle = normalizeClauseSubtitle(targetContent.subtitle);
   await submitProperty(
     contentAction,
     async () => {
@@ -531,27 +443,32 @@ async function submitHistory(skipCheck: boolean = false) {
   );
 }
 
-async function submitAttachment() {
-  if (!attachmentUploader.value?.check()) {
-    return;
-  }
-  await submitProperty(
-    attachmentAction,
-    async () => {
-      await updateDoc(legislationDocument(route.params.id! as string), {
-        attachments: arrayUnion(targetAttachment),
-      });
-    },
-    async () => {
-      if (!legislation.value!.attachments) {
-        legislation.value!.attachments = [];
-      }
-      legislation.value!.attachments[targetAttachment.index] = targetAttachment;
-      await updateDoc(legislationDocument(route.params.id! as string), {
-        attachments: legislation.value!.attachments,
-      });
-    },
+async function addAttachment(attachment: models.Attachment) {
+  const saved = await withLoading(
+    () =>
+      updateDoc(legislationDocument(route.params.id! as string), {
+        attachments: arrayUnion(attachment),
+      }),
+    '操作失敗',
   );
+  if (!saved) return;
+  notifySuccess('操作成功');
+  attachmentEditor.value?.close();
+}
+
+async function replaceAttachment(index: number, attachment: models.Attachment) {
+  const saved = await withLoading(async () => {
+    if (!legislation.value!.attachments) {
+      legislation.value!.attachments = [];
+    }
+    legislation.value!.attachments[index] = attachment;
+    await updateDoc(legislationDocument(route.params.id! as string), {
+      attachments: legislation.value!.attachments,
+    });
+  }, '操作失敗');
+  if (!saved) return;
+  notifySuccess('操作成功');
+  attachmentEditor.value?.close();
 }
 
 async function submit() {
@@ -593,17 +510,11 @@ function removeProperty(property: string, object: object, translation: string, a
     cancel: true,
     persistent: true,
   }).onOk(async () => {
-    Loading.show();
-    try {
+    const removed = await withLoading(async () => {
       await updateDoc(legislationDocument(route.params.id! as string), { [property]: arrayRemove(object) });
       if (afterDelete) await afterDelete();
-    } catch (e) {
-      notifyError('刪除失敗', e);
-      Loading.hide();
-      return;
-    }
-    Loading.hide();
-    notifySuccess(`成功刪除${translation}`);
+    }, '刪除失敗');
+    if (removed) notifySuccess(`成功刪除${translation}`);
   });
 }
 
@@ -635,51 +546,35 @@ function remove() {
     cancel: true,
     persistent: true,
   }).onOk(async () => {
-    Loading.show();
-    try {
+    const removed = await withLoading(async () => {
       await deleteDoc(legislationDocument(route.params.id! as string));
       await router.push('/manage/legislation');
-    } catch (e) {
-      notifyError('刪除失敗', e);
-      Loading.hide();
-      return;
-    }
-    Loading.hide();
-    notifySuccess('成功刪除法令');
+    }, '刪除失敗');
+    if (removed) notifySuccess('成功刪除法令');
   });
 }
 
 async function rearrange() {
-  Loading.show();
-  try {
+  const rearranged = await withLoading(async () => {
     for (let i = 0; i < legislation.value!.content.length; i++) {
       legislation.value!.content[i]!.index = i;
     }
     await updateDoc(legislationDocument(route.params.id! as string), {
       content: legislation.value!.content.map(convertContentToFirebase),
     });
-  } catch (e) {
-    notifyError('重新排序失敗', e);
-    Loading.hide();
-    return;
-  }
-  Loading.hide();
-  notifySuccess('內容已重新排序');
+  }, '重新排序失敗');
+  if (rearranged) notifySuccess('內容已重新排序');
 }
 
 async function rearrangeAttachment() {
-  Loading.show();
-  try {
-    await updateDoc(legislationDocument(route.params.id! as string), {
-      attachments: legislation.value!.attachments,
-    });
-  } catch (e) {
-    notifyError('重新排序失敗', e);
-    Loading.hide();
-    return;
-  }
-  Loading.hide();
-  notifySuccess('成功重新排序附件');
+  const rearranged = await withLoading(
+    () =>
+      updateDoc(legislationDocument(route.params.id! as string), {
+        attachments: legislation.value!.attachments,
+      }),
+    '重新排序失敗',
+  );
+  if (rearranged) notifySuccess('成功重新排序附件');
 }
 </script>
 

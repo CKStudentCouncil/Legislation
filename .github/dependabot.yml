@@ -1,10 +1,37 @@
 version: 2
 updates:
+  # The app.
   - package-ecosystem: npm
     directory: "/"
     schedule:
       interval: "daily"
+    groups:
+      # One pull request for the routine bumps, so a week of them is one review. A major version still arrives alone.
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+  # The SSR webserver, which is its own package since @quasar/app-vite v3 (src-ssr/package.json) and is installed apart from the app.
+  - package-ecosystem: npm
+    directory: "/src-ssr"
+    schedule:
+      interval: "daily"
+    groups:
+      ssr-minor-and-patch:
+        update-types: ["minor", "patch"]
+  # The Cloud Functions.
   - package-ecosystem: npm
     directory: "/functions"
     schedule:
       interval: "daily"
+    groups:
+      functions-minor-and-patch:
+        update-types: ["minor", "patch"]
+  # The actions the workflows use, and the composite action in .github/actions.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/setup"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]

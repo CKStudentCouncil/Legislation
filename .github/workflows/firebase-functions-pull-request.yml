@@ -1,35 +1,36 @@
 name: Functions Pull Request Check
 on:
   pull_request:
+    # The Functions import the shared contract from the app's source (see CLAUDE.md), so a change to it is a change to them.
     paths:
       - 'functions/**'
       - 'src/ts/models.ts'
+      - 'src/ts/models/**'
       - 'src/ts/shared-utils.ts'
+      - '.github/actions/setup/**'
+      - '.nvmrc'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
-  checks: write
   contents: read
-  pull-requests: write
+
 jobs:
+  # The id is the name of the status check, which branch protection may require: it stays as it was, though there is no preview any more.
   build_and_preview:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Cache packages
-        uses: actions/cache@v3
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
         with:
-          key: ${{ runner.os }}-functions-yarn-${{ hashFiles('functions/yarn.lock') }}
-          path: functions/node_modules
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.x'
-          cache: 'npm'
-      - name: Install dependencies
+          directory: functions
+          lockfiles: functions/yarn.lock
+      - name: Build, lint and test
+        working-directory: functions
         run: |
-          cd functions
-          yarn install --frozen-lockfile
-      - name: Build & lint
-        run: |
-          cd functions
           yarn build
           yarn lint
+          yarn test

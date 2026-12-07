@@ -20,7 +20,7 @@
 
 ## Getting started
 
-Requires Node.js 22 or 24 and [Yarn](https://yarnpkg.com).
+Requires Node.js 24 (`.nvmrc` names the version CI runs; `nvm use` or `fnm use` picks it up) and [Yarn](https://yarnpkg.com) 1.x. The app, `src-ssr/` and `functions/` are three packages with a lockfile each; the first `yarn install` at the root does the app, and `yarn build` installs `src-ssr/` itself.
 
 ```bash
 yarn install   # also runs `quasar prepare`, which generates .quasar/ and the real tsconfig
@@ -33,42 +33,47 @@ The dev server runs in **SSR mode**, so code that touches `window` or other brow
 
 ## Commands
 
-| Task                               | Command                                   |
-| ---------------------------------- | ----------------------------------------- |
-| Dev server (SSR)                   | `yarn dev`                                |
-| Production SSR build → `dist/ssr/` | `yarn build`                              |
-| SPA build → `dist/spa/`            | `yarn spa-build`                          |
-| Lint                               | `yarn lint`                               |
-| Format                             | `yarn format`                             |
-| Build / lint Cloud Functions       | `cd functions && yarn build && yarn lint` |
+| Task                                | Command                                                |
+| ----------------------------------- | ------------------------------------------------------ |
+| Dev server (SSR)                    | `yarn dev`                                             |
+| Production SSR build → `dist/ssr/`  | `yarn build`                                           |
+| SPA build → `dist/spa/`             | `yarn spa-build`                                       |
+| Lint (app, `src-ssr/`, tests)       | `yarn lint`                                            |
+| Unit + component tests              | `yarn test`                                            |
+| Firestore rules tests (emulator)    | `yarn test:rules`                                      |
+| Format                              | `yarn format`                                          |
+| Build / lint / test Cloud Functions | `cd functions && yarn build && yarn lint && yarn test` |
 
-There is no test suite. `yarn build` typechecks (`vue-tsc`) and lints as part of the build, so a clean build is the check that CI runs on every pull request.
+Tests are [Vitest](https://vitest.dev): `yarn test` for unit and component tests, `yarn test:rules` for `firestore.rules` against the Firestore emulator (needs a JDK 21+), and `cd functions && yarn test` for the Cloud Functions. `yarn build` also typechecks (`vue-tsc`, tests included) and lints as part of the build.
 
 ## Project layout
 
-| Path                                         | Contents                                                                 |
-| -------------------------------------------- | ------------------------------------------------------------------------ |
-| `src/`                                       | The app: pages, components, Pinia stores, router, boot files             |
-| `src/ts/models.ts`                           | Data models and the "enum class" types — **shared with Cloud Functions** |
-| `src/ts/model-converters.ts`                 | Firestore converters and data-access helpers                             |
-| `src-ssr/`                                   | SSR server and middleware (its own `package.json`)                       |
-| `functions/`                                 | Firebase Cloud Functions (its own `package.json`, CommonJS)              |
-| `firestore.rules` / `firestore.indexes.json` | Access control and composite indexes                                     |
-| `firebase.json`                              | Hosting rewrites that split traffic between Cloud Run and the SPA        |
-| `scripts/`                                   | One-off tooling (e.g. the Kai webfont generator)                         |
-| `docs/`                                      | Planning notes                                                           |
+| Path                                         | Contents                                                                       |
+| -------------------------------------------- | ------------------------------------------------------------------------------ |
+| `src/`                                       | The app: pages, components, Pinia stores, router, boot files                   |
+| `src/ts/models.ts`, `src/ts/models/`         | Data models and the "enum class" types — **shared with Cloud Functions**       |
+| `src/ts/model-converters.ts`                 | Firestore converters and data-access helpers                                   |
+| `src/ts/*-reads.ts`, `src/ts/document-*.ts`  | Store reads (loaded on demand), the document list's query and permissions      |
+| `src-ssr/`                                   | SSR server and middleware (its own `package.json`)                             |
+| `functions/`                                 | Firebase Cloud Functions (its own `package.json`, CommonJS)                    |
+| `.github/`, `.nvmrc`                         | CI workflows, the shared setup action and the Node version they all use        |
+| `firestore.rules` / `firestore.indexes.json` | Access control and composite indexes                                           |
+| `firebase.json`                              | Hosting rewrites that split traffic between Cloud Run and the SPA              |
+| `scripts/`                                   | One-off tooling (e.g. the Kai webfont generator)                               |
+| `test/`                                      | Unit, component and Firestore-rules tests (Functions tests: `functions/test/`) |
+| `docs/`                                      | Reference notes (the legislation subsystem)                                    |
 
 ## Deployment
 
 One Firebase Hosting site (`cksc-law`, serving `law.cksc.tw`) fronts two builds:
 
-- **Public read pages** (`/`, `/legislation/**`, `/document/**`, `/sitemap.xml`) are server-rendered by Cloud Run.
+- **Public read pages** (`/`, `/legislation/**`, `/document/**`, `/about`, `/sitemap.xml`) are server-rendered by Cloud Run.
 - **`/mcp`** goes to the `mcp` Cloud Function. Deploy functions before merging a change that first routes to it, or the Hosting deploy points at a service that does not exist yet.
 - **Everything else**, including `/manage`, falls back to the static SPA.
 
 | What                | How                                                                                                                                                 |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hosting + Cloud Run | Automatic on push to `main` (`firebase-hosting-merge.yml`)                                                                                          |
+| Hosting + Cloud Run | Automatic on push to `main` (`firebase-hosting-merge.yml`; tests first, and a push that only touches docs or `functions/` does not deploy it)       |
 | Cloud Functions     | Manual: **Actions → Deploy Cloud Functions (manual) → Run workflow**                                                                                |
 | Firestore indexes   | Manual: `firebase deploy --only firestore:indexes` — run it and wait for the indexes to finish building **before** merging a change that needs them |
 
@@ -77,8 +82,7 @@ The second Hosting site, `cksc-legislation`, is a legacy domain that 301-redirec
 ## Further reading
 
 - [CLAUDE.md](CLAUDE.md) — architecture, conventions and gotchas (the most complete reference)
-- [AGENTS.md](AGENTS.md) — repository overview
-- [src/pages/legislation/AGENTS.md](src/pages/legislation/AGENTS.md) — the legislation subsystem in depth
+- [docs/legislation-subsystem.md](docs/legislation-subsystem.md) — the legislation subsystem in depth
 
 ## License
 

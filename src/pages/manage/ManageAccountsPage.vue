@@ -75,12 +75,13 @@ import { matAdd, matDelete, matEdit, matSearch } from '@quasar/extras/material-i
 import { computed, reactive, ref } from 'vue';
 import type { User } from 'src/ts/models.ts';
 import { DocumentSpecificIdentity } from 'src/ts/models.ts';
-import { getAllUsers } from '../../ts/auth.ts';
+import { getAllUsers } from 'src/ts/auth.ts';
 import { useFunctionAsync } from 'boot/vuefire.ts';
 import type { QTableColumn } from 'quasar';
-import { Dialog, Loading } from 'quasar';
+import { Dialog } from 'quasar';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainFunctionError } from 'src/ts/firebase-errors.ts';
+import { withLoading } from 'src/ts/with-loading.ts';
 import RoleSelect from 'components/RoleSelect.vue';
 
 const columns = [
@@ -134,27 +135,25 @@ function add() {
 
 async function submit() {
   if (emailRef.value.validate() !== true) return;
-  Loading.show();
-  try {
-    if (action.value === 'edit') {
-      const editUserFn = await useFunctionAsync('editUser');
-      await editUserFn({
-        uid: targetUser.uid,
-        claims: {
-          roles: targetUser.roles,
-        },
-      });
-    } else if (action.value === 'add') {
-      const addUserFn = await useFunctionAsync('addUser');
-      await addUserFn(targetUser);
-    }
-  } catch (e) {
-    Loading.hide();
-    const { message, report } = explainFunctionError(e, '更新失敗');
-    notifyError(message, e, { report });
-    return;
-  }
-  Loading.hide();
+  const saved = await withLoading(
+    async () => {
+      if (action.value === 'edit') {
+        const editUserFn = await useFunctionAsync('editUser');
+        await editUserFn({
+          uid: targetUser.uid,
+          claims: {
+            roles: targetUser.roles,
+          },
+        });
+      } else if (action.value === 'add') {
+        const addUserFn = await useFunctionAsync('addUser');
+        await addUserFn(targetUser);
+      }
+    },
+    '更新失敗',
+    { explain: explainFunctionError },
+  );
+  if (!saved) return;
   action.value = '';
   await load();
   notifySuccess('帳號資料已更新');
@@ -167,17 +166,15 @@ function del(row: any) {
     cancel: true,
     persistent: true,
   }).onOk(async () => {
-    Loading.show();
-    try {
-      const deleteUserFn = await useFunctionAsync('deleteUser');
-      await deleteUserFn({ uid: row.uid });
-    } catch (e) {
-      Loading.hide();
-      const { message, report } = explainFunctionError(e, '刪除失敗');
-      notifyError(message, e, { report });
-      return;
-    }
-    Loading.hide();
+    const deleted = await withLoading(
+      async () => {
+        const deleteUserFn = await useFunctionAsync('deleteUser');
+        await deleteUserFn({ uid: row.uid });
+      },
+      '刪除失敗',
+      { explain: explainFunctionError },
+    );
+    if (!deleted) return;
     await load();
     notifySuccess('成功刪除帳號');
   });
@@ -185,5 +182,3 @@ function del(row: any) {
 
 void load();
 </script>
-
-<style scoped></style>

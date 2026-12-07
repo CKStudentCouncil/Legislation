@@ -130,5 +130,3 @@ function previous() {
   stepper.value.previous();
 }
 </script>
-
-<style scoped></style>

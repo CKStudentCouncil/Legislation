@@ -3,15 +3,15 @@
     <ais-instant-search-ssr :insights="true" :search-client="searchClient" index-name="legislation">
       <ais-configure v-bind="searchParameters" />
       <q-no-ssr>
-        <ais-search-box>
-          <template v-slot="{ currentRefinement, isSearchStalled, refine }">
+        <ais-search-box :query-hook="searchQueryHook">
+          <template v-slot="{ isSearchStalled, refine }">
             <q-input
-              :model-value="currentRefinement"
+              :model-value="typed"
               placeholder="以關鍵字搜尋法律"
               type="search"
               @update:model-value="
-                query = String($event ?? '');
-                refine($event);
+                typed = String($event ?? '');
+                refine(typed);
               "
             >
               <template v-slot:prepend>
@@ -21,7 +21,7 @@
                 <q-icon
                   :name="matClose"
                   @click="
-                    query = '';
+                    typed = '';
                     refine('');
                   "
                 />
@@ -129,10 +129,12 @@
 import { matClose, matDraw, matEdit, matLink, matSearch, matVisibility } from '@quasar/extras/material-icons';
 import { icon } from 'src/ts/icons.ts';
 import { LegislationCategory } from 'src/ts/models.ts';
-import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'boot/algolia.ts';
+import { rememberSearchState } from 'src/ts/search-state-cache.ts';
+import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'src/ts/algolia.ts';
 import { AisConfigure, AisHighlight, AisHits, AisInstantSearchSsr, AisMenu, AisPanel, AisSearchBox } from 'vue-instantsearch/vue3/es';
 import { computed, getCurrentInstance, inject, onBeforeMount, onBeforeUnmount, onServerPrefetch, onUnmounted, provide, ref, useSSRContext } from 'vue';
-import { copyLawLink, getMeta, notifyError } from 'src/ts/utils.ts';
+import { copyLawLink, notifyError } from 'src/ts/utils.ts';
+import { getMeta } from 'src/ts/text-utils.ts';
 import { explainSearchError } from 'src/ts/firebase-errors.ts';
 import { renderToString } from 'vue/server-renderer';
 import { useMeta } from 'quasar';
@@ -141,10 +143,34 @@ import { useAlgoliaStore } from 'stores/algolia.ts';
 
 const selected = ref('');
 
-// The current search box text. Always '' during SSR — the search box lives inside
+// The text last SEARCHED for. Always '' during SSR — the search box lives inside
 // <q-no-ssr>, and this page reads nothing from the URL query — so the server render always
-// takes the narrow branch of searchParameters below.
+// takes the narrow branch of searchParameters below. It moves with the search, not with the
+// keystroke (see searchQueryHook), so that the parameters below and the query reach Algolia together.
 const query = ref('');
+
+// What the box shows. Kept apart from `query` because the search is delayed and the box must not be:
+// a box bound to the connector's currentRefinement would not change until the search ran, and a
+// controlled input that lags its own typing drops characters and cuts an IME composition short.
+const typed = ref('');
+
+// Every keystroke used to be an Algolia search request, so typing a word was one request per letter.
+// The search now waits for a pause in typing. Clearing the box searches at once, since the list it
+// goes back to is the one already on the page. Debounced here and not with QInput's `debounce`,
+// which breaks IME input (see src/boot/ime-composition.ts): the box above is not delayed, only the
+// search is. A stable function: vue-instantsearch rebuilds the widget when the hook changes.
+const SEARCH_DELAY_MS = 300;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+function searchQueryHook(text: string, search: (text: string) => void) {
+  clearTimeout(searchTimer);
+  const run = () => {
+    query.value = text;
+    search(text);
+  };
+  if (text === '') run();
+  else searchTimer = setTimeout(run, SEARCH_DELAY_MS);
+}
+onBeforeUnmount(() => clearTimeout(searchTimer));
 
 /**
  * What Algolia is allowed to put in each hit. Without this the index defaults apply, and
@@ -181,16 +207,6 @@ const inheritedInstantSearch = inject<any>(AIS_SSR_INSTANCE_KEY, null);
 const isAisResultsClone = inheritedInstantSearch !== null;
 const instantsearch = inheritedInstantSearch ?? (createAisRootMixin() as any).data().instantsearch;
 provide(AIS_SSR_INSTANCE_KEY, instantsearch);
-
-const components = {
-  AisInstantSearchSsr,
-  AisConfigure,
-  AisSearchBox,
-  AisMenu,
-  AisHits,
-  AisPanel,
-  AisHighlight,
-};
 
 if (!import.meta.env.QUASAR_SERVER) {
   // InstantSearch and its helper are event emitters that *throw* an 'error' event nobody is
@@ -231,8 +247,14 @@ onBeforeMount(() => {
 });
 
 // Skipped in the clone: it renders this same setup(), so registering the hook there would
-// call findResultsState() again, and again, forever.
-if (!isAisResultsClone) {
+// call findResultsState() again, and again, forever. Skipped in the browser too, which never runs
+// a server prefetch: the condition lets the build drop the hook, and the server-renderer and
+// search-state-cache it pulls in, from the client chunk.
+if (import.meta.env.QUASAR_SERVER && !isAisResultsClone) {
+  // Taken here, in setup, not in the hook below: once that hook has awaited anything there is no component to find this request's Pinia
+  // through, and useStore() falls back to whichever one a request set last — another request's, when several render at once.
+  const algoliaStore = useAlgoliaStore();
+
   onServerPrefetch(async function () {
     try {
       const ctx = useSSRContext();
@@ -240,13 +262,22 @@ if (!isAisResultsClone) {
       // `component.$options`, which only exists on the public proxy. Passing the internal
       // instance made it clone an empty component that rendered nothing, registered no
       // widgets and always resolved with {}.
+      // Read now, before the first await: there is no current component after it.
+      const component = getCurrentInstance()!.proxy;
+      // The server renders the same empty query for everyone, and the crawlers that fetch `/` every few minutes made that one Algolia
+      // search per render, so the result is kept until the list of laws changes (see search-state-cache.ts).
       // Awaited so the results are hydrated onto `instantsearch` before this page renders,
       // and so the real state (not a pending Promise) is what gets serialized for the client.
-      const state = await instantsearch.findResultsState({
-        component: getCurrentInstance()!.proxy,
-        renderToString: (app: any) => renderToString(app, ctx),
-      });
-      useAlgoliaStore().setState(state);
+      const { state, searched } = await rememberSearchState(JSON.stringify(searchParameters.value), () =>
+        instantsearch.findResultsState({
+          component,
+          renderToString: (app: any) => renderToString(app, ctx),
+        }),
+      );
+      // findResultsState() hydrates the instance as it finishes. A state that was kept, or that another render was already fetching, never
+      // went through it, so this instance has to be told the results itself.
+      if (!searched) instantsearch.hydrate(state);
+      algoliaStore.setState(state);
     } catch (error) {
       console.error('Error during server-side rendering:', error);
     }
@@ -259,7 +290,9 @@ if (useRoute().path !== '/') {
 </script>
 
 <style>
-ol {
+/* The search results are an <ol> (instantsearch's ais-Hits-list) that should look like a plain stack of cards. Not a bare `ol` rule: this stylesheet is
+   global, and once this page's chunk had loaded it stripped the numbering from every ordered list a law or a document is written with. */
+.ais-Hits-list {
   list-style-type: none !important;
   padding-left: 0;
 }

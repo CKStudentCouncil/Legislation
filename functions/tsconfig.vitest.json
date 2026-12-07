@@ -1,0 +1,12 @@
+{
+  // Only what Vitest's transform reads: the tests and the app sources they import (../src/ts/models, shared-utils) are compiled one file at a time,
+  // so this carries no `include` and no type-checking options. It stands in for the root tsconfig, which extends the generated
+  // `.quasar/tsconfig.json` — a file that exists only after a root `yarn install`, and the Functions CI jobs install only this package.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "strict": true
+  }
+}

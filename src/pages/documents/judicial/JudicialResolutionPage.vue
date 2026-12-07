@@ -67,7 +67,7 @@
         <q-separator />
 
         <q-card-actions align="right">
-          <q-btn flat color="primary" :icon="matLink" label="複製連結" @click="copyDocLink(doc)" />
+          <q-btn flat color="primary" :icon="matLink" label="複製連結" @click="copyDocLink(doc.getFullId())" />
           <q-btn
             flat
             color="primary"
@@ -88,10 +88,11 @@ import { matClear, matLink, matOpenInNew, matPreview, matSearch } from '@quasar/
 import { computed, ref } from 'vue';
 import { query, where } from 'firebase/firestore';
 import { useCollection } from 'vuefire';
-import orderBy from 'lodash/orderBy';
+import { sortBy } from 'src/ts/sort-by.ts';
 import { useMeta } from 'quasar';
 import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
-import { copyLink, getMeta, stripHtml } from 'src/ts/utils.ts';
+import { copyDocLink } from 'src/ts/utils.ts';
+import { getMeta, stripHtml } from 'src/ts/text-utils.ts';
 import { DocumentConfidentiality, DocumentType } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 
@@ -114,11 +115,15 @@ const q = query(
   where('published', '==', true),
 );
 
-const docs = useCollection(q);
+// Read once, not listened to. The browser used to hold a live listener on every published 決議文 for as long as the tab was open, and a
+// listener re-reads the whole collection each time its stream is dropped and resumed after a while (a backgrounded phone tab, say). The server
+// render already reads once the same way (vuefire forces it there). The browser still needs the documents itself to filter them and to hydrate
+// the list the server rendered; sending them in the page state too would add roughly what the page's HTML already weighs.
+const docs = useCollection(q, { once: true });
 
 const loading = computed(() => docs.value === undefined);
 
-const sortedDocs = computed<any[]>(() => orderBy(docs.value || [], ['idNumber'], ['desc']));
+const sortedDocs = computed<any[]>(() => sortBy(docs.value, (doc) => doc?.idNumber, 'desc'));
 
 const filteredDocs = computed<any[]>(() => {
   let result = sortedDocs.value;
@@ -181,9 +186,4 @@ function resetFilters() {
   appliedReign.value = '';
 }
 
-function copyDocLink(doc: any) {
-  void copyLink(`/document/${doc.getFullId()}`);
-}
 </script>
-
-<style scoped></style>

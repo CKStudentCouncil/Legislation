@@ -22,7 +22,7 @@
 
 <script lang="ts" setup>
 import type { Attachment } from 'src/ts/models.ts';
-import { translateNumberToChinese } from '../ts/utils.ts';
+import { translateNumberToChinese } from 'src/ts/text-utils.ts';
 import { isUrl } from 'src/ts/checks.ts';
 
 const props = defineProps<{
@@ -70,5 +70,3 @@ function getGoogleFileEmbed(input: string) {
   }
 }
 </script>
-
-<style scoped></style>

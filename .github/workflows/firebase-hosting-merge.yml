@@ -6,13 +6,19 @@ on:
   push:
     branches:
       - main
+    # Nothing here changes what is served: the Functions have their own manual deploy, and documentation and the agent's own files are not part of
+    # either build.
     paths-ignore:
       - 'functions/**'
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
 
-# Cancel an in-progress deploy when a newer commit lands on the same branch
+# One deploy at a time, and a deploy that has started is left to finish: cancelling it between the Hosting upload and the Cloud Run rollout would
+# leave the static half and the SSR half on different commits. A newer push waits its turn (and replaces any older push that is also waiting).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: cksc-legislation
@@ -48,29 +54,18 @@ jobs:
       SENTRY_REPLAY_SESSION_SAMPLE_RATE: ${{ vars.SENTRY_REPLAY_SESSION_SAMPLE_RATE }}
       SENTRY_REPLAY_ON_ERROR_SAMPLE_RATE: ${{ vars.SENTRY_REPLAY_ON_ERROR_SAMPLE_RATE }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Cache packages
-        uses: actions/cache@v3
+      - uses: actions/checkout@v7
+      # Node comes from .nvmrc (24.16.x: firebase 13 needs >= 24.12, the image is node:24-alpine, and later patches break firebase-tools' login: see
+      # the note in the action). The action also installs /src-ssr, which `yarn spa-build` needs on disk: the SPA build's vue-tsc pass typechecks
+      # src-ssr/** and fails with TS7016 on express/compression before `yarn gcp-build` ever gets to install them.
+      - uses: ./.github/actions/setup
         with:
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
-          path: node_modules
-      - uses: actions/setup-node@v4
-        with:
-          # Pinned to 24.16.x. firebase 13 (@firebase/ai) requires Node >= 24.12, and the
-          # runtime image is node:24-alpine. Newer Node patches may trip a node-fetch@2
-          # gzip bug (nodejs/node#63989) that makes firebase-tools' OAuth token
-          # exchange fail with "Premature close", which the CLI mislabels
-          # "Failed to authenticate, have you run firebase login?". Maintainer
-          # workaround (firebase-tools#10692): use Node 22.22.x or 24.16.x.
-          node-version: '24.16.x'
-          cache: 'npm'
-      - run: yarn install --frozen-lockfile
-      # /src-ssr is its own package since @quasar/app-vite v3, and Quasar only runs
-      # its nested install during an SSR build. The SPA build's vue-tsc pass still
-      # typechecks src-ssr/** (the generated tsconfig includes the whole repo), so
-      # express/compression types must already be on disk or `yarn spa-build` fails
-      # with TS7016 before `yarn gcp-build` ever gets a chance to install them.
-      - run: yarn --cwd src-ssr install --frozen-lockfile
+          ssr: 'true'
+          lockfiles: |
+            yarn.lock
+            src-ssr/yarn.lock
+      # A release that fails its tests is not a release. (Lint and the type check run inside the builds below.)
+      - run: yarn test
       - run: yarn spa-build
       - run: yarn gcp-build
       # Belt and braces. @sentry/vite-plugin already deletes the maps it generated (even
@@ -91,21 +86,21 @@ jobs:
           channelId: live
           projectId: ${{ env.PROJECT_ID }}
           target: ${{ env.HOSTING_SITE }}
-          # Pinned to 15.21.0 to match the functions-deploy workflow (the version
-          # proven green in CI). The "Premature close" auth failure (issue #10692)
+          # Pinned to 15.30.0 to match the functions-deploy workflow and package.json (the version
+          # the local emulator tests run). The "Premature close" auth failure (issue #10692)
           # is actually the Node gzip bug noted on setup-node above, not a
           # firebase-tools regression — the Node pin is the real fix; this just
-          # keeps both deploy workflows on one known-good CLI version.
-          firebaseToolsVersion: '15.21.0'
+          # keeps both deploy workflows on one CLI version. Not yet run in CI: the first merge to main is its test.
+          firebaseToolsVersion: '15.30.0'
       - name: Google Auth
         id: auth
-        uses: 'google-github-actions/auth@v2'
+        uses: 'google-github-actions/auth@v3'
         with:
           token_format: access_token
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CKSC_LEGISLATION }}
       - name: Docker Auth
         id: docker-auth
-        uses: 'docker/login-action@v2'
+        uses: 'docker/login-action@v4'
         with:
           username: oauth2accesstoken
           password: ${{ steps.auth.outputs.access_token }}
@@ -124,7 +119,7 @@ jobs:
 
       - name: Deploy to Cloud Run (Firebase App Hosting)
         id: deploy
-        uses: google-github-actions/deploy-cloudrun@v2
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.SERVICE }}
           region: ${{ env.REGION }}

@@ -1,7 +1,7 @@
-import { firestoreDefaultConverter, useCollection, useDocument, useFirestore } from 'vuefire';
-import type { FirestoreDataConverter } from 'firebase/firestore';
-import { collection, doc, query, Timestamp, where } from 'firebase/firestore';
-import type { Document, Legislation, MailingList } from './models';
+import { firestoreDefaultConverter, useDocument, useFirestore } from 'vuefire';
+import type { Firestore, FirestoreDataConverter } from 'firebase/firestore';
+import { collection, doc, Timestamp } from 'firebase/firestore';
+import type { Document, Legislation, MailingList } from './models.ts';
 import {
   convertContentFromFirebase,
   convertContentToFirebase,
@@ -12,8 +12,8 @@ import {
   DocumentType,
   LegislationCategory,
   LegislationType,
-} from './models';
-import { hasOwn } from './shared-utils';
+} from './models.ts';
+import { hasOwn } from './shared-utils.ts';
 
 // A stored document is whatever its author wrote — firestore.rules do not constrain its shape — so fromFirestore must not assume it. A throw
 // here escapes DocumentSnapshot.data() and fails every list built from it, so one bad record would take down the whole page (and the SSR
@@ -31,6 +31,43 @@ function lookup<T>(values: Record<string, T>, key: unknown): T | undefined {
 
 function lookupAll<T>(values: Record<string, T>, keys: unknown): (T | undefined)[] {
   return Array.isArray(keys) ? keys.map((key) => lookup(values, key)) : [];
+}
+
+/**
+ * A stored document's fields turned into the app's (enum keys into their instances, dates into `Date`s, `getFullId` attached), as defensively
+ * as the comment at the top of this file says. Mutates and returns `data`. `readDate` says how a stored date is read: Firestore's own Timestamps
+ * by default, which is what a snapshot holds; a document history snapshot has been through JSON on its way from a Cloud Function, so its dates
+ * are strings or numbers (see DocumentHistoryDialog).
+ */
+export function hydrateDocument(data: Record<string, any>, readDate: (value: unknown) => Date | null = toDate): Document {
+  // getFullId(), the list's row key and the page meta all concatenate these, and a stored map such as { toString: 1 } throws when stringified.
+  for (const key of ['idPrefix', 'idNumber', 'subject']) {
+    if (typeof data[key] === 'object' && data[key] !== null) data[key] = '';
+  }
+  // No date to read: an epoch date keeps the record listable (and always a valid Date) rather than failing the query.
+  data.createdAt = readDate(data.createdAt) ?? new Date(0);
+  data.publishedAt = readDate(data.publishedAt);
+  data.declassifyAt = readDate(data.declassifyAt);
+  data.meetingTime = readDate(data.meetingTime);
+  data.confidentiality = lookup(DocumentConfidentiality.VALUES, data.confidentiality);
+  data.fromSpecific = lookup(DocumentSpecificIdentity.VALUES, data.fromSpecific);
+  data.toSpecific = lookupAll(DocumentSpecificIdentity.VALUES, data.toSpecific);
+  data.type = lookup(DocumentType.VALUES, data.type);
+  data.ccSpecific = lookupAll(DocumentSpecificIdentity.VALUES, data.ccSpecific);
+  data.viewers = lookupAll(DocumentSpecificIdentity.VALUES, data.viewers);
+  data.viewerEmails = data.viewerEmails ?? [];
+  data.editorRoles = data.editorRoles ?? [];
+  data.editorEmails = data.editorEmails ?? [];
+  data.managerRoles = data.managerRoles ?? [];
+  data.managerEmails = data.managerEmails ?? [];
+  data.lastEditedAt = readDate(data.lastEditedAt);
+  data.secretarySpecific = data.secretarySpecific ? lookup(DocumentSpecificIdentity.VALUES, data.secretarySpecific) : null;
+  // Deliberately not formatDocumentId(): the document ends up in the SSR store, which Quasar serializes with this function's *source text*,
+  // and the browser evaluates that in the global scope. It may use only `this`; a call to an import would be a ReferenceError there.
+  data.getFullId = function () {
+    return `${this.idPrefix}第${this.idNumber}號`;
+  };
+  return data as unknown as Document;
 }
 
 export const documentConverter: FirestoreDataConverter<Document | null> = {
@@ -62,52 +99,13 @@ export const documentConverter: FirestoreDataConverter<Document | null> = {
   },
   fromFirestore(snapshot, options) {
     const data = firestoreDefaultConverter.fromFirestore(snapshot, options);
-    if (!data) return null;
-    // getFullId(), the list's row key and the page meta all concatenate these, and a stored map such as { toString: 1 } throws when stringified.
-    for (const key of ['idPrefix', 'idNumber', 'subject']) {
-      if (typeof data[key] === 'object' && data[key] !== null) data[key] = '';
-    }
-    // No Timestamp to convert: an epoch date keeps the record listable (and always a valid Date) rather than failing the query.
-    data.createdAt = toDate(data.createdAt) ?? new Date(0);
-    data.publishedAt = toDate(data.publishedAt);
-    data.declassifyAt = toDate(data.declassifyAt);
-    data.meetingTime = toDate(data.meetingTime);
-    data.confidentiality = lookup(DocumentConfidentiality.VALUES, data.confidentiality);
-    data.fromSpecific = lookup(DocumentSpecificIdentity.VALUES, data.fromSpecific);
-    data.toSpecific = lookupAll(DocumentSpecificIdentity.VALUES, data.toSpecific);
-    data.type = lookup(DocumentType.VALUES, data.type);
-    data.ccSpecific = lookupAll(DocumentSpecificIdentity.VALUES, data.ccSpecific);
-    data.viewers = lookupAll(DocumentSpecificIdentity.VALUES, data.viewers);
-    data.viewerEmails = data.viewerEmails ?? [];
-    data.editorRoles = data.editorRoles ?? [];
-    data.editorEmails = data.editorEmails ?? [];
-    data.managerRoles = data.managerRoles ?? [];
-    data.managerEmails = data.managerEmails ?? [];
-    data.lastEditedAt = toDate(data.lastEditedAt);
-    data.secretarySpecific = data.secretarySpecific ? lookup(DocumentSpecificIdentity.VALUES, data.secretarySpecific) : null;
-    data.getFullId = function () {
-      return `${this.idPrefix}第${this.idNumber}號`;
-    };
-    return data as unknown as Document;
+    return data ? hydrateDocument(data) : null;
   },
 };
 
-export function documentsCollection() {
-  return collection(useFirestore(), 'documents').withConverter(documentConverter);
-}
-
-export function useDocuments() {
-  return useCollection(documentsCollection());
-}
-
-export function useSpecificDocument(id: string) {
-  return useDocument(doc(documentsCollection(), id));
-}
-
-export function usePublicDocuments() {
-  return useCollection(
-    query(documentsCollection(), where('published', '==', true), where('confidentiality', '==', DocumentConfidentiality.Public.firebase)),
-  );
+// `db` is for code that runs after an await, where vuefire's useFirestore() no longer finds a component to read the app from: see firestoreDb().
+export function documentsCollection(db: Firestore = useFirestore()) {
+  return collection(db, 'documents').withConverter(documentConverter);
 }
 
 export const legislationConverter: FirestoreDataConverter<Legislation | null> = {
@@ -122,10 +120,8 @@ export const legislationConverter: FirestoreDataConverter<Legislation | null> = 
         mapped.amendedAt = Timestamp.fromDate(mapped.amendedAt) as any;
         return mapped;
       }),
-      addendum: legislation.addendum?.map((addendum) => {
-        addendum.createdAt = Timestamp.fromDate(addendum.createdAt) as any;
-        return addendum;
-      }),
+      // A copy, so saving a law leaves the caller's own addendum (and its Date) as it was.
+      addendum: legislation.addendum?.map((addendum) => ({ ...addendum, createdAt: Timestamp.fromDate(addendum.createdAt) as any })),
       attachments: legislation.attachments,
     };
     if (legislation.frozenBy) data.frozenBy = legislation.frozenBy;
@@ -156,20 +152,16 @@ export const legislationConverter: FirestoreDataConverter<Legislation | null> = 
   },
 };
 
-export function legislationCollection() {
-  return collection(useFirestore(), 'legislation').withConverter(legislationConverter);
+export function legislationCollection(db: Firestore = useFirestore()) {
+  return collection(db, 'legislation').withConverter(legislationConverter);
 }
 
-export function legislationDocument(id: string) {
-  return doc(legislationCollection(), id).withConverter(legislationConverter);
+export function legislationDocument(id: string, db: Firestore = useFirestore()) {
+  return doc(legislationCollection(db), id).withConverter(legislationConverter);
 }
 
 export function historyContentDocument(legislationId: string, contentDocId: string) {
   return doc(useFirestore(), 'legislation', legislationId, 'historyContent', contentDocId);
-}
-
-export function useLegislations() {
-  return useCollection(legislationCollection());
 }
 
 export function useLegislation(id: string) {

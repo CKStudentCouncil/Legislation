@@ -1,8 +1,5 @@
 import { acceptHMRUpdate, defineStore } from 'pinia';
-import { getDoc } from 'firebase/firestore';
 import type { Legislation } from 'src/ts/models.ts';
-import { legislationDocument } from 'src/ts/model-converters.ts';
-import { readWithRetry } from 'src/ts/firestore-retry.ts';
 import { canNameDocument, hasOwn } from 'src/ts/shared-utils.ts';
 
 export const useLegislationStore = defineStore('legislation', {
@@ -18,14 +15,14 @@ export const useLegislationStore = defineStore('legislation', {
         // read first so the lookup stays reactive.
         const l = state.legislations[legislation];
         if (!l || !hasOwn(state.legislations, legislation)) return null;
-        l.history.map((h) => {
-          h.amendedAt = new Date(h.amendedAt);
-          return h;
-        });
-        l.addendum?.map((a) => {
-          a.createdAt = new Date(a.createdAt);
-        });
-        return l;
+        // A copy with the dates turned back into `Date`s, not the entry itself with them written over: a getter that writes to the state it
+        // reads is a write during render (and, on the server, a write into the blob that is about to be serialized). Nothing else is copied
+        // deeply, so the clauses are the state's own.
+        return {
+          ...l,
+          history: l.history.map((h) => ({ ...h, amendedAt: new Date(h.amendedAt) })),
+          ...(l.addendum ? { addendum: l.addendum.map((a) => ({ ...a, createdAt: new Date(a.createdAt) })) } : {}),
+        };
       };
     },
   },
@@ -35,12 +32,12 @@ export const useLegislationStore = defineStore('legislation', {
       // An id Firestore cannot hold (`__proto__`, `__x__`, anything with a `/`) names no law. Answer it as not found instead of sending it:
       // the read failed with invalid-argument (and a `/` threw before it), which nothing catches, so the render returned 500.
       if (!canNameDocument(legislation)) return null;
-      // The reference is built before the first await: legislationDocument() resolves Firestore through
-      // vuefire, which is only meant to be called synchronously from setup.
-      const ref = legislationDocument(legislation);
-      const doc = await readWithRetry(() => getDoc(ref));
-      if (doc.exists()) {
-        this.legislations[legislation] = doc.data() as Legislation;
+      // The Firestore SDK is fetched here, on the first read, and not with the page: a law the server rendered arrives in the serialized state
+      // and returned above, so most visits never download it. The read does not depend on being inside a component's setup (see firestoreDb).
+      const { readLegislation } = await import('src/ts/legislation-reads.ts');
+      const found = await readLegislation(legislation);
+      if (found) {
+        this.legislations[legislation] = found;
         return this.legislations[legislation];
       } else {
         console.error('No such document!');

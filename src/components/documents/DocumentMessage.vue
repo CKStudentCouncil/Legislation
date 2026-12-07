@@ -21,7 +21,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import type * as models from 'src/ts/models.ts';
-import { getReadableRecipient } from 'src/ts/utils.ts';
+import { getReadableRecipient } from 'src/ts/text-utils.ts';
 import DocumentSeparator from 'components/DocumentSeparator.vue';
 import SafeHtml from 'components/SafeHtml.vue';
 
@@ -39,5 +39,3 @@ const readableViewers = computed(() => {
   return props.doc.viewers.map((v) => v.translation).join('、');
 });
 </script>
-
-<style scoped></style>

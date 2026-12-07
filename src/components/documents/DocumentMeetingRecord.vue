@@ -25,5 +25,3 @@ defineProps<{
   doc: models.Document;
 }>();
 </script>
-
-<style scoped></style>

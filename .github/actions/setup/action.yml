@@ -1,0 +1,39 @@
+name: Set up Node and install dependencies
+description: >-
+  The setup every workflow of this repository starts with: the Node version of .nvmrc, Yarn's download cache, and a frozen-lockfile install of one
+  package (the app, the Cloud Functions, or both the app and the SSR webserver). Run actions/checkout first.
+
+inputs:
+  directory:
+    description: The package to install, relative to the repository root.
+    default: '.'
+  ssr:
+    description: >-
+      'true' also installs /src-ssr, which is its own package since @quasar/app-vite v3. Quasar only runs that nested install during an SSR build,
+      and the app's vue-tsc pass typechecks src-ssr/** too, so a job that typechecks without building the SSR bundle needs it on disk.
+    default: 'false'
+  lockfiles:
+    description: The lockfiles whose hash keys Yarn's download cache, one per line.
+    default: yarn.lock
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        # .nvmrc is the one place the Node version lives. It is a 24.16.x patch, and deliberately not newer: later Node patches trip a node-fetch@2
+        # gzip bug (nodejs/node#63989) that makes firebase-tools' OAuth token exchange fail with "Premature close", which the CLI mislabels
+        # "Failed to authenticate, have you run firebase login?" (firebase-tools#10692). firebase 13 needs Node >= 24.12, and Functions run on 24.
+        node-version-file: .nvmrc
+        # The download cache, not node_modules: `yarn install` still links the packages and runs the postinstall (`quasar prepare`) every time, and
+        # a restored node_modules would skip nothing that is slow.
+        cache: yarn
+        cache-dependency-path: ${{ inputs.lockfiles }}
+    - name: Install dependencies
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: yarn install --frozen-lockfile
+    - name: Install the SSR webserver's dependencies
+      if: ${{ inputs.ssr == 'true' }}
+      shell: bash
+      run: yarn --cwd src-ssr install --frozen-lockfile

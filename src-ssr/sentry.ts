@@ -33,10 +33,9 @@ export function initSentry(): void {
     // Tracing stays off unless explicitly turned on: every SSR page view is a Cloud Run
     // request, and the Firebase Hosting CDN in front of us already absorbs most of them.
     tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE) || 0,
-    // Quasar bundles the whole webserver into a single dist/ssr/index.js, so there are no
-    // module loads left for OpenTelemetry's ESM hooks to patch — registering them buys
-    // nothing and only slows startup.
-    registerEsmLoaderHooks: false,
+    // (@sentry/node 10 needed `registerEsmLoaderHooks: false` here: Quasar bundles the whole webserver into
+    // a single dist/ssr/index.js, so there is nothing left for OpenTelemetry's ESM hooks to patch. 11 no
+    // longer has those hooks, and the option went with them.)
     // K_REVISION is set by Cloud Run; it is what ties an issue to a deployed revision.
     serverName: process.env.K_REVISION || undefined,
     initialScope: { tags: { runtime: 'ssr' } },

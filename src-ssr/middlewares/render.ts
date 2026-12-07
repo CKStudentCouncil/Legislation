@@ -1,31 +1,9 @@
 import { defineSsrMiddleware } from '#q-app';
 import { captureRenderError } from '../sentry.ts';
-import type { SsrRenderRedirectError, SsrRenderRouteNotFoundError } from '#q-app';
+import { canonicalRedirectTarget, isRedirectError, isRouteNotFoundError, pageCacheControl, REDIRECT_CACHE_CONTROL } from '../cache-policy.ts';
 
-// Since @quasar/app-vite v3, render() rejects with plain shapes rather than a
-// single RenderError, so narrow on the discriminating properties.
-function isRedirectError(err: unknown): err is SsrRenderRedirectError {
-  return typeof err === 'object' && err !== null && 'redirectUrl' in err && 'redirectHttpStatusCode' in err;
-}
-
-function isRouteNotFoundError(err: unknown): err is SsrRenderRouteNotFoundError {
-  return typeof err === 'object' && err !== null && 'routeNotFound' in err;
-}
-
-/**
- * SSR paths that render byte-identical output no matter what query string they are handed.
- * `/` and `/legislation` are both LegislationPage, which reads nothing from route.query —
- * its search box is client-only and InstantSearch has no `routing` here. (`/document` is
- * deliberately absent: its filter UI genuinely syncs into the query string.)
- *
- * Firebase Hosting keys its CDN on the full URL, query string included, so every distinct
- * `?…` a crawler invents or a referrer appends is a guaranteed cache miss on the two most
- * requested URLs of the site — a fresh Cloud Run render, and a full page down the wire, for
- * a response we already had cached. Collapsing them to the canonical path (which is what
- * the page's own <link rel="canonical"> already claims) turns an unbounded family of cache
- * entries back into one.
- */
-const CANONICAL_QUERYLESS_PATHS = new Set(['/', '/legislation', '/legislation/']);
+// The decisions this middleware makes (which URLs are redirected to their canonical form, how long the CDN keeps a page, how a failed render is
+// recognised) live in ../cache-policy.ts, where they can be tested without Quasar's runtime.
 
 // This middleware should execute as last one
 // since it captures everything and tries to
@@ -39,9 +17,10 @@ export default defineSsrMiddleware(({ app, resolve, render, serve }) => {
     // Before anything expensive: send junk query strings back to the canonical path. The
     // redirect is itself cached at the edge, so a crawler grinding through a parameter
     // space stops reaching Cloud Run at all after the first hit of each URL.
-    if (CANONICAL_QUERYLESS_PATHS.has(req.path) && req.originalUrl.includes('?')) {
-      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=86400');
-      res.redirect(301, req.path === '/legislation/' ? '/legislation' : req.path);
+    const canonical = canonicalRedirectTarget(req.path, req.originalUrl);
+    if (canonical !== null) {
+      res.setHeader('Cache-Control', REDIRECT_CACHE_CONTROL);
+      res.redirect(301, canonical);
       return;
     }
 
@@ -55,11 +34,11 @@ export default defineSsrMiddleware(({ app, resolve, render, serve }) => {
 
       // Cache successfully-rendered pages at the Firebase Hosting CDN (honors
       // s-maxage) so crawlers and repeat visitors don't trigger a cold Cloud Run
-      // render + Firestore read every time. Content is invalidated on write via
-      // the updateIdCache Firestore trigger, so a short s-maxage + SWR is safe.
+      // render + Firestore read every time. Nothing purges it: a change shows when
+      // the copy expires (see edgeTtl in ../cache-policy.ts for how long that is).
       // Not-found pages (statusCode 404, set in onServerPrefetch) are left uncached.
       if (res.statusCode === 200) {
-        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
+        res.setHeader('Cache-Control', pageCacheControl(req.path));
       }
       // now let's send the rendered html to the client
       res.send(html);
@@ -85,6 +64,9 @@ export default defineSsrMiddleware(({ app, resolve, render, serve }) => {
       // above are normal control flow. This has to be an explicit capture: the catch
       // never calls next(err), so an Express error handler would never see it.
       captureRenderError(err, req);
+      // And always in the log, whatever the build: with no Sentry DSN (or while Sentry is unreachable) Cloud Logging is the only place the stack
+      // would otherwise be, and a failed render left nothing there at all unless the build had QUASAR_DEBUG on.
+      console.error(err instanceof Error ? err.stack : (err ?? 'Unknown error'));
 
       // well, we treat any other code as error;
       // if we're in dev mode, then we can use Quasar CLI
@@ -106,10 +88,6 @@ export default defineSsrMiddleware(({ app, resolve, render, serve }) => {
       // Render Error Page on production or
       // create a route (/src/routes) for an error page and redirect to it
       res.status(500).send('500 | Internal Server Error');
-
-      if (import.meta.env.QUASAR_DEBUG) {
-        console.error(err instanceof Error ? err.stack : (err ?? 'Unknown error'));
-      }
     }
   });
 });

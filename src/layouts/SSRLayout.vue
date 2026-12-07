@@ -18,5 +18,5 @@
 </template>
 
 <script lang="ts" setup>
-import HeaderSidebar from 'layouts/HeaderSidebar.vue';
+import HeaderSidebar from 'components/layout/HeaderSidebar.vue';
 </script>

@@ -1,0 +1,46 @@
+name: Firestore Rules Check
+on:
+  pull_request:
+    # Everything the rules tests read: the rules, the emulator config, the tests, and the app source they import (the role names and the permission
+    # tiers that must agree with the rules).
+    paths:
+      - 'firestore.rules'
+      - 'firebase.json'
+      - 'test/rules/**'
+      - 'vitest.rules.config.ts'
+      - 'src/ts/document-permissions.ts'
+      - 'src/ts/models.ts'
+      - 'src/ts/models/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.github/actions/setup/**'
+      - '.nvmrc'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # firebase-tools 15 needs a JDK 21 or newer for the Firestore emulator.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ./.github/actions/setup
+      # The emulator is a ~60 MB jar that firebase-tools downloads on first use. Which jar it wants follows the firebase-tools version, which the
+      # lockfile pins, so the lockfile's hash is the cache key (and an older cache is still a better start than none).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: firebase-emulators-${{ runner.os }}-
+      # Starts the Firestore emulator on a `demo-` project (nothing here can reach the real one), runs test/rules against it, and stops it.
+      - run: yarn test:rules

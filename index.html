@@ -2,7 +2,7 @@
 <html lang="zh-Hant-TW">
   <head>
     <meta charset="utf-8" />
-    <% if (process.env.SERVER !== true) { %>
+    <% if (!ctx.mode.ssr) { %>
     <!-- Default head for the static SPA-fallback shell (main.html), which never runs the
          SSR meta path. On SSR-rendered routes the Quasar Meta plugin owns title/description. -->
     <title>建國中學班聯會法律與公文系統</title>
@@ -10,10 +10,7 @@
     <% } %>
     <meta name="format-detection" content="telephone=no" />
     <meta name="msapplication-tap-highlight" content="no" />
-    <meta
-      name="viewport"
-      content="initial-scale=1, width=device-width<% if (ctx.mode.cordova || ctx.mode.capacitor) { %>, viewport-fit=cover<% } %>"
-    />
+    <meta name="viewport" content="initial-scale=1, width=device-width" />
     <meta name="google-site-verification" content="ftkf4uS4ti7uUj6th-tWbDwgO4-NsOSUSmNrMQYlA5c" />
     <meta name="theme-color" content="#198964" />
     <meta name="twitter:card" content="summary_large_image" />

@@ -17,14 +17,20 @@ import {
   type Attachment,
   type ResolutionUrl,
 } from '../../../src/ts/models';
-import { hasOwn, isLawsuitKey } from '../../../src/ts/shared-utils';
+import { PUBLIC_CONTENT_STAMP, hasOwn, isLawsuitKey } from '../../../src/ts/shared-utils';
+import { resolveChain } from '../lawsuit-chain';
 import { getDocument, queryCollection, type Fields, type StoredDocument } from './firestore';
 import { normalize, stripHtml } from './text';
 
 export const SITE = 'https://law.cksc.tw';
 
-// How long a search may answer from the collection it read. get_* tools always read live.
-const SNAPSHOT_TTL_MS = 5 * 60_000;
+// A search answers from the collection it read; get_* tools always read live. How a snapshot is kept current is described at Snapshot below.
+// How long a snapshot answers before the content stamp is looked at again.
+const SNAPSHOT_CHECK_MS = 5 * 60_000;
+// The longest a snapshot is kept whatever the stamp says.
+const SNAPSHOT_MAX_AGE_MS = 60 * 60_000;
+// A snapshot loaded sooner than this after its stamp is not trusted to be complete (see Snapshot).
+const SNAPSHOT_SETTLE_MS = 60_000;
 
 /* ---------- reading stored values ---------- */
 
@@ -258,26 +264,67 @@ export interface IndexedDocument {
   haystack: string; // normalized 字號, subject, sender and body, for matching
 }
 
-class Snapshot<T> {
+/**
+ * When the public content last changed (ms): 0 if it never has since updateIdCache began to record it, null when that cannot be told. The
+ * stamp document is read like everything else here, as a signed-out visitor, so one read answers "has anything changed" for the 1,400 a reload
+ * costs. A missing document means nothing has changed since the trigger that writes it went live (a trigger that has not is covered by
+ * SNAPSHOT_MAX_AGE_MS); an unreadable one means reload, exactly as before the stamp existed.
+ */
+export async function readContentStamp(): Promise<number | null> {
+  const stamp = await getDocument(PUBLIC_CONTENT_STAMP.path.split('/'));
+  if (!stamp) return 0;
+  const at = stamp.fields[PUBLIC_CONTENT_STAMP.field];
+  return date(at)?.valueOf() ?? null;
+}
+
+/**
+ * A collection read once and kept. Every SNAPSHOT_CHECK_MS the next search looks at the content stamp (one read) and keeps the snapshot while
+ * the stamp has not moved, instead of reading the whole collection again. It reloads when the stamp moved, when it cannot be read, and
+ * at the latest every SNAPSHOT_MAX_AGE_MS, the net under whatever the stamp does not model.
+ *
+ * The stamp is read BEFORE a load starts and is the one the snapshot is filed under: a change that lands mid-load moves it past that, so the
+ * next check reloads. And a snapshot loaded within SNAPSHOT_SETTLE_MS of its stamp is reloaded once more even if the stamp stays put, because
+ * the writes a change sets going after it (threadLawsuit re-filing a thread's lawsuitRoot moves no stamp) may land after that load.
+ */
+export class Snapshot<T> {
   private value?: T;
   private loadedAt = 0;
+  private checkedAt = 0;
+  private stamp: number | null = null; // the stamp this was loaded under; null for none, or one that could not be read
   private pending?: Promise<T>;
 
-  constructor(private readonly load: () => Promise<T>) {}
+  constructor(
+    private readonly load: () => Promise<T>,
+    private readonly readStamp: () => Promise<number | null> = readContentStamp,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   get(): Promise<T> {
-    if (this.value !== undefined && Date.now() - this.loadedAt < SNAPSHOT_TTL_MS) return Promise.resolve(this.value);
-    // Concurrent requests share one load; a failed load is not cached, so the next request tries again.
-    this.pending ??= this.load()
-      .then((value) => {
-        this.value = value;
-        this.loadedAt = Date.now();
-        return value;
-      })
-      .finally(() => {
-        this.pending = undefined;
-      });
+    if (this.value !== undefined && this.now() - this.checkedAt < SNAPSHOT_CHECK_MS) return Promise.resolve(this.value);
+    // Concurrent requests share one check or load; a failed one is not cached, so the next request tries again.
+    this.pending ??= this.refresh().finally(() => {
+      this.pending = undefined;
+    });
     return this.pending;
+  }
+
+  private async refresh(): Promise<T> {
+    const stamp = await this.readStamp().catch(() => null);
+    if (
+      this.value !== undefined &&
+      stamp !== null &&
+      stamp === this.stamp &&
+      this.loadedAt - stamp >= SNAPSHOT_SETTLE_MS &&
+      this.now() - this.loadedAt < SNAPSHOT_MAX_AGE_MS
+    ) {
+      this.checkedAt = this.now();
+      return this.value;
+    }
+    const value = await this.load();
+    this.value = value;
+    this.loadedAt = this.checkedAt = this.now();
+    this.stamp = stamp;
+    return value;
   }
 }
 
@@ -299,22 +346,9 @@ export const allDocuments = new Snapshot(async (): Promise<IndexedDocument[]> =>
 
 /* ---------- lawsuits ---------- */
 
-// Hops followed before a chain is given up on, as in functions/src/lawsuits.ts.
-const MAX_CHAIN = 32;
-
-/** Where following prosecutionId from `key` ends, through `byId`: functions/src/lawsuits.ts resolve(), over the public documents. */
-function walk(byId: Map<string, PublicDocument>, key: string): string {
-  const path: string[] = [];
-  let k = key;
-  while (path.length < MAX_CHAIN) {
-    const seen = path.indexOf(k);
-    if (seen >= 0) return path.slice(seen).sort()[0];
-    path.push(k);
-    const next = byId.get(k)?.prosecutionId;
-    if (!isLawsuitKey(next)) return k;
-    k = next;
-  }
-  return k;
+/** Where following prosecutionId from `key` ends, through `byId`: the walk functions/src/lawsuits.ts makes over the live collection, over the public documents. */
+export function walk(byId: Map<string, PublicDocument>, key: string): Promise<string> {
+  return resolveChain(async (id) => byId.get(id) ?? null, key);
 }
 
 /**
@@ -328,10 +362,11 @@ function walk(byId: Map<string, PublicDocument>, key: string): string {
 export async function findLawsuit(key: string): Promise<{ root: string; docs: PublicDocument[] }> {
   const docs = (await allDocuments.get()).map((entry) => entry.doc);
   const byId = new Map(docs.map((doc) => [doc.id, doc]));
-  const rootOf = (doc: PublicDocument) => (isLawsuitKey(doc.lawsuitRoot) ? doc.lawsuitRoot : walk(byId, doc.id));
+  const rootOf = async (doc: PublicDocument) => (isLawsuitKey(doc.lawsuitRoot) ? doc.lawsuitRoot : await walk(byId, doc.id));
   const named = byId.get(key);
-  const root = named ? rootOf(named) : walk(byId, key);
-  return { root, docs: docs.filter((doc) => rootOf(doc) === root) };
+  const root = named ? await rootOf(named) : await walk(byId, key);
+  const roots = await Promise.all(docs.map(rootOf));
+  return { root, docs: docs.filter((_doc, i) => roots[i] === root) };
 }
 
 /* ---------- enumerations, by key or by name ---------- */

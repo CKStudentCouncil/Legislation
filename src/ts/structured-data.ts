@@ -5,8 +5,8 @@
 // legal corpus. Note: schema.org `Legislation` has no Google rich result — the value is
 // machine understanding and LLM citation accuracy, not SERP enhancements.
 
-import type { Document, Legislation } from './models';
-import { stripHtml } from './utils';
+import type { Document, Legislation } from './models.ts';
+import { stripHtml } from './text-utils.ts';
 
 export const SITE = 'https://law.cksc.tw';
 const ORG_ID = `${SITE}/#organization`;

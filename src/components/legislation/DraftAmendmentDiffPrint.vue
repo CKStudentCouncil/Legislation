@@ -153,7 +153,7 @@
 import { computed } from 'vue';
 import type { Legislation, LegislationContent, ResolutionUrl } from 'src/ts/models';
 import { ContentType } from 'src/ts/models';
-import type { DraftContent } from 'src/pages/legislation/draft-amendment';
+import type { DraftContent } from 'src/stores/draft-amendment';
 import InlineDiffRenderer from 'components/legislation/InlineDiffRenderer.vue';
 
 const props = defineProps<{

@@ -8,7 +8,7 @@
 import { Dark, LocalStorage, useMeta, useQuasar } from 'quasar';
 import { onMounted, useSSRContext } from 'vue';
 import { useRoute } from 'vue-router';
-import { getMeta } from 'src/ts/utils.ts';
+import { getMeta } from 'src/ts/text-utils.ts';
 import { SITE } from 'src/ts/structured-data.ts';
 
 defineOptions({

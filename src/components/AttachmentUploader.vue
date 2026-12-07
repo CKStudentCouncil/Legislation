@@ -53,11 +53,9 @@ const props = defineProps({
 });
 const error = ref(false);
 
-function upload() {
-  const results = [] as string[];
-  let completed = 0;
-  Loading.show();
-  for (const file of files.value) {
+/** Reads `file` and uploads it, pushing its URL onto `results` when that works. Settles once the file is done with, whichever way it went. */
+function uploadFile(file: File, results: string[]): Promise<void> {
+  return new Promise((resolve) => {
     const name = `${props.filenamePrefix}${file.name}`;
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -79,26 +77,28 @@ function upload() {
         const { message, report } = explainFunctionError(e, '上傳失敗');
         notifyError(message, e, { report });
       }
-      completed++;
+      resolve();
     };
     reader.onabort = () => {
       console.log('file reading was aborted');
-      completed++;
+      resolve();
     };
     reader.onerror = () => {
       console.log('file reading has failed');
-      completed++;
+      resolve();
     };
-  }
-  const interval = setInterval(() => {
-    if (completed === files.value.length) {
-      Loading.hide();
-      clearInterval(interval);
-      files.value = [];
-      error.value = false;
-      emits('uploaded', results);
-    }
-  }, 100);
+  });
+}
+
+async function upload() {
+  const results = [] as string[];
+  Loading.show();
+  // Waits on the files themselves, so nothing is left running (and the spinner is always hidden) however the page is left meanwhile.
+  await Promise.all(files.value.map((file) => uploadFile(file, results)));
+  Loading.hide();
+  files.value = [];
+  error.value = false;
+  emits('uploaded', results);
 }
 
 function check() {
@@ -115,5 +115,3 @@ defineExpose({
   check,
 });
 </script>
-
-<style scoped></style>

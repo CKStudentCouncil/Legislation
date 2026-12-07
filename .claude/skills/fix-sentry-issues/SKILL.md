@@ -39,7 +39,7 @@ If a fix would need a product decision (changing access policy, firestore.rules,
 
 ## 3. Fix
 
-Follow `CLAUDE.md` — in particular the SSR-safety boundaries, the enum-class `VALUES` registration, and the shared contract (`src/ts/models.ts`, `src/ts/shared-utils.ts` are imported by `functions/`).
+Follow `CLAUDE.md` — in particular the SSR-safety boundaries, the enum-class `VALUES` registration, and the shared contract (`src/ts/models.ts` and `src/ts/models/*`, `src/ts/shared-utils.ts` are imported by `functions/`).
 
 Conventions the previous Sentry fixes established:
 - Leave a comment at the fix that explains the failure mode in plain prose and cites the issue ID, e.g. `(LEGISLATION-D)`. Comments explain *why*, as in the surrounding code.
@@ -50,7 +50,7 @@ Conventions the previous Sentry fixes established:
 ## 4. Verify
 
 - `yarn build` must succeed — it is the typecheck (vue-tsc) and lint gate; there are no tests. Run it in the background and wait for the notification; it takes a few minutes.
-- If `functions/**`, `src/ts/models.ts` or `src/ts/shared-utils.ts` changed: `cd functions && yarn build && yarn lint` too.
+- If `functions/**`, `src/ts/models.ts`, `src/ts/models/**` or `src/ts/shared-utils.ts` changed: `cd functions && yarn build && yarn lint` too.
 - `yarn format` is whole-repo; run Prettier only on the files you touched (`npx prettier --write <files>`).
 - Don't push on a failed build. Fix it or stop and report.
 

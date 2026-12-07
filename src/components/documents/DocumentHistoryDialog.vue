@@ -96,14 +96,15 @@
 <script lang="ts" setup>
 import { matClose, matFullscreen, matFullscreenExit, matRestore } from '@quasar/extras/material-icons';
 import { computed, ref, watch } from 'vue';
-import { Dark, Loading } from 'quasar';
+import { Dark } from 'quasar';
 import { CodeDiff } from 'v-code-diff';
 import { useFunctionAsync } from 'src/boot/vuefire.ts';
-import { DocumentConfidentiality, DocumentSpecificIdentity, DocumentType } from 'src/ts/models.ts';
+import { hydrateDocument } from 'src/ts/model-converters.ts';
 import type * as models from 'src/ts/models.ts';
 import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainFunctionError } from 'src/ts/firebase-errors.ts';
+import { withLoading } from 'src/ts/with-loading.ts';
 
 interface HistoryVersion {
   versionId: string;
@@ -207,26 +208,14 @@ watch(
   { immediate: true },
 );
 
-// Rehydrate a stored firebase-format snapshot into a renderable Document (mirrors documentConverter).
+// A snapshot has been through JSON on its way here, so a date is a Timestamp-like object, an ISO string or a number: any of them is read.
+const readSnapshotDate = (t: any): Date | null => (t && typeof t.toMillis === 'function' ? new Date(t.toMillis()) : t ? new Date(t) : null);
+
+// Rehydrate a stored firebase-format snapshot into a renderable Document: the same conversion the model converter makes of a document it reads.
 function rehydrate(snap: Record<string, any>): models.Document {
-  const toDate = (t: any): Date | null => (t && typeof t.toMillis === 'function' ? new Date(t.toMillis()) : t ? new Date(t) : null);
-  const d = { ...snap } as any;
-  d.createdAt = toDate(snap.createdAt) ?? new Date();
-  d.publishedAt = toDate(snap.publishedAt);
-  d.declassifyAt = toDate(snap.declassifyAt);
-  d.meetingTime = toDate(snap.meetingTime);
-  d.confidentiality = DocumentConfidentiality.VALUES[snap.confidentiality as keyof typeof DocumentConfidentiality.VALUES];
-  d.fromSpecific = DocumentSpecificIdentity.VALUES[snap.fromSpecific];
-  d.type = DocumentType.VALUES[snap.type as keyof typeof DocumentType.VALUES];
-  d.toSpecific = (snap.toSpecific ?? []).map((x: string) => DocumentSpecificIdentity.VALUES[x]);
-  d.ccSpecific = (snap.ccSpecific ?? []).map((x: string) => DocumentSpecificIdentity.VALUES[x]);
-  d.viewers = (snap.viewers ?? []).map((x: string) => DocumentSpecificIdentity.VALUES[x]);
-  d.secretarySpecific = snap.secretarySpecific ? DocumentSpecificIdentity.VALUES[snap.secretarySpecific] : null;
+  const d = hydrateDocument({ ...snap }, readSnapshotDate);
   d.attachments = snap.attachments ?? [];
-  d.getFullId = function (this: models.Document) {
-    return `${this.idPrefix}第${this.idNumber}號`;
-  };
-  return d as models.Document;
+  return d;
 }
 
 const selectedDoc = computed(() => (selected.value ? rehydrate(selected.value.snapshot) : null));
@@ -264,17 +253,16 @@ function changeColor(t: HistoryVersion['changeType']): string {
 async function revert() {
   if (!selected.value) return;
   confirmRevert.value = false;
-  Loading.show({ message: '還原中…' });
-  try {
-    const fn = await useFunctionAsync('revertDocument');
-    await fn({ docId: props.docId, versionId: selected.value.versionId });
-  } catch (e) {
-    const { message, report } = explainFunctionError(e, '還原失敗');
-    notifyError(message, e, { report });
-    Loading.hide();
-    return;
-  }
-  Loading.hide();
+  const versionId = selected.value.versionId;
+  const reverted = await withLoading(
+    async () => {
+      const fn = await useFunctionAsync('revertDocument');
+      await fn({ docId: props.docId, versionId });
+    },
+    '還原失敗',
+    { message: '還原中…', explain: explainFunctionError },
+  );
+  if (!reverted) return;
   notifySuccess('已還原至所選版本');
   await load();
 }

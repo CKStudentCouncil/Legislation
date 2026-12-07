@@ -82,7 +82,9 @@ export default defineConfig((ctx) => {
       },
 
       target: {
-        browser: ['es2022', 'firefox115', 'chrome115', 'safari14'],
+        // safari15.4 is the first Safari with Array.prototype.at(), which AttachmentDisplay, DocumentsPage and document-reads call; the build only
+        // lowers syntax, it does not polyfill a method, so an older target would ship a call that throws there.
+        browser: ['es2022', 'firefox115', 'chrome115', 'safari15.4'],
         node: 'node22',
       },
 
@@ -108,8 +110,6 @@ export default defineConfig((ctx) => {
       },
 
       vueRouterMode: 'history', // available values: 'hash', 'history'
-      // vueRouterBase,
-      // vueDevtools,
 
       // Must stay `true`. @quasar/app-vite v3 defaults this to `false`, which sets
       // __VUE_OPTIONS_API__=false and strips Options API support (mixins / `inject:` /
@@ -122,13 +122,7 @@ export default defineConfig((ctx) => {
       // Our own components are all `<script setup>`; this is purely for vue-instantsearch.
       vueOptionsAPI: true,
 
-      // rebuildCache: true, // rebuilds Vite/linter/etc cache on startup
-
       publicPath: '/',
-      // analyze: true,
-      // env: {},
-      // rawDefine: {}
-      // ignorePublicFolder: true,
       // Must stay a boolean: @quasar/app-vite v3 forwards this value verbatim into
       // the Rolldown config for the SSR webserver bundle, which only accepts
       // boolean | 'dce-only' | object — 'terser'/'oxc' make that build throw.
@@ -139,8 +133,6 @@ export default defineConfig((ctx) => {
       // to Sentry and then deletes them from dist/, so traces de-minify in Sentry without
       // the maps being reachable from the browser.
       sourcemap: uploadSourcemaps ? ('hidden' as const) : false,
-      // polyfillModulePreload: true,
-      // distDir
 
       extendViteConf(viteConf) {
         // SSR
@@ -196,7 +188,6 @@ export default defineConfig((ctx) => {
          * build's chunk listing and only shows up as bytes on every page.
          */
       },
-      // viteVuePluginOptions: {},
 
       vitePlugins: [
         [
@@ -225,7 +216,6 @@ export default defineConfig((ctx) => {
 
     // Full list of options: https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#devserver
     devServer: {
-      // https: true,
       open: false, // opens browser window automatically
     },
 
@@ -239,33 +229,12 @@ export default defineConfig((ctx) => {
       iconSet: 'svg-material-icons',
       lang: 'zh-TW', // Quasar language pack
 
-      // For special cases outside of where the auto-import strategy can have an impact
-      // (like functional components as one of the examples),
-      // you can manually specify Quasar components/directives to be available everywhere:
-      //
-      // components: [],
-      // directives: [],
-
       // Quasar plugins
       plugins: ['Dialog', 'Notify', 'Dark', 'LocalStorage', 'Loading', 'Screen', 'Meta'],
     },
 
-    // animations: 'all', // --- includes all animations
     // https://v2.quasar.dev/options/animations
     animations: [],
-
-    // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#sourcefiles
-    // sourceFiles: {
-    //   rootComponent: 'src/App.vue',
-    //   router: 'src/router/index',
-    //   store: 'src/store/index',
-    //   pwaRegisterServiceWorker: 'src-pwa/register-service-worker',
-    //   pwaServiceWorker: 'src-pwa/custom-service-worker',
-    //   pwaManifestFile: 'src-pwa/manifest.json',
-    //   electronMain: 'src-electron/electron-main',
-    //   electronPreload: 'src-electron/electron-preload'
-    //   bexManifestFile: 'src-bex/manifest.json
-    // },
 
     // https://v2.quasar.dev/quasar-cli-vite/developing-ssr/configuring-ssr
     ssr: {
@@ -276,91 +245,7 @@ export default defineConfig((ctx) => {
         'render', // keep this as last one
       ],
 
-      // extendPackageJson (json) {},
-      // extendSSRWebserverConf (esbuildConf) {},
-
-      // manualStoreSerialization: true,
-      // manualStoreSsrContextInjection: true,
-      // manualStoreHydration: true,
-      // manualPostHydrationTrigger: true,
-
       pwa: false,
-      // pwaOfflineHtmlFilename: 'offline.html', // do NOT use index.html as name!
-
-      // pwaExtendGenerateSWOptions (cfg) {},
-      // pwaExtendInjectManifestOptions (cfg) {}
-    },
-
-    // https://v2.quasar.dev/quasar-cli-vite/developing-pwa/configuring-pwa
-    pwa: {
-      workboxMode: 'GenerateSW', // 'GenerateSW' or 'InjectManifest'
-      // swFilename: 'sw.js',
-      // manifestFilename: 'manifest.json',
-      // extendManifestJson (json) {},
-      // useCredentialsForManifestTag: true,
-      // injectPwaMetaTags: false,
-      // extendPWACustomSWConf (esbuildConf) {},
-      // extendGenerateSWOptions (cfg) {},
-      // extendInjectManifestOptions (cfg) {}
-    },
-
-    // Full list of options: https://v2.quasar.dev/quasar-cli-vite/developing-cordova-apps/configuring-cordova
-    cordova: {
-      // noIosLegacyBuildFlag: true, // uncomment only if you know what you are doing
-    },
-
-    // Full list of options: https://v2.quasar.dev/quasar-cli-vite/developing-capacitor-apps/configuring-capacitor
-    capacitor: {
-      hideSplashscreen: true,
-    },
-
-    // Full list of options: https://v2.quasar.dev/quasar-cli-vite/developing-electron-apps/configuring-electron
-    electron: {
-      // extendElectronMainConf (esbuildConf) {},
-      // extendElectronPreloadConf (esbuildConf) {},
-
-      // extendPackageJson (json) {},
-
-      // Electron preload scripts (if any) from /src-electron, WITHOUT file extension
-      preloadScripts: ['electron-preload'],
-
-      // specify the debugging port to use for the Electron app when running in development mode
-      inspectPort: 5858,
-
-      bundler: 'packager', // 'packager' or 'builder'
-
-      packager: {
-        // https://github.com/electron-userland/electron-packager/blob/master/docs/api.md#options
-        // OS X / Mac App Store
-        // appBundleId: '',
-        // appCategoryType: '',
-        // osxSign: '',
-        // protocol: 'myapp://path',
-        // Windows only
-        // win32metadata: { ... }
-      },
-
-      builder: {
-        // https://www.electron.build/configuration/configuration
-
-        appId: 'cksc-legislation',
-      },
-    },
-
-    // Full list of options: https://v2.quasar.dev/quasar-cli-vite/developing-browser-extensions/configuring-bex
-    bex: {
-      // extendBexScriptsConf (esbuildConf) {},
-      // extendBexManifestJson (json) {},
-
-      /**
-       * The list of extra scripts (js/ts) not in your bex manifest that you want to
-       * compile and use in your browser extension. Maybe dynamic use them?
-       *
-       * Each entry in the list should be a relative filename to /src-bex/
-       *
-       * @example [ 'my-script.ts', 'sub-folder/my-other-script.js' ]
-       */
-      extraScripts: [],
     },
   };
 });

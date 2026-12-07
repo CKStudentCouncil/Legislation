@@ -1,10 +1,10 @@
-import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import type { DocumentData } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
 import { checkRole } from './auth';
+import { db } from './firebase';
 import { globalFunctionOptions } from './options';
 import { onCall } from './sentry';
 import { JUDICIAL_COMMITTEE_ONLY_TYPES, JUDICIAL_COMMITTEE_SHARE_ROLE } from '../../src/ts/models';
@@ -14,13 +14,12 @@ import { JUDICIAL_COMMITTEE_ONLY_TYPES, JUDICIAL_COMMITTEE_SHARE_ROLE } from '..
 // the same write as the rest of the dialog, through a checkbox ticked on a new document; backfillJudicialShare does it for the documents
 // that predate that checkbox.
 
-const db = admin.firestore();
 const MAX_EXCLUDED = 500;
 
 const isShared = (data: DocumentData | undefined) => Array.isArray(data?.editorRoles) && data.editorRoles.includes(JUDICIAL_COMMITTEE_SHARE_ROLE);
 
 // True when a write changed nothing but adding the share role to editorRoles: bookkeeping by the backfill, not an edit of the document.
-// recordDocumentHistory and updateIdCache use it to skip the write, as they do for lawsuitRoot.
+// recordDocumentHistory's history and ID-cache jobs use it to skip the write, as they do for lawsuitRoot.
 export function onlyJudicialShareChanged(before: DocumentData | undefined, after: DocumentData | undefined): boolean {
   if (!before || !after || isShared(before) || !isShared(after)) return false;
   const roles = (data: DocumentData) => (Array.isArray(data.editorRoles) ? (data.editorRoles as unknown[]) : []);
@@ -34,8 +33,8 @@ export function onlyJudicialShareChanged(before: DocumentData | undefined, after
 
 // Shares the documents written before DocumentDialog offered to.
 //
-// Deploy the functions first, so recordDocumentHistory and updateIdCache already ignore this write (otherwise each one archives a spurious
-// version and pings IndexNow), then call this. It only reads unless called with { dryRun: false }, and only writes documents that lack the
+// Deploy the functions first, so recordDocumentHistory's history and ID-cache jobs already ignore this write (otherwise they archive a spurious
+// version and ping IndexNow), then call this. It only reads unless called with { dryRun: false }, and only writes documents that lack the
 // role, so repeating it with the same excludeIds is safe.
 //
 // { excludeIds: [...] } leaves the named documents alone (their IDs, e.g. 政判字第N號), for those whose author chose not to share them. The

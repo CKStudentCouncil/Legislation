@@ -1,15 +1,13 @@
 import { https } from 'firebase-functions';
-import * as admin from 'firebase-admin';
+import { auth } from './firebase';
 import { User } from '../../src/ts/models';
-import { randomChars } from '../../src/ts/shared-utils';
-
-const auth = admin.auth();
+import { randomChars, ROOT_ACCOUNT_UID } from '../../src/ts/shared-utils';
 
 export async function checkRole(request: https.CallableRequest, role: string | string[]) {
   if (!request.auth) {
     throw new https.HttpsError('unauthenticated', 'You must be authenticated');
   }
-  if (request.auth.uid == '5MK7Kr4O9GVg76lHCsy6ex45kP03') {
+  if (request.auth.uid == ROOT_ACCOUNT_UID) {
     // Root account
     return;
   }

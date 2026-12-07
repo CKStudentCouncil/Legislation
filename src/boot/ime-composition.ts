@@ -23,7 +23,7 @@ import { defineBoot } from '#q-app';
  * before. On a phone, pausing after 建班 to type 主 had ㄓㄨˇ wiped, the keyboard's composition
  * cancelled, and `qComposing` left set — so the field ignored input until it lost focus. Do not
  * put `debounce` on a field people type Chinese into; debounce the model in the page instead
- * (the 字號 box in DocumentsPageV2.vue).
+ * (the 字號 box in DocumentsPage.vue).
  */
 
 type Composable = EventTarget & { qComposing?: boolean };

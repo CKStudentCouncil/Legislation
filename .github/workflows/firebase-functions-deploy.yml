@@ -5,6 +5,14 @@ name: Deploy Cloud Functions (manual)
 # as the hosting/Cloud Run deploy.
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: >-
+          Also delete deployed functions that are no longer in the source (firebase deploy --force). Off by default: a non-interactive deploy
+          refuses to delete anything, and a rename or removal needs this on once. Leave it off otherwise, so a function dropped by accident
+          is never deleted silently.
+        type: boolean
+        default: false
 
 # Don't let two manual function deploys race each other.
 concurrency:
@@ -13,40 +21,29 @@ concurrency:
 
 env:
   PROJECT_ID: cksc-legislation
-  # Pinned to match the hosting workflow: 15.22.x regressed service-account auth
-  # (upstream firebase-tools #10692). 15.21.0 is the last known-good version.
-  FIREBASE_TOOLS_VERSION: '15.21.0'
+  # Pinned to match the hosting workflow and package.json's firebase-tools. The "Premature close" auth failure (upstream firebase-tools #10692) that
+  # was blamed on 15.22.x is the Node gzip bug the .nvmrc pin avoids, not the CLI. Not yet run in CI: the first dispatch is its test.
+  FIREBASE_TOOLS_VERSION: '15.30.0'
 
 jobs:
   deploy_functions:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      # Node comes from .nvmrc (a 24.16.x patch, NOT 24.17+: see the note in the action), and the functions' dependencies are installed frozen.
+      - uses: ./.github/actions/setup
         with:
-          # Pinned to 24.16.0 (a 24.16.x patch), NOT 24.17+. Newer Node patches
-          # trip a node-fetch@2 gzip bug (nodejs/node#63989) that makes
-          # firebase-tools' OAuth token exchange fail with "Premature close",
-          # mislabelled "Failed to authenticate, have you run firebase login?".
-          # Maintainer-recommended workaround (firebase-tools#10692): use Node
-          # 22.22.x or 24.16.x. Functions require Node 24, so 24.16.0 it is.
-          node-version: '24.16.0'
-          cache: 'npm'
+          directory: functions
+          lockfiles: functions/yarn.lock
 
-      - name: Cache packages
-        uses: actions/cache@v3
-        with:
-          key: ${{ runner.os }}-functions-yarn-${{ hashFiles('functions/yarn.lock') }}
-          path: functions/node_modules
-
-      - name: Install functions dependencies
-        run: |
-          cd functions
-          yarn install --frozen-lockfile
+      - name: Test functions
+        # The predeploy hooks lint and compile, but nothing runs the tests: a deploy replaces live functions, so it is the last place to find out.
+        working-directory: functions
+        run: yarn test
 
       - name: Restore runtime service-account credential
-        # The google-drive-uploader key is read at runtime by functions/src/index.ts
+        # The google-drive-uploader key is read at runtime by functions/src/drive.ts
         # (keyFile: 'src/credential.json'). It is gitignored and lives only as the
         # FUNCTIONS_CREDENTIAL_JSON secret, materialised here so it ships with the
         # deployed source. (An earlier key was committed in 225191f; it was deleted
@@ -58,7 +55,7 @@ jobs:
 
       - name: Restore functions runtime .env
         # functions/.env holds GMAIL_EMAIL / GMAIL_PASSWORD, read at module load by
-        # functions/src/index.ts + amendments.ts and passed to nodemailer. It is gitignored
+        # functions/src/mail/transport.ts and passed to nodemailer. It is gitignored
         # and never committed, so a checkout-only runner deploys functions without them and
         # every sendMail fails at runtime with "Missing credentials for PLAIN" (EAUTH).
         # firebase deploy bundles functions/.env as the deployed runtime env, so we
@@ -99,9 +96,14 @@ jobs:
 
       - name: Deploy functions
         # predeploy hooks (lint + tsc build) run automatically from firebase.json.
-        run: firebase deploy --only functions --project ${{ env.PROJECT_ID }} --non-interactive
+        # --force only when the run was started with the `force` input: see the note there.
+        run: |
+          flags=""
+          if [ "$FORCE" = "true" ]; then flags="--force"; fi
+          firebase deploy --only functions --project "$PROJECT_ID" --non-interactive $flags
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FORCE: ${{ inputs.force }}
 
       - name: Remove deploy service-account key
         if: always()

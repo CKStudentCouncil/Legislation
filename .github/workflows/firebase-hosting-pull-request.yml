@@ -3,25 +3,32 @@ on:
   pull_request:
     paths-ignore:
       - 'functions/**'
+
+# Only the newest push to a pull request is worth checking.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# A check that deploys nothing and comments on nothing: read access is all it needs.
 permissions:
-  checks: write
   contents: read
-  pull-requests: write
+
 jobs:
+  # The id is the name of the status check, which branch protection may require: it stays as it was, though there is no preview any more.
   build_and_preview:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Cache packages
-        uses: actions/cache@v3
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
         with:
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
-          path: node_modules
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.x'
-          cache: 'npm'
-      - run: yarn install --frozen-lockfile
+          ssr: 'true'
+          lockfiles: |
+            yarn.lock
+            src-ssr/yarn.lock
+      - run: yarn lint
+      - run: yarn test
+      # What the merge workflow builds, in the other order's worth of coverage: `build` is the SSR bundle (vue-tsc and ESLint run inside it), and
+      # `spa-build` is the static half that Firebase Hosting serves for every route that is not server-rendered.
       - run: yarn build
-
+      - run: yarn spa-build

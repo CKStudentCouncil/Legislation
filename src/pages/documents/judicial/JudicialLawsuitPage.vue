@@ -60,16 +60,17 @@
 <script lang="ts" setup>
 import { matChecklist, matList, matMenu, matSearch } from '@quasar/extras/material-icons';
 import { computed, ref, watch } from 'vue';
-import { getMeta, notifyError, stripHtml } from 'src/ts/utils.ts';
+import { notifyError } from 'src/ts/utils.ts';
+import { getMeta, stripHtml } from 'src/ts/text-utils.ts';
 import { explainQueryError } from 'src/ts/firebase-errors.ts';
-import { getCurrentReign } from 'src/ts/shared-utils.ts';
+import { formatDocumentId, getCurrentReign } from 'src/ts/shared-utils.ts';
 import { isReign } from 'src/ts/checks.ts';
 import * as models from 'src/ts/models.ts';
 import { DocumentConfidentiality } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { query, where } from 'firebase/firestore';
 import { useCollection } from 'vuefire';
-import orderBy from 'lodash/orderBy';
+import { sortBy } from 'src/ts/sort-by.ts';
 import { useRouter } from 'vue-router';
 import { useMeta } from 'quasar';
 import { useDocumentStore } from 'stores/document.ts';
@@ -85,8 +86,10 @@ const reign = ref<null | string>(null);
 const reignInput = ref();
 const reignValid = computed(() => reignInput.value?.hasError === false || step.value === 2);
 const q = ref<any>(null);
-const options = useCollection(q);
-const sortedOptions = computed(() => orderBy(options.value, ['idNumber'], ['asc']));
+// Once per search: a live listener on a reign's 啟字 list would stay open, and be re-read whole when its stream resumed, for as long as the
+// reader stays on this page.
+const options = useCollection(q, { once: true });
+const sortedOptions = computed(() => sortBy(options.value, (option) => option.idNumber));
 
 const courtTypeOptions = ['憲章法庭', '一般法庭'];
 const constitutionalPrefixOptions = ['憲字', '憲更字', '憲大字', '審大字', '憲大更字', '審大更字'];
@@ -156,7 +159,7 @@ async function next() {
       // navigated away.
       if (searching.value) return;
       searching.value = true;
-      const primaryId = `${idPrefix.value}第${caseNumber}號`;
+      const primaryId = formatDocumentId(idPrefix.value, caseNumber);
       try {
         // As the reader the lawsuit page will read for, so it can reuse this thread instead of reading it again.
         const docs = await store.loadLawsuit(primaryId, currentReader.value);
@@ -164,7 +167,7 @@ async function next() {
           void router.push(`/document/judicial/lawsuit/${primaryId}`);
         } else {
           const prefix = courtType.value === '一般法庭' ? '政' : '憲';
-          void router.push(`/document/judicial/lawsuit/${prefix}啟字第${caseNumber}號`);
+          void router.push(`/document/judicial/lawsuit/${formatDocumentId(`${prefix}啟字`, caseNumber)}`);
         }
       } catch (e) {
         const { message, report } = explainQueryError(e, '無法查詢此案件號');
@@ -208,5 +211,3 @@ function loadOptions() {
   );
 }
 </script>
-
-<style scoped></style>

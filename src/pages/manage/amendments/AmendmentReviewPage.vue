@@ -120,21 +120,17 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDocument, useFirestore } from 'vuefire';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useQuasar } from 'quasar';
-import { getFunctions } from 'firebase/functions';
 import DraftAmendmentDiffPrint from 'components/legislation/DraftAmendmentDiffPrint.vue';
-import { getEmptyDocument, create as createDocument } from 'src/pages/manage/document/common';
+import { getEmptyDocument, create as createDocument } from 'src/ts/document-actions';
 import { DocumentType, DocumentSpecificIdentity } from 'src/ts/models';
-import JSConfetti from 'js-confetti';
+import { celebrate } from 'src/ts/confetti';
 import { useFunctionAsync } from 'src/boot/vuefire';
 import { useCurrentUser } from 'src/ts/auth';
 
 const $q = useQuasar();
 const route = useRoute();
 const router = useRouter();
-const functions = getFunctions();
 const db = useFirestore();
-
-const jsConfetti = new JSConfetti();
 
 const requestId = computed(() => route.params.id as string);
 const requestRef = computed(() => (requestId.value ? doc(db, 'amendmentRequests', requestId.value) : null));
@@ -157,7 +153,7 @@ const draftDocumentFromName = ref('');
 let hydrated = false;
 
 // Hydrate from Firestore once data loads
-const hydrationWatcher = watch(
+watch(
   requestData,
   (newData) => {
     if (!hydrated && newData) {
@@ -311,7 +307,7 @@ async function submitResolution(action: 'approve' | 'reject') {
     const result = await resolveAmendmentRequest(payloads);
 
     if (action === 'approve') {
-      void jsConfetti.addConfetti();
+      void celebrate();
       $q.notify({ color: 'positive', icon: matCheck, message: '草案已成功核可並發布' });
       const docId = (result.data as any)?.result?.documentId;
       if (docId) void router.push('/manage/document/' + docId);
