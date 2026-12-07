@@ -1,6 +1,7 @@
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import type { DocumentData } from 'firebase-admin/firestore';
+import { HttpsError } from 'firebase-functions/https';
 import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
 import { checkRole } from './auth';
@@ -14,6 +15,7 @@ import { JUDICIAL_COMMITTEE_ONLY_TYPES, JUDICIAL_COMMITTEE_SHARE_ROLE } from '..
 // that predate that checkbox.
 
 const db = admin.firestore();
+const MAX_EXCLUDED = 500;
 
 const isShared = (data: DocumentData | undefined) => Array.isArray(data?.editorRoles) && data.editorRoles.includes(JUDICIAL_COMMITTEE_SHARE_ROLE);
 
@@ -35,12 +37,25 @@ export function onlyJudicialShareChanged(before: DocumentData | undefined, after
 // Deploy the functions first, so recordDocumentHistory and updateIdCache already ignore this write (otherwise each one archives a spurious
 // version and pings IndexNow), then call this. It only reads unless called with { dryRun: false }, and only writes documents that lack the
 // role, so repeating it is safe.
+//
+// { excludeIds: [...] } leaves the named documents alone (their IDs, e.g. 政判字第N號), for those whose author chose not to share them. The
+// list is not remembered: pass it again on every run, or the next one shares them. The result's `excluded` counts the documents it skipped,
+// and `excludeNotMatched` lists names that matched no Judicial Committee document, which is how a typo shows up.
 export const backfillJudicialShare = onCall({ ...globalFunctionOptions, timeoutSeconds: 540 }, async (request) => {
   await checkRole(request, ['Chairman', 'JudicialCommittee']);
   const dryRun = request.data?.dryRun !== false;
+  const raw = request.data?.excludeIds;
+  if (raw !== undefined && (!Array.isArray(raw) || raw.length > MAX_EXCLUDED || raw.some((id) => typeof id !== 'string'))) {
+    throw new HttpsError('invalid-argument', `excludeIds must be an array of at most ${MAX_EXCLUDED} document IDs.`);
+  }
+  const excludeIds = new Set<string>(raw ?? []);
   // `in` takes up to 30 values, and there are fewer types than that.
   const snapshot = await db.collection('documents').where('type', 'in', JUDICIAL_COMMITTEE_ONLY_TYPES).select('type', 'editorRoles').get();
-  const changes = snapshot.docs.filter((d) => !isShared(d.data()));
+  const seen = new Set(snapshot.docs.map((d) => d.id));
+  const missing = snapshot.docs.filter((d) => !isShared(d.data()));
+  const changes = missing.filter((d) => !excludeIds.has(d.id));
+  const excluded = missing.length - changes.length;
+  const excludeNotMatched = [...excludeIds].filter((id) => !seen.has(id));
   if (!dryRun) {
     // Small batches, because every write fires the history, ID-cache and threading triggers.
     for (let i = 0; i < changes.length; i += 20) {
@@ -49,12 +64,14 @@ export const backfillJudicialShare = onCall({ ...globalFunctionOptions, timeoutS
       await batch.commit();
     }
   }
-  logger.info('backfillJudicialShare', { dryRun, scanned: snapshot.size, changed: changes.length });
+  logger.info('backfillJudicialShare', { dryRun, scanned: snapshot.size, changed: changes.length, excluded });
   return {
     dryRun,
     scanned: snapshot.size,
     changed: changes.length,
     updated: dryRun ? 0 : changes.length,
+    excluded,
+    excludeNotMatched,
     // Enough to check by eye before writing.
     changes: changes.slice(0, 200).map((d) => ({ id: d.id, type: d.data().type })),
   };
