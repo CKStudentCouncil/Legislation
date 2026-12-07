@@ -36,7 +36,7 @@ export function onlyJudicialShareChanged(before: DocumentData | undefined, after
 //
 // Deploy the functions first, so recordDocumentHistory and updateIdCache already ignore this write (otherwise each one archives a spurious
 // version and pings IndexNow), then call this. It only reads unless called with { dryRun: false }, and only writes documents that lack the
-// role, so repeating it is safe.
+// role, so repeating it with the same excludeIds is safe.
 //
 // { excludeIds: [...] } leaves the named documents alone (their IDs, e.g. 政判字第N號), for those whose author chose not to share them. The
 // list is not remembered: pass it again on every run, or the next one shares them. The result's `excluded` counts the documents it skipped,
