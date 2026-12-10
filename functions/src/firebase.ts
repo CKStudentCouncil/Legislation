@@ -3,11 +3,15 @@
 // had to stay above the other imports, because each of them called `admin.firestore()` while it loaded.
 //
 // Initialising only when no app exists lets the tests (functions/test/setup.ts) bring their own, pointed at the emulator, before any module loads.
-import * as admin from 'firebase-admin';
+//
+// firebase-admin 14 dropped the namespaced API (`admin.apps`, `admin.firestore()`, `admin.auth()`), so this uses the modular entry points.
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 
-if (admin.apps.length === 0) {
-  admin.initializeApp();
+if (getApps().length === 0) {
+  initializeApp();
 }
 
-export const db = admin.firestore();
-export const auth = admin.auth();
+export const db = getFirestore();
+export const auth = getAuth();
