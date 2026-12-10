@@ -21,7 +21,7 @@ Package manager is **Yarn** (CI uses `yarn install --frozen-lockfile`). There ar
 | Cloud Functions build/lint/test        | `cd functions && yarn build && yarn lint && yarn test`     |
 
 - **Dev mode is SSR, not SPA** — server-side code paths run locally; do not assume browser globals are present.
-- **Tests are Vitest 4, with no globals** — import `describe`/`it`/`expect`/`vi` from `vitest`. Three suites, three configs:
+- **Tests are Vitest 5, with no globals** — import `describe`/`it`/`expect`/`vi` from `vitest`. Three suites, three configs:
   - `yarn test` runs `test/unit/**` in a node environment (put `// @vitest-environment jsdom` on a file that needs a DOM). `vitest.config.ts` is deliberately **not** `#q-app/testing`: it reuses the aliases from the generated `.quasar/tsconfig.json` (`resolve.tsconfigPaths`), points `#q-app` at Quasar's identity wrappers, and pins `TZ=Asia/Taipei` because `getReign` reads local date parts. Use `vi.stubEnv('QUASAR_SERVER', 'true')` to exercise an SSR branch and `vi.resetModules()` for module-level state (the search-state cache).
   - `yarn test:rules` runs `test/rules/**` against the Firestore emulator (`firebase emulators:exec`, port 8085, project `demo-cksc-law`; own `vitest.rules.config.ts`). It needs a JDK 21+. On Windows the emulator's Java process can outlive the run and keep port 8085 — kill it if the next run says the port is taken.
   - `cd functions && yarn test` runs `functions/test/**` (its own Vitest config; `functions/test/setup.ts` initialises the Admin SDK for the demo project). A few helpers in `functions/src` are `export`ed only so that these can reach them — exporting a helper does not deploy it, because `functions/src/index.ts` re-exports triggers by name.
