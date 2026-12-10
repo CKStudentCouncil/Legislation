@@ -1,5 +1,4 @@
-import * as admin from 'firebase-admin';
-import { FieldValue, GeoPoint, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, GeoPoint, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isEntryId, meaningfulChange, recordHistory, toWire } from '../src/history';
 
@@ -122,7 +121,7 @@ describe('toWire', () => {
   });
 
   it('sends a reference as its path and a GeoPoint as its coordinates', () => {
-    expect(toWire(admin.firestore().doc('documents/abc'))).toBe('documents/abc');
+    expect(toWire(getFirestore().doc('documents/abc'))).toBe('documents/abc');
     expect(toWire(new GeoPoint(25.03, 121.52))).toEqual({ latitude: 25.03, longitude: 121.52 });
   });
 
