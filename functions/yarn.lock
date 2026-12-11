@@ -302,15 +302,10 @@
   resolved "https://registry.yarnpkg.com/@nodable/entities/-/entities-3.1.0.tgz#2ab366e0e607fdef8d65c5d84c58d191812bbd4b"
   integrity sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==
 
-"@opentelemetry/api@^1.9.0":
+"@opentelemetry/api@^1.9.0", "@opentelemetry/api@^1.9.1":
   version "1.10.0"
   resolved "https://registry.yarnpkg.com/@opentelemetry/api/-/api-1.10.0.tgz#31d2e3d36ffc6cdd5ce165251e7fa13bbad0fd8a"
   integrity sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==
-
-"@opentelemetry/api@^1.9.1":
-  version "1.9.1"
-  resolved "https://registry.yarnpkg.com/@opentelemetry/api/-/api-1.9.1.tgz#c1b0346de336ba55af2d5a7970882037baedec05"
-  integrity sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==
 
 "@oxc-parser/binding-android-arm-eabi@0.152.0":
   version "0.152.0"
@@ -564,13 +559,12 @@
     domelementtype "~2.3.0"
     domhandler "~5.0.3"
 
-"@sentry/bundler-plugins@11.23.0":
-  version "11.23.0"
-  resolved "https://registry.yarnpkg.com/@sentry/bundler-plugins/-/bundler-plugins-11.23.0.tgz#2c5fbc90facd6da019d536ddc3d5565ee1709b43"
-  integrity sha512-nlEcNMEtHKV22xj+NyRKGqV9TZd0fTpjOPzzjPsRMaCFtFsgajyOHswkp6a9w4GN16EAomggaBPAG4ii9sthxw==
+"@sentry/bundler-plugins@11.24.0":
+  version "11.24.0"
+  resolved "https://registry.yarnpkg.com/@sentry/bundler-plugins/-/bundler-plugins-11.24.0.tgz#f29d5188cdc6f399ec49038b138c5461715b9be3"
+  integrity sha512-6MHOy8QzlQ6ZMo0BahyakjNAgJUFRZfs+7Vy/DvkYb7ka7al2q21BQQfXb0p1Nv6EYtGpDJLoVccngqmVOF3cQ==
   dependencies:
-    "@sentry/core" "11.23.0"
-    dotenv "^17.4.2"
+    "@sentry/core" "11.24.0"
     glob "^14.0.6"
     magic-string "~0.30.8 || ^1.0.0"
     oxc-parser "^0.152.0"
@@ -581,50 +575,50 @@
   resolved "https://registry.yarnpkg.com/@sentry/conventions/-/conventions-0.37.0.tgz#1eda93b59b5b8ec77d263278f40ea39058f03c55"
   integrity sha512-5bJK79u1g3ATUn9pbv7v5DrBSBjc30Ae9NkjSj6YhR6PlZO80gHyppXnl7O6hsujwuRHhb9hVWIUA1dlkD1YFQ==
 
-"@sentry/core@11.23.0":
-  version "11.23.0"
-  resolved "https://registry.yarnpkg.com/@sentry/core/-/core-11.23.0.tgz#d72b12489b69cb05c09e786b601b62d8ba7e46aa"
-  integrity sha512-P3n6gGJXkTWvymroIVaQjk5O9yMngLONxHT8kn9B2ehgLytgCi1R0wgy2EVVfVnrCSFI9OPkaxX4ZwZYGMrz0w==
+"@sentry/core@11.24.0":
+  version "11.24.0"
+  resolved "https://registry.yarnpkg.com/@sentry/core/-/core-11.24.0.tgz#52592d14bcb7689c5d66071a1511e413b2f4bff3"
+  integrity sha512-iDz/1vLF9CmJlZhhiK8I8lr6T2F0o+1A6SiniP65rnYc/3HmYJkwIeQtEGoDLN7KnHwAHH3UQKCMqz44/gzgAA==
   dependencies:
     "@sentry/conventions" "^0.37.0"
 
-"@sentry/node@^11.23.0":
-  version "11.23.0"
-  resolved "https://registry.yarnpkg.com/@sentry/node/-/node-11.23.0.tgz#7898a0b0d092f909357207bea31609d4c8f889a9"
-  integrity sha512-cSvaRzExIhbkSM+TARpR+b+ni/zcSHD2lLXYAIH2vGPfQ2nVn18uSJj1qnUwcwgbrmf3iKtV/9QIUuOilkLzbA==
+"@sentry/node@^11.24.0":
+  version "11.24.0"
+  resolved "https://registry.yarnpkg.com/@sentry/node/-/node-11.24.0.tgz#c821b2e8f63e33207b21fc11035767c2b9ba0d46"
+  integrity sha512-oujK6DLO/aEg0dX+NIyY74DRtEhtUmPn87pZQnfH5p+85RTKUYEvmKo4QyNSIFOumORVhERjEJ4mQ688eck6aw==
   dependencies:
     "@opentelemetry/api" "^1.9.1"
-    "@sentry/bundler-plugins" "11.23.0"
+    "@sentry/bundler-plugins" "11.24.0"
     "@sentry/conventions" "^0.37.0"
-    "@sentry/core" "11.23.0"
-    "@sentry/opentelemetry" "11.23.0"
-    "@sentry/server-runtime-injection" "11.23.0"
-    "@sentry/server-utils" "11.23.0"
+    "@sentry/core" "11.24.0"
+    "@sentry/opentelemetry" "11.24.0"
+    "@sentry/server-runtime-injection" "11.24.0"
+    "@sentry/server-utils" "11.24.0"
 
-"@sentry/opentelemetry@11.23.0":
-  version "11.23.0"
-  resolved "https://registry.yarnpkg.com/@sentry/opentelemetry/-/opentelemetry-11.23.0.tgz#8603b6b604ad51eedec595887b16b5d21fa5c6fa"
-  integrity sha512-wotPV6ZuxfJsMzxY86o+wrEx2qZgSgFmPhsHcxYG1AsMfMostG0x8aE+iMz46JLF5F1uig6vXffIPnSveZVXpg==
+"@sentry/opentelemetry@11.24.0":
+  version "11.24.0"
+  resolved "https://registry.yarnpkg.com/@sentry/opentelemetry/-/opentelemetry-11.24.0.tgz#3ddc6d0dca845528e914eb546478d1b0fb89bc27"
+  integrity sha512-Sen/mSCZ6cAzEeisRLBa7LeH0EAIZ6z6yYsDEXxDnmDWi2CPr6pOcofhDIb6QsiQXKg544flTBhNv5F7bvmJrg==
   dependencies:
     "@sentry/conventions" "^0.37.0"
-    "@sentry/core" "11.23.0"
+    "@sentry/core" "11.24.0"
 
-"@sentry/server-runtime-injection@11.23.0":
-  version "11.23.0"
-  resolved "https://registry.yarnpkg.com/@sentry/server-runtime-injection/-/server-runtime-injection-11.23.0.tgz#fe86c30b8c891ff0a2b49502f6c89ae82a895065"
-  integrity sha512-O5W0Iz98wXcUfCtT12rKXFVBU2nHEq32zpKLrZOAPPg3L9kU47KEkEdNndHKzcxM+gkBDH6foe0IRcrKpzbw5A==
+"@sentry/server-runtime-injection@11.24.0":
+  version "11.24.0"
+  resolved "https://registry.yarnpkg.com/@sentry/server-runtime-injection/-/server-runtime-injection-11.24.0.tgz#178f7bfd83ebfc58d99bd56b33a0ac472f46a26f"
+  integrity sha512-5yxQA35oTaYi2GnHWyobGT1hOBPCBBz0MJ6wV7elCZ9mW+Cf0Q8I+jJVjL6X5J52AeDMQKDQbNFL1JFWjxzx3g==
   dependencies:
-    "@sentry/core" "11.23.0"
-    "@sentry/server-utils" "11.23.0"
+    "@sentry/core" "11.24.0"
+    "@sentry/server-utils" "11.24.0"
 
-"@sentry/server-utils@11.23.0":
-  version "11.23.0"
-  resolved "https://registry.yarnpkg.com/@sentry/server-utils/-/server-utils-11.23.0.tgz#76004d8d2d905a9b3f3032db5115b7f04595a272"
-  integrity sha512-rJBw3FyX8BScljHTkBm759XJPLMGVqsUkC2wEgYt3q6e0ps+/6EZ2JOU4NTyQH3ljPV7nMcawcNEJ8VMUmcFuA==
+"@sentry/server-utils@11.24.0":
+  version "11.24.0"
+  resolved "https://registry.yarnpkg.com/@sentry/server-utils/-/server-utils-11.24.0.tgz#3f7293750657fa7bb694276a6d26cb97762f15fe"
+  integrity sha512-ZdG409H/Bi/FES6IpkYB+3UcDH9RyzwGBGpCqVrtKdrKE9dP6QWrrpDkNzSpKELCABE1qwX5XfJJEvWryMilwA==
   dependencies:
     "@opentelemetry/api" "^1.9.1"
     "@sentry/conventions" "^0.37.0"
-    "@sentry/core" "11.23.0"
+    "@sentry/core" "11.24.0"
 
 "@types/body-parser@*":
   version "1.19.5"
@@ -775,100 +769,100 @@
     "@types/http-errors" "*"
     "@types/node" "*"
 
-"@typescript-eslint/eslint-plugin@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/eslint-plugin/-/eslint-plugin-8.74.0.tgz#153c657b8c6b844986a25f7a7814c4a983f1512b"
-  integrity sha512-z3KXk1+Vm+d82ZRplOoC89ho4Rf1da5ju6sx8//92GnN532U62DGPjECXkkVqtYzIv0zoJlpO39SX2Z9tk6LVw==
+"@typescript-eslint/eslint-plugin@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/eslint-plugin/-/eslint-plugin-8.75.0.tgz#7045ff4a17879d96700ba4c24e26ceb29447ba4f"
+  integrity sha512-v5P+L8ewNJEfnuJ7wxiSeBGsMc+iExY2nqAk5Yc57VPWBtZTh6PpNvnUlZ+KqqeWGPKjOe6S+aHkZVePCzrA/Q==
   dependencies:
     "@eslint-community/regexpp" "^4.12.2"
-    "@typescript-eslint/scope-manager" "8.74.0"
-    "@typescript-eslint/type-utils" "8.74.0"
-    "@typescript-eslint/utils" "8.74.0"
-    "@typescript-eslint/visitor-keys" "8.74.0"
+    "@typescript-eslint/scope-manager" "8.75.0"
+    "@typescript-eslint/type-utils" "8.75.0"
+    "@typescript-eslint/utils" "8.75.0"
+    "@typescript-eslint/visitor-keys" "8.75.0"
     ignore "^7.0.5"
     natural-compare "^1.4.0"
     ts-api-utils "^2.5.0"
 
-"@typescript-eslint/parser@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/parser/-/parser-8.74.0.tgz#9e6f795443f596585acc289ad0846366e69fa1d6"
-  integrity sha512-ecr8AYdig7avVkxaHdQvxHnIJ/mOyliO4Gv/uWF8q69vBew/z3sexqBwHUZX5Vql+Ns0w4sH6gBLkICGbOvJkA==
+"@typescript-eslint/parser@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/parser/-/parser-8.75.0.tgz#ad7f5f23b776bdd91288f4527d38f2619155481b"
+  integrity sha512-mhMAw99nJSrdPR+UWSy7UDvBGpfMGE9hPujCEY1vmYKj4QHos5numYOkRn+5qRmHyKX5LVjBtHVNZZNU+rmHJQ==
   dependencies:
-    "@typescript-eslint/scope-manager" "8.74.0"
-    "@typescript-eslint/types" "8.74.0"
-    "@typescript-eslint/typescript-estree" "8.74.0"
-    "@typescript-eslint/visitor-keys" "8.74.0"
+    "@typescript-eslint/scope-manager" "8.75.0"
+    "@typescript-eslint/types" "8.75.0"
+    "@typescript-eslint/typescript-estree" "8.75.0"
+    "@typescript-eslint/visitor-keys" "8.75.0"
     debug "^4.4.3"
 
-"@typescript-eslint/project-service@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/project-service/-/project-service-8.74.0.tgz#cc8aa21c94f2c43040a50b750f4bb0c698d6f814"
-  integrity sha512-z/mymuE+JlEeSFIv3Mo70EvgG1Zz74Hl0IDfExfXutARAP834bt+MppTD7mVAwmZO0GdxdOAi0jbTam749eH6g==
+"@typescript-eslint/project-service@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/project-service/-/project-service-8.75.0.tgz#e328a468f40f0e6fecb6ba3ea009d3d55ae3b377"
+  integrity sha512-3D9zcinMobQCS9X/hdSJORXEgdzG57172peZak1I3bJiHQaZqBFyhDWdf+oUUcnOtytrL/vCZGUqGF40QsfEIQ==
   dependencies:
-    "@typescript-eslint/tsconfig-utils" "^8.74.0"
-    "@typescript-eslint/types" "^8.74.0"
+    "@typescript-eslint/tsconfig-utils" "^8.75.0"
+    "@typescript-eslint/types" "^8.75.0"
     debug "^4.4.3"
 
-"@typescript-eslint/scope-manager@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/scope-manager/-/scope-manager-8.74.0.tgz#bcda0d13d06d9e97e2c431062c8919c3e8ad61c5"
-  integrity sha512-kpOdpu4CpWN5U38ox3f727DwWRBtUAVhyUJtqTBYe5gf2wYoxac7PgKP14txrxN7ICVtcjlLdzjqfRgpSnDKvQ==
+"@typescript-eslint/scope-manager@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/scope-manager/-/scope-manager-8.75.0.tgz#34d36ba4b96ff3428d524ea29caa3c91795c87df"
+  integrity sha512-c3F79eSLeoPUA1fHaazW9yaGGWms685tI776J97YYaQhcf+k5FggeOeQdc8TAkXixsSOMSbwFkCzCG21Dc/xeg==
   dependencies:
-    "@typescript-eslint/types" "8.74.0"
-    "@typescript-eslint/visitor-keys" "8.74.0"
+    "@typescript-eslint/types" "8.75.0"
+    "@typescript-eslint/visitor-keys" "8.75.0"
 
-"@typescript-eslint/tsconfig-utils@8.74.0", "@typescript-eslint/tsconfig-utils@^8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/tsconfig-utils/-/tsconfig-utils-8.74.0.tgz#bba10080a0068d0a9113cb13debb9c24451a36e4"
-  integrity sha512-p07wAuaS6BjCYgOSXKJi4YhvTnAf7fiG37e9THcpnYaQEt2QiTTYZWKwUFNgeRiywiMudazhzgddAirZ0GgHtQ==
+"@typescript-eslint/tsconfig-utils@8.75.0", "@typescript-eslint/tsconfig-utils@^8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/tsconfig-utils/-/tsconfig-utils-8.75.0.tgz#e96c7d3bd898708923bc148bf8d0248a73724c34"
+  integrity sha512-e5qNxB9FM2WS11K68FG6wG8IOqu7chP+UF8a9iRE3qqUCn3xyJfTYtwV9UGkkjeYnIfRRhEKgAKLUuEJw/Wb5A==
 
-"@typescript-eslint/type-utils@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/type-utils/-/type-utils-8.74.0.tgz#069f4f119c44e2228052333974ebfcbd5fb0475f"
-  integrity sha512-CV3Y3la8l3F9ANfxcfpgSSiQgJTe4IeLEoZV4O/gcW86Ugp8X6SKiQ0vm+QegXaRIbbDMokZZSF3A1CgiU/kPw==
+"@typescript-eslint/type-utils@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/type-utils/-/type-utils-8.75.0.tgz#2cc2cd8fb42cddc48586e6957f8653327dc36a53"
+  integrity sha512-Btuk2h4MGSPwgwssHV7NNwhZMobMD6X37SMsIazKc83g4jDqocXsAlCaR0HZP/ro/pxsleEqpIUujWu7qZRnyQ==
   dependencies:
-    "@typescript-eslint/types" "8.74.0"
-    "@typescript-eslint/typescript-estree" "8.74.0"
-    "@typescript-eslint/utils" "8.74.0"
+    "@typescript-eslint/types" "8.75.0"
+    "@typescript-eslint/typescript-estree" "8.75.0"
+    "@typescript-eslint/utils" "8.75.0"
     debug "^4.4.3"
     ts-api-utils "^2.5.0"
 
-"@typescript-eslint/types@8.74.0", "@typescript-eslint/types@^8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/types/-/types-8.74.0.tgz#db010a2b419d9a57717eda8d97eafea0cad3ae97"
-  integrity sha512-MpnMrJCVNpP1iVL8NiHkQZgQqIMBH5ewDGUPBh1pqQXwFtMFjsl1M03QcYPXmv6stCKEiF0PN7CGbU1ZbXFzEA==
+"@typescript-eslint/types@8.75.0", "@typescript-eslint/types@^8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/types/-/types-8.75.0.tgz#2470bb0d809db2a7dd0d769dbddc7cf97a5feb54"
+  integrity sha512-bDZr54iF5Mv8+sgb4bMmR/mnEDW2MC8Ge0ZtCTWyHNOtNgYWrV4QzJsw6/pTXmpduX6TSKKExuX/ylh4rFIePg==
 
-"@typescript-eslint/typescript-estree@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/typescript-estree/-/typescript-estree-8.74.0.tgz#8345c99473c8383feaeb2c201b91807cca2c093d"
-  integrity sha512-wL348k6l92DNG+kPP5rVpKwNBoz7a3xRZy3TPKc1uymQttd7u7gcMv3eENmcuh4CjC4mO3FTM0DYstFXMyDLuw==
+"@typescript-eslint/typescript-estree@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/typescript-estree/-/typescript-estree-8.75.0.tgz#0af1ba46965bbedb99aca55c14c7ebe155444feb"
+  integrity sha512-/YV664D7yeU8cQDrEFZTBJQYJVHcCBS1KF5SvpxBdrLlSxC1Y/UYFZ63sg5EvsKa4ttmyVtWJ6esDn0oiShwiw==
   dependencies:
-    "@typescript-eslint/project-service" "8.74.0"
-    "@typescript-eslint/tsconfig-utils" "8.74.0"
-    "@typescript-eslint/types" "8.74.0"
-    "@typescript-eslint/visitor-keys" "8.74.0"
+    "@typescript-eslint/project-service" "8.75.0"
+    "@typescript-eslint/tsconfig-utils" "8.75.0"
+    "@typescript-eslint/types" "8.75.0"
+    "@typescript-eslint/visitor-keys" "8.75.0"
     debug "^4.4.3"
     minimatch "^11.0.1"
     semver "^7.7.3"
     tinyglobby "^0.2.15"
     ts-api-utils "^2.5.0"
 
-"@typescript-eslint/utils@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/utils/-/utils-8.74.0.tgz#1702ab33b301e81530607b538b7358cb71007295"
-  integrity sha512-IpWXPxXXomzxyTcvjhZJexgdvtTR1TooLAPpuxzaGqQ8BHll1lf4Ysp/BTE/l0U5TJ+x1j7B4bEM8pLRrvY+XA==
+"@typescript-eslint/utils@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/utils/-/utils-8.75.0.tgz#32d00dcea90d5ca6929916e4752169e543f3f04b"
+  integrity sha512-VEYPv7w9qaqhXWmrueSMdKvlMUyPKYzXuIaJNQsns/l/fcS/2mZ3RmL1RyW9fnO3Q+odgu7SF/Qv1idQigaAlQ==
   dependencies:
     "@eslint-community/eslint-utils" "^4.9.1"
-    "@typescript-eslint/scope-manager" "8.74.0"
-    "@typescript-eslint/types" "8.74.0"
-    "@typescript-eslint/typescript-estree" "8.74.0"
+    "@typescript-eslint/scope-manager" "8.75.0"
+    "@typescript-eslint/types" "8.75.0"
+    "@typescript-eslint/typescript-estree" "8.75.0"
 
-"@typescript-eslint/visitor-keys@8.74.0":
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/@typescript-eslint/visitor-keys/-/visitor-keys-8.74.0.tgz#6a0821eb6b9a8f101ac3ed769610d524716b1b90"
-  integrity sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g==
+"@typescript-eslint/visitor-keys@8.75.0":
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/@typescript-eslint/visitor-keys/-/visitor-keys-8.75.0.tgz#cfac9f8fd7fb9fff65249d2ef4cf5df9082047d2"
+  integrity sha512-uuz/zMKujKQzgU4k5ehS/H85l1tWgRq6W4Lk2YsQqPeNwM4YuiP1ri/jlhow3UZvGOdbVuphzKLojMml5YTEJQ==
   dependencies:
-    "@typescript-eslint/types" "8.74.0"
+    "@typescript-eslint/types" "8.75.0"
     eslint-visitor-keys "^5.0.0"
 
 "@vitest/mocker@5.1.2":
@@ -1337,11 +1331,6 @@ domutils@^3.2.2:
     dom-serializer "^2.0.0"
     domelementtype "^2.3.0"
     domhandler "^5.0.3"
-
-dotenv@^17.4.2:
-  version "17.4.2"
-  resolved "https://registry.yarnpkg.com/dotenv/-/dotenv-17.4.2.tgz#c07e54a746e11eba021dd9e1047ced5afdc1c034"
-  integrity sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==
 
 dunder-proto@^1.0.0, dunder-proto@^1.0.1:
   version "1.0.1"
@@ -2807,10 +2796,10 @@ node-fetch@^3.3.2:
     fetch-blob "^3.1.4"
     formdata-polyfill "^4.0.10"
 
-nodemailer@^10.6.3:
-  version "10.6.3"
-  resolved "https://registry.yarnpkg.com/nodemailer/-/nodemailer-10.6.3.tgz#a46f27f20740bbd1ca436446f87226a998b74197"
-  integrity sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g==
+nodemailer@^10.6.4:
+  version "10.6.4"
+  resolved "https://registry.yarnpkg.com/nodemailer/-/nodemailer-10.6.4.tgz#833a9821a29284f0b6689dee28ed6be251268338"
+  integrity sha512-uyC6SAynzDI8ANWhtOHb0crABGYgcCGXDLaavYYIH/NqL8upzRfAL/SW8LXPPx93JVFAqKMV6TFTPTc1HfRvxQ==
 
 object-assign@^4:
   version "4.1.1"
@@ -3041,24 +3030,7 @@ proto3-json-serializer@^4.1.0:
   dependencies:
     protobufjs "^7.5.4"
 
-protobufjs@^7.2.2, protobufjs@^7.5.5:
-  version "7.6.6"
-  resolved "https://registry.yarnpkg.com/protobufjs/-/protobufjs-7.6.6.tgz#7a3923e8e32b0ee2ff689f8eed6e455c090ac67e"
-  integrity sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==
-  dependencies:
-    "@protobufjs/aspromise" "^1.1.2"
-    "@protobufjs/base64" "^1.1.2"
-    "@protobufjs/codegen" "^2.0.5"
-    "@protobufjs/eventemitter" "^1.1.1"
-    "@protobufjs/fetch" "^1.1.1"
-    "@protobufjs/float" "^1.0.2"
-    "@protobufjs/path" "^1.1.2"
-    "@protobufjs/pool" "^1.1.0"
-    "@protobufjs/utf8" "^1.1.1"
-    "@types/node" ">=13.7.0"
-    long "^5.3.2"
-
-protobufjs@^7.5.3, protobufjs@^7.5.4:
+protobufjs@^7.2.2, protobufjs@^7.5.3, protobufjs@^7.5.4, protobufjs@^7.5.5:
   version "7.6.6"
   resolved "https://registry.yarnpkg.com/protobufjs/-/protobufjs-7.6.6.tgz#7a3923e8e32b0ee2ff689f8eed6e455c090ac67e"
   integrity sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==
@@ -3654,15 +3626,15 @@ typed-array-length@^1.0.7:
     possible-typed-array-names "^1.0.0"
     reflect.getprototypeof "^1.0.6"
 
-typescript-eslint@^8.74.0:
-  version "8.74.0"
-  resolved "https://registry.yarnpkg.com/typescript-eslint/-/typescript-eslint-8.74.0.tgz#6ce1c8ac425ff21def8f3d3c4aceb030bf7e7af0"
-  integrity sha512-OsWQlsedt1ZpZXfZZMNK3m4SoQONFFcy4h/uRznsCeRfVuEic3gh4KGUs2pJJ5o0Jj0Jr7keUHQGN1Ns9aDw7Q==
+typescript-eslint@^8.75.0:
+  version "8.75.0"
+  resolved "https://registry.yarnpkg.com/typescript-eslint/-/typescript-eslint-8.75.0.tgz#e4400528636b9e462427e248633e77af3999e184"
+  integrity sha512-78XFXqlBBqxVTIeaGGx4bRah1MR7c+QOofHwMYbb7stqu81k1ZN05e9/jF6LocJO79iYbh8omJieVyybXbYmzQ==
   dependencies:
-    "@typescript-eslint/eslint-plugin" "8.74.0"
-    "@typescript-eslint/parser" "8.74.0"
-    "@typescript-eslint/typescript-estree" "8.74.0"
-    "@typescript-eslint/utils" "8.74.0"
+    "@typescript-eslint/eslint-plugin" "8.75.0"
+    "@typescript-eslint/parser" "8.75.0"
+    "@typescript-eslint/typescript-estree" "8.75.0"
+    "@typescript-eslint/utils" "8.75.0"
 
 typescript@^6.0.3:
   version "6.0.3"
