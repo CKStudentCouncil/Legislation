@@ -173,15 +173,60 @@ export function documentJsonLd(doc: Document, id: string): Json {
       { name: subject, url },
     ]),
   ];
-  if (fb === 'MeetingNotice' && doc.meetingTime) {
-    graph.push({
-      '@type': 'Event',
-      name: subject,
-      startDate: toIso(doc.meetingTime),
-      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-      ...(doc.location ? { location: { '@type': 'Place', name: doc.location } } : {}),
-      organizer: { '@id': ORG_ID },
-    });
-  }
+  if (fb === 'MeetingNotice' && doc.meetingTime) graph.push(meetingEventNode(doc, url, subject));
   return { '@context': 'https://schema.org', '@graph': graph };
+}
+
+/** How long a meeting is taken to last. Notices record only a start time; the calendar invite that
+ *  `publishDocument` (functions/src/documents.ts) mails out ends the meeting one hour later, so the
+ *  structured data says the same. */
+const MEETING_DURATION_MS = 60 * 60 * 1000;
+/** Longest `description` the Event carries; the whole notice is already the Article's `articleBody`. */
+const EVENT_DESCRIPTION_MAX = 300;
+
+/** The Event for a meeting notice, with the fields Search Console's Events report recommends
+ *  (description, endDate, eventStatus, image, location.address, offers, performer). */
+function meetingEventNode(doc: Document, url: string, subject: string): Json {
+  const start = doc.meetingTime instanceof Date ? doc.meetingTime : new Date(doc.meetingTime as unknown as string);
+  const text = stripHtml(doc.content ?? '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const description = text.length > EVENT_DESCRIPTION_MAX ? `${text.slice(0, EVENT_DESCRIPTION_MAX - 1)}…` : text || subject;
+  const node: Json = {
+    '@type': 'Event',
+    url,
+    name: subject,
+    description,
+    startDate: toIso(start),
+    endDate: toIso(new Date(start.valueOf() + MEETING_DURATION_MS)),
+    // Notices carry no cancelled/postponed state; a meeting that does not happen is not published.
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    image: [`${SITE}/og-image.png`],
+    // Council meetings charge nothing. Without public ticket sales there is no availability to
+    // state, so (as Google advises for tickets not on sale to the public) only validFrom is given.
+    offers: {
+      '@type': 'Offer',
+      price: 0,
+      priceCurrency: 'TWD',
+      url,
+      ...(toIso(doc.publishedAt ?? doc.createdAt) ? { validFrom: toIso(doc.publishedAt ?? doc.createdAt) } : {}),
+    },
+    // The meeting is held by the unit that sent the notice, chaired by the person named on it.
+    performer: doc.fromName
+      ? { '@type': 'Person', name: doc.fromName, jobTitle: doc.fromSpecific.signatureTitle ?? doc.fromSpecific.translation }
+      : { '@type': 'Organization', name: doc.fromSpecific.translation, parentOrganization: { '@id': ORG_ID } },
+    organizer: { '@id': ORG_ID },
+  };
+  if (doc.location) {
+    // The notice gives only a room. The council meets at the school, so the address is the city and
+    // country the school is in; the repo holds no street address to add.
+    node.location = {
+      '@type': 'Place',
+      name: doc.location,
+      address: { '@type': 'PostalAddress', addressLocality: '臺北市', addressCountry: 'TW' },
+    };
+  }
+  return node;
 }

@@ -184,6 +184,42 @@ describe('documentJsonLd', () => {
     });
   });
 
+  it('gives the Event the fields Search Console recommends', () => {
+    const notice = doc({
+      type: DocumentType.MeetingNotice,
+      meetingTime: new Date('2025-10-01T06:00:00Z'),
+      location: '會議室',
+      fromName: '王小明',
+      content: '<p>一、議程&nbsp;報告</p>\n<p>二、討論</p>',
+    });
+    const event = graphOf(documentJsonLd(notice, idOf))[3] as Node;
+    expect(event).toMatchObject({
+      url: `${SITE}/document/${idOf}`,
+      description: '一、議程 報告 二、討論',
+      endDate: '2025-10-01T07:00:00.000Z',
+      eventStatus: 'https://schema.org/EventScheduled',
+      image: [`${SITE}/og-image.png`],
+      offers: { '@type': 'Offer', price: 0, priceCurrency: 'TWD', url: `${SITE}/document/${idOf}`, validFrom: '2025-09-02T00:00:00.000Z' },
+      performer: { '@type': 'Person', name: '王小明', jobTitle: '主席' },
+      location: { '@type': 'Place', name: '會議室', address: { '@type': 'PostalAddress', addressLocality: '臺北市', addressCountry: 'TW' } },
+    });
+    expect(event['offers']).not.toHaveProperty('availability');
+  });
+
+  it('names the sending unit as performer when no chair is named, and falls back to the subject for an empty notice', () => {
+    const notice = doc({ type: DocumentType.MeetingNotice, meetingTime: new Date('2025-10-01T06:00:00Z'), content: '<p> </p>' });
+    const event = graphOf(documentJsonLd(notice, idOf))[3] as Node;
+    expect(event['performer']).toMatchObject({ '@type': 'Organization', name: '主席' });
+    expect(event['description']).toBe('公告事項');
+  });
+
+  it('shortens a long notice to a short description', () => {
+    const notice = doc({ type: DocumentType.MeetingNotice, meetingTime: new Date('2025-10-01T06:00:00Z'), content: '議'.repeat(1000) });
+    const description = (graphOf(documentJsonLd(notice, idOf))[3] as Node)['description'] as string;
+    expect(description).toHaveLength(300);
+    expect(description.endsWith('…')).toBe(true);
+  });
+
   it('leaves the location out of the Event when there is none, and adds no Event without a time', () => {
     const noPlace = graphOf(documentJsonLd(doc({ type: DocumentType.MeetingNotice, meetingTime: new Date('2025-10-01T06:00:00Z') }), idOf));
     expect(noPlace[3]).not.toHaveProperty('location');
