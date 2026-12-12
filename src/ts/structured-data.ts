@@ -181,6 +181,14 @@ export function documentJsonLd(doc: Document, id: string): Json {
  *  `publishDocument` (functions/src/documents.ts) mails out ends the meeting one hour later, so the
  *  structured data says the same. */
 const MEETING_DURATION_MS = 60 * 60 * 1000;
+/** The school's postal address (臺北市中正區南海路56號), where council meetings are held. */
+const SCHOOL_ADDRESS: Json = {
+  '@type': 'PostalAddress',
+  streetAddress: '南海路56號',
+  addressLocality: '中正區',
+  addressRegion: '臺北市',
+  addressCountry: 'TW',
+};
 /** Longest `description` the Event carries; the whole notice is already the Article's `articleBody`. */
 const EVENT_DESCRIPTION_MAX = 300;
 
@@ -220,12 +228,11 @@ function meetingEventNode(doc: Document, url: string, subject: string): Json {
     organizer: { '@id': ORG_ID },
   };
   if (doc.location) {
-    // The notice gives only a room. The council meets at the school, so the address is the city and
-    // country the school is in; the repo holds no street address to add.
+    // The notice gives only a room. The council meets at the school, so the address is the school's.
     node.location = {
       '@type': 'Place',
       name: doc.location,
-      address: { '@type': 'PostalAddress', addressLocality: '臺北市', addressCountry: 'TW' },
+      address: SCHOOL_ADDRESS,
     };
   }
   return node;
