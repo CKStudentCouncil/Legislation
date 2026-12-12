@@ -201,7 +201,17 @@ describe('documentJsonLd', () => {
       image: [`${SITE}/og-image.png`],
       offers: { '@type': 'Offer', price: 0, priceCurrency: 'TWD', url: `${SITE}/document/${idOf}`, validFrom: '2025-09-02T00:00:00.000Z' },
       performer: { '@type': 'Person', name: '王小明', jobTitle: '主席' },
-      location: { '@type': 'Place', name: '會議室', address: { '@type': 'PostalAddress', addressLocality: '臺北市', addressCountry: 'TW' } },
+      location: {
+        '@type': 'Place',
+        name: '會議室',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: '南海路56號',
+          addressLocality: '中正區',
+          addressRegion: '臺北市',
+          addressCountry: 'TW',
+        },
+      },
     });
     expect(event['offers']).not.toHaveProperty('availability');
   });
