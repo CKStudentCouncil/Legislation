@@ -21,20 +21,41 @@ function toIso(d: Date | null | undefined): string | undefined {
   return isNaN(date.valueOf()) ? undefined : date.toISOString();
 }
 
-/** The student council, used as publisher/author/legislationPassedBy across the site. */
+/** The site's image (1200×630): the Organization's logo, and the image of documents and meetings, which have none of their own. */
+const SITE_IMAGE = `${SITE}/og-image.png`;
+
+/** The school's postal address (臺北市中正區南海路56號): where the council sits and its meetings are held. */
+const SCHOOL_ADDRESS: Json = {
+  '@type': 'PostalAddress',
+  streetAddress: '南海路56號',
+  addressLocality: '中正區',
+  addressRegion: '臺北市',
+  addressCountry: 'TW',
+};
+
+/** The student council, used as publisher/author/legislationPassedBy across the site. `index.html` carries the same node on
+ *  every page under the same `@id`, so the two must agree field for field (a test compares them): two different values for
+ *  one `@id` merge into a node with both. */
 export function organizationNode(): Json {
   return {
     '@type': 'Organization',
     '@id': ORG_ID,
     name: '建國中學班聯會',
-    alternateName: '臺北市立建國高級中學班聯會法律與公文系統',
-    url: SITE,
-    logo: `${SITE}/og-image.png`,
+    alternateName: '臺北市立建國高級中學班聯會',
+    url: `${SITE}/`,
+    logo: SITE_IMAGE,
+    address: SCHOOL_ADDRESS,
     parentOrganization: {
       '@type': 'EducationalOrganization',
       name: '臺北市立建國高級中學',
+      address: SCHOOL_ADDRESS,
     },
   };
+}
+
+/** The council written out in place, for properties Google reads from the node itself (an Event's organizer). */
+function organizationRef(): Json {
+  return { '@type': 'Organization', '@id': ORG_ID, name: '建國中學班聯會', url: `${SITE}/` };
 }
 
 /** CollectionPage + ItemList for an SSR listing page (公文/法令 index). Gives answer
@@ -112,12 +133,12 @@ export function legislationJsonLd(l: Legislation, id: string): Json {
     url,
     name,
     legislationType: l.category.type.translation, // 憲章 / 法律 / 命令
-    about: l.category.translation,
+    about: { '@type': 'Thing', name: l.category.translation },
     legislationIdentifier: id,
     inLanguage: LANG,
     datePublished: published,
     dateModified: modified,
-    legislationLegalForce: l.frozenBy ? 'PartiallyInForce' : 'InForce',
+    legislationLegalForce: l.frozenBy ? 'https://schema.org/PartiallyInForce' : 'https://schema.org/InForce',
     legislationPassedBy: { '@id': ORG_ID },
     publisher: { '@id': ORG_ID },
     isPartOf: { '@id': WEBSITE_ID },
@@ -138,6 +159,23 @@ export function legislationJsonLd(l: Legislation, id: string): Json {
   };
 }
 
+/** The later of two dates, ignoring a missing or invalid one. */
+function latest(a: Date | null | undefined, b: Date | null | undefined): Date | undefined {
+  const valid = [a, b].filter((d): d is Date => d instanceof Date && !isNaN(d.valueOf()));
+  return valid.length ? new Date(Math.max(...valid.map((d) => d.valueOf()))) : (a ?? undefined);
+}
+
+/** The unit that sent a document, as an Organization within the council. Its `url` is the 公文 list filtered to that sender:
+ *  the one page the site has about it. */
+function senderNode(doc: Document): Json {
+  return {
+    '@type': 'Organization',
+    name: doc.fromSpecific.translation,
+    url: `${SITE}/document?fromSpecific=${encodeURIComponent(doc.fromSpecific.firebase)}`,
+    parentOrganization: { '@id': ORG_ID },
+  };
+}
+
 export function documentJsonLd(doc: Document, id: string): Json {
   const url = `${SITE}/document/${id}`;
   const subject = nameOr(doc.subject, id);
@@ -153,14 +191,11 @@ export function documentJsonLd(doc: Document, id: string): Json {
     identifier: doc.getFullId(),
     inLanguage: LANG,
     datePublished: published,
-    dateModified: toIso(doc.publishedAt ?? doc.createdAt),
+    dateModified: toIso(latest(doc.publishedAt ?? doc.createdAt, doc.lastEditedAt)),
     articleBody: stripHtml(doc.content),
     genre: doc.type.translation,
-    author: {
-      '@type': 'Organization',
-      name: doc.fromSpecific.translation,
-      parentOrganization: { '@id': ORG_ID },
-    },
+    image: [SITE_IMAGE],
+    author: senderNode(doc),
     publisher: { '@id': ORG_ID },
     isPartOf: { '@id': WEBSITE_ID },
   };
@@ -181,19 +216,13 @@ export function documentJsonLd(doc: Document, id: string): Json {
  *  `publishDocument` (functions/src/documents.ts) mails out ends the meeting one hour later, so the
  *  structured data says the same. */
 const MEETING_DURATION_MS = 60 * 60 * 1000;
-/** The school's postal address (臺北市中正區南海路56號), where council meetings are held. */
-const SCHOOL_ADDRESS: Json = {
-  '@type': 'PostalAddress',
-  streetAddress: '南海路56號',
-  addressLocality: '中正區',
-  addressRegion: '臺北市',
-  addressCountry: 'TW',
-};
 /** Longest `description` the Event carries; the whole notice is already the Article's `articleBody`. */
 const EVENT_DESCRIPTION_MAX = 300;
 
-/** The Event for a meeting notice, with the fields Search Console's Events report recommends
- *  (description, endDate, eventStatus, image, location.address, offers, performer). */
+/** The Event for a meeting notice, with every property Google's Event documentation requires (location with its address,
+ *  name, startDate) and recommends (description, endDate, eventStatus, image, location.name, offers with availability, price,
+ *  priceCurrency, url and validFrom, organizer with name and url, performer). `previousStartDate` is left out: it is only for
+ *  a rescheduled event, and notices record no earlier date. */
 function meetingEventNode(doc: Document, url: string, subject: string): Json {
   const start = doc.meetingTime instanceof Date ? doc.meetingTime : new Date(doc.meetingTime as unknown as string);
   const text = stripHtml(doc.content ?? '')
@@ -211,13 +240,14 @@ function meetingEventNode(doc: Document, url: string, subject: string): Json {
     // Notices carry no cancelled/postponed state; a meeting that does not happen is not published.
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-    image: [`${SITE}/og-image.png`],
-    // Council meetings charge nothing. Without public ticket sales there is no availability to
-    // state, so (as Google advises for tickets not on sale to the public) only validFrom is given.
+    image: [SITE_IMAGE],
+    // Council meetings charge nothing and need no ticket, so the one offer is free and always open (Google takes InStock,
+    // SoldOut or PreOrder; Search Console flags an offer without one).
     offers: {
       '@type': 'Offer',
       price: 0,
       priceCurrency: 'TWD',
+      availability: 'https://schema.org/InStock',
       url,
       ...(toIso(doc.publishedAt ?? doc.createdAt) ? { validFrom: toIso(doc.publishedAt ?? doc.createdAt) } : {}),
     },
@@ -225,15 +255,14 @@ function meetingEventNode(doc: Document, url: string, subject: string): Json {
     performer: doc.fromName
       ? { '@type': 'Person', name: doc.fromName, jobTitle: doc.fromSpecific.signatureTitle ?? doc.fromSpecific.translation }
       : { '@type': 'Organization', name: doc.fromSpecific.translation, parentOrganization: { '@id': ORG_ID } },
-    organizer: { '@id': ORG_ID },
-  };
-  if (doc.location) {
-    // The notice gives only a room. The council meets at the school, so the address is the school's.
-    node.location = {
+    organizer: organizationRef(),
+    // The notice gives only a room, or nothing. The council meets at the school, so the address is the school's, and a notice
+    // with no room is placed at the school itself: Google treats an Event without a location as invalid.
+    location: {
       '@type': 'Place',
-      name: doc.location,
+      name: doc.location?.trim() || '臺北市立建國高級中學',
       address: SCHOOL_ADDRESS,
-    };
-  }
+    },
+  };
   return node;
 }
