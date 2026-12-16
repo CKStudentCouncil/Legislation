@@ -88,6 +88,13 @@ export default defineBoot(({ app, router }) => {
       // had already closed, rejecting a promise of its own. No stack, nothing of ours involved —
       // the page it fires on only happens to be ours (LEGISLATION-M).
       'Invalid call to runtime.sendMessage()',
+      // Firebase Auth giving up on its own IndexedDB write after 2.5 s (DBPromise in @firebase/auth). When one tab
+      // refreshes the ID token, every other open tab's Auth sees the change in storage and writes the user back; the
+      // persistence poller calls that handler (Auth#_onStorageEvent) without awaiting it, so a stalled IndexedDB — Safari,
+      // here after the reader's Mac sat idle for over an hour — surfaces as an unhandled rejection whose only frame is the
+      // SDK's directlySetCurrentUser. The session stays signed in from memory (LEGISLATION-R: two tabs of one reader, same
+      // second).
+      'An internal AuthError has occurred: DB_TIMEOUT',
     ],
     denyUrls: [/^chrome:\/\//i, /^chrome-extension:\/\//i, /^moz-extension:\/\//i, /^safari-extension:\/\//i],
   });
