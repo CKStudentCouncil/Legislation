@@ -255,6 +255,20 @@ describe('recordHistory', () => {
     expect(history.created).toEqual([]);
   });
 
+  it('does nothing when the only change is the Judicial Committee being added to editorRoles (the share prompt)', async () => {
+    const { event, history, collectionName } = eventOf({ a: 1 }, { a: 1, editorRoles: ['JudicialCommittee'] });
+    await recordHistory(event);
+    expect(collectionName).not.toHaveBeenCalled();
+    expect(history.queries).toEqual([]);
+    expect(history.created).toEqual([]);
+  });
+
+  it('still archives the Judicial Committee being added together with another change', async () => {
+    const { event, history } = eventOf({ a: 1, lastEditedAt: 1 }, { a: 2, lastEditedAt: 2, editorRoles: ['JudicialCommittee'] });
+    await recordHistory(event);
+    expect(history.created).toHaveLength(1);
+  });
+
   it('archives a creation as version <today>1, with no parent and an empty editor when none is recorded', async () => {
     const { event, history } = eventOf(null, { subject: '主旨' });
     await recordHistory(event);

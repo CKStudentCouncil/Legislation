@@ -106,7 +106,7 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
-  <DocumentDialog v-model="editing" :action="action" @canceled="action = null" @submit="update" />
+  <DocumentDialog v-model="editing" :action="action" :shareable="canManageCollaborators" @canceled="action = null" @submit="update" />
   <DocumentCollaboratorsDialog
     v-if="docu"
     v-model="managingCollaborators"
@@ -123,12 +123,13 @@ import { useRoute, useRouter } from 'vue-router';
 import type { Attachment } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { arrayRemove, arrayUnion, deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { date, Loading, useQuasar } from 'quasar';
+import { date, Dialog, Loading, useQuasar } from 'quasar';
 import { celebrate } from 'src/ts/confetti.ts';
 import ProEditor from 'components/ProEditor.vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import DocumentDialog from 'components/documents/DocumentDialog.vue';
 import type * as models from 'src/ts/models';
+import { JUDICIAL_COMMITTEE_SHARE_ROLE } from 'src/ts/models';
 import AttachmentListEditor from 'components/AttachmentListEditor.vue';
 import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
@@ -165,6 +166,24 @@ const canDelete = computed(() => permissions.value.canDelete);
 const canOwnDoc = computed(() => permissions.value.canOwn); // owner-only actions (transfer)
 const canRename = computed(() => permissions.value.canRename);
 const managingCollaborators = ref(false);
+
+// A Judicial Committee document created from a template never went through DocumentDialog and its share checkbox, so the template page sends
+// it here with ?askShare and the question is asked once the document has loaded. The write changes editorRoles alone (no stamp()), which
+// the recordDocumentHistory trigger's history and ID-cache jobs treat as bookkeeping (onlyJudicialShareChanged).
+watch(docu, (d) => {
+  if (!d || route.query.askShare === undefined) return;
+  void router.replace({ query: { ...route.query, askShare: undefined } });
+  if (!d.type?.judicialCommitteeOnly || !canManageCollaborators.value || (d.editorRoles ?? []).includes(JUDICIAL_COMMITTEE_SHARE_ROLE)) return;
+  const target = doc(documentsCollection(), currentId());
+  Dialog.create({ title: '共用公文', message: '是否提供評議委員會共編權限？', cancel: true, persistent: true }).onOk(async () => {
+    try {
+      await updateDoc(target, { editorRoles: arrayUnion(JUDICIAL_COMMITTEE_SHARE_ROLE) });
+      notifySuccess('已提供評議委員會共編權限');
+    } catch (e) {
+      notifyError('共用失敗', e);
+    }
+  });
+});
 const showHistory = ref(false);
 
 const content = ref('');
