@@ -27,7 +27,7 @@
                 />
               </template>
             </q-input>
-            <span :hidden="!isSearchStalled">請稍後...</span>
+            <span :hidden="!isSearchStalled">請稍候...</span>
           </template>
         </ais-search-box>
       </q-no-ssr>
