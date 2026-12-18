@@ -110,6 +110,19 @@ describe('refreshIdCache: documents', () => {
     expect(h.updates).toEqual([]);
   });
 
+  it('does nothing when only the Judicial Committee was added to editorRoles', async () => {
+    await refreshIdCache('documents', written({ ...PUBLIC }, { ...PUBLIC, editorRoles: ['JudicialCommittee'] }, ID));
+    expect(h.updates).toEqual([]);
+    expect(h.sets).toEqual([]);
+    expect(h.pings).toEqual([]);
+  });
+
+  it('refreshes a public document that gained the Judicial Committee together with a real change', async () => {
+    await refreshIdCache('documents', written({ ...PUBLIC }, { ...PUBLIC, subject: '改過的主旨', editorRoles: ['JudicialCommittee'] }, ID));
+    expect(h.updates).toHaveLength(1);
+    expect(h.pings).toHaveLength(1);
+  });
+
   it('refreshes a public document that really changed', async () => {
     await refreshIdCache('documents', written(PUBLIC, { ...PUBLIC, subject: '改過的主旨' }, ID));
     expect(h.updates).toHaveLength(1);

@@ -105,7 +105,12 @@
           label="一審案號、啟字或上字公文字號或連結"
           @update:model-value="updateProsecutionId"
         />
-        <q-checkbox v-if="offerShare" v-model="shareWithJudicialCommittee" label="提供評議委員會共編權限" />
+        <template v-if="offerShare">
+          <q-checkbox v-model="shareWithJudicialCommittee" label="提供評議委員會共編權限" />
+          <div class="text-caption text-grey-7">
+            僅限持有「評議委員會」身分的帳號，主任委員、副主任委員、評議委員等身分不在內。未發布的草稿不會列在對方的公文管理清單，請將網址告知對方。
+          </div>
+        </template>
       </q-card-section>
       <q-card-actions align="right">
         <q-btn color="negative" flat label="取消" @click="$emit('canceled')" />
@@ -121,6 +126,7 @@ import * as models from 'src/ts/models.ts';
 import { DocumentConfidentiality, DocumentGeneralIdentity, DocumentSpecificIdentity, DocumentType } from 'src/ts/models.ts';
 import { canNameDocument, isLawsuitKey } from 'src/ts/shared-utils.ts';
 import ListEditor from 'components/ListEditor.vue';
+import { withJudicialShare } from 'src/ts/judicial-share.ts';
 import { date } from 'quasar';
 
 const props = defineProps<{
@@ -212,25 +218,29 @@ function updateHasDeclassifyAt(val: boolean) {
 const prosecutionText = ref('');
 const prosecutionError = ref<string | null>(null);
 const shareWithJudicialCommittee = ref(true);
+// Whether the Judicial Committee was in editorRoles when the dialog opened: what a save leaves it as while the checkbox is not on offer.
+const sharedWhenOpened = ref(false);
 const offerShare = computed(() => props.shareable && isJudicial.value);
 watch(
   () => [props.action, props.modelValue] as const,
   () => {
     prosecutionText.value = props.modelValue.prosecutionId ?? '';
     prosecutionError.value = null;
-    shareWithJudicialCommittee.value =
-      props.action === 'add' || (props.modelValue.editorRoles ?? []).includes(models.JUDICIAL_COMMITTEE_SHARE_ROLE);
+    sharedWhenOpened.value = (props.modelValue.editorRoles ?? []).includes(models.JUDICIAL_COMMITTEE_SHARE_ROLE);
+    shareWithJudicialCommittee.value = props.action === 'add' || sharedWhenOpened.value;
   },
   { immediate: true },
 );
 
 // Sharing a Judicial Committee document with the committee: ticked on a new one, as it stands on an existing one. Written into
-// editorRoles here so it goes out with the same write as the rest of the dialog.
+// editorRoles here so it goes out with the same write as the rest of the dialog. The dialog stays open when that write fails, and the type
+// may be changed before the next try, so what is written is worked out from how the document was when the dialog opened and not from what
+// an earlier try left in editorRoles: a document whose type no longer offers the box goes out as it came.
 function submit() {
-  if (offerShare.value) {
-    const roles = (parentValue.value.editorRoles ?? []).filter((r) => r !== models.JUDICIAL_COMMITTEE_SHARE_ROLE);
-    parentValue.value.editorRoles = shareWithJudicialCommittee.value ? [...roles, models.JUDICIAL_COMMITTEE_SHARE_ROLE] : roles;
-  }
+  const share = offerShare.value ? shareWithJudicialCommittee.value : sharedWhenOpened.value;
+  const current = parentValue.value.editorRoles;
+  const roles = withJudicialShare(current, share);
+  if (roles !== current) parentValue.value.editorRoles = [...(roles ?? [])];
   emits('submit');
 }
 
