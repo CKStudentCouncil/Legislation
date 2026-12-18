@@ -4,6 +4,7 @@
 // relevant tier here. This is that one copy: author, manager, editor tier, and the legacy steward of an unowned document.
 import type { DocumentData } from 'firebase-admin/firestore';
 import type { CallableRequest } from 'firebase-functions/https';
+import { ROOT_ACCOUNT_UID } from '../../src/ts/shared-utils';
 
 /** Who made a call, for the log line that records what they did. */
 export function getActorInfo(request: CallableRequest) {
@@ -19,17 +20,20 @@ export function isPublicDocument(data: DocumentData | undefined): boolean {
   return !!data && !!data.published && data.confidentiality === 'Public';
 }
 
-/** The caller of a function, as the rules see them: the verified email and the `roles` custom claim. */
+/** The caller of a function, as the rules see them: the Auth UID, the verified email and the `roles` custom claim. */
 export interface Caller {
+  /** What names the root account (ROOT_ACCOUNT_UID). Left out by a caller that is not a signed-in one, which is the same as `null`. */
+  uid?: string | null;
   email: string | null;
   roles: string[];
 }
 
 /** The caller of a callable function (`request.auth`), or nobody. A `roles` claim that is not a list counts as no roles. */
-export function callerOf(request: { auth?: { token: Record<string, unknown> } | undefined }): Caller {
+export function callerOf(request: { auth?: { uid?: string; token: Record<string, unknown> } | undefined }): Caller {
   const token = request.auth?.token;
   const claimRoles = token?.roles as unknown;
   return {
+    uid: request.auth?.uid ?? null,
     email: (token?.email as string | undefined) ?? null,
     roles: Array.isArray(claimRoles) ? claimRoles : [],
   };
@@ -38,7 +42,7 @@ export function callerOf(request: { auth?: { token: Record<string, unknown> } | 
 export interface DocumentAccess {
   /** Wrote the document (`authorEmail` is the caller's address). */
   isAuthor: boolean;
-  /** Listed as a manager by address or by role. */
+  /** Listed as a manager by address or by role, or the root account on a published, Public document. */
   isManager: boolean;
   /** Manager, or listed as an editor by address or by role: the tier that may edit the document. */
   isEditor: boolean;
@@ -49,7 +53,9 @@ export function documentAccess(doc: DocumentData, caller: Caller): DocumentAcces
   const inList = (list: unknown) => Array.isArray(list) && caller.email != null && list.includes(caller.email);
   const hasRole = (list: unknown) => Array.isArray(list) && list.some((role: string) => caller.roles.includes(role));
   const isAuthor = !!doc.authorEmail && doc.authorEmail === caller.email;
-  const isManager = inList(doc.managerEmails) || hasRole(doc.managerRoles);
+  // Mirrors isRootSteward() in firestore.rules, which is as strict as this: `published` must be true itself, not merely truthy.
+  const isRootSteward = !!caller.uid && caller.uid === ROOT_ACCOUNT_UID && doc.published === true && doc.confidentiality === 'Public';
+  const isManager = inList(doc.managerEmails) || hasRole(doc.managerRoles) || isRootSteward;
   const isEditor = isManager || inList(doc.editorEmails) || hasRole(doc.editorRoles);
   return { isAuthor, isManager, isEditor };
 }

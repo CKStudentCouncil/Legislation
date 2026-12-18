@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { initializeTestEnvironment, type RulesTestContext, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { Timestamp, doc, setDoc, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { ROOT_ACCOUNT_UID } from '../../src/ts/shared-utils';
 
 /**
  * Shared plumbing for the Firestore security-rules tests. They run against the Firestore emulator through
@@ -98,6 +99,9 @@ export const author = userWithRoles('author', 'StudentCouncilSecretary');
 export const stranger = userWithRoles('stranger', 'FinancialCommittee');
 /** Signed in, but no `roles` claim at all (a freshly signed-up account nobody has provisioned). */
 export const noRole: TestUser = { uid: 'uid-no-role', email: 'no-role@example.com' };
+
+/** The root account: it is its uid (ROOT_ACCOUNT_UID, spelled in firestore.rules) that the rules know, so it is given no roles claim at all. */
+export const root: TestUser = { uid: ROOT_ACCOUNT_UID, email: 'root@example.com' };
 
 /** The four roles that may edit legislation directly, maintain legacy documents and read the mailing list. */
 export const LEADERSHIP_ROLES = ['Chairman', 'Speaker', 'DeputySpeaker', 'JudicialCommitteeChairman'] as const;

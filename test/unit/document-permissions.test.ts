@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { documentPermissions, LEGACY_STEWARD_ROLES } from 'src/ts/document-permissions.ts';
 import type { PermissionActor, PermissionSubject } from 'src/ts/document-permissions.ts';
+import { DocumentConfidentiality } from 'src/ts/models.ts';
+import { ROOT_ACCOUNT_UID } from 'src/ts/shared-utils.ts';
 
 const owner: PermissionActor = { email: 'owner@cksc.tw', roles: [] };
 const stranger: PermissionActor = { email: 'stranger@cksc.tw', roles: ['Member'] };
@@ -122,6 +124,67 @@ describe('documentPermissions', () => {
       expect(documentPermissions(owned, { email: 'leader@cksc.tw', roles: ['Chairman'] }).isLegacySteward).toBe(false);
       expect(documentPermissions(owned, { email: 'leader@cksc.tw', roles: ['Chairman'] }).canEdit).toBe(false);
     });
+  });
+});
+
+describe('the root account', () => {
+  const root: PermissionActor = { uid: ROOT_ACCOUNT_UID, email: 'root@cksc.tw', roles: [] };
+  // What the page hands over: the document as the converter rehydrates it, with `confidentiality` an enum instance.
+  const published: PermissionSubject = { authorEmail: 'owner@cksc.tw', published: true, confidentiality: DocumentConfidentiality.Public };
+
+  it('manages a published Public document it did not write and is not listed on: edit, delete, re-permission', () => {
+    expect(documentPermissions(published, root)).toMatchObject({
+      isAuthor: false,
+      isRootSteward: true,
+      isManager: true,
+      canEdit: true,
+      canManageCollaborators: true,
+      canDelete: true,
+    });
+  });
+
+  it('cannot hand the document on or rename it: it is a manager, not the author', () => {
+    expect(documentPermissions(published, root)).toMatchObject({ canOwn: false, canRename: false });
+  });
+
+  it('manages an unowned published Public document too, without owning it', () => {
+    expect(documentPermissions({ ...published, authorEmail: undefined }, root)).toMatchObject({ isRootSteward: true, canEdit: true, canOwn: false });
+  });
+
+  it.each([
+    ['a draft', { ...published, published: false }],
+    ['a document with no published field', { authorEmail: 'owner@cksc.tw', confidentiality: DocumentConfidentiality.Public }],
+    ['a Confidential document', { ...published, confidentiality: DocumentConfidentiality.Confidential }],
+    ['a document with no confidentiality', { authorEmail: 'owner@cksc.tw', published: true }],
+    ['a document whose confidentiality is null', { ...published, confidentiality: null }],
+  ])('has no power over %s', (_label, subject) => {
+    const result = documentPermissions(subject, root);
+    expect(result.isRootSteward).toBe(false);
+    expect(Object.values(result).every((flag) => flag === false)).toBe(true);
+  });
+
+  it('is named by its uid alone: a lookalike address, every leadership role or a missing uid earns nothing', () => {
+    const everyLeadershipRole = [...LEGACY_STEWARD_ROLES];
+    for (const actor of [
+      { uid: 'someone-else', email: root.email, roles: everyLeadershipRole },
+      { email: root.email, roles: everyLeadershipRole },
+      { uid: null, email: root.email, roles: everyLeadershipRole },
+      { uid: '', email: root.email, roles: everyLeadershipRole },
+    ] satisfies PermissionActor[]) {
+      expect(documentPermissions(published, actor)).toMatchObject({ isRootSteward: false, canEdit: false, canDelete: false });
+    }
+  });
+
+  it('is still the author, with everything that brings, of a document it wrote itself', () => {
+    expect(documentPermissions({ ...published, authorEmail: root.email }, root)).toMatchObject({ isAuthor: true, canOwn: true, canRename: true });
+  });
+
+  // firestore.rules cannot import ROOT_ACCOUNT_UID, so isRootSteward() spells it out; this keeps that copy from drifting.
+  it('is the uid firestore.rules name in isRootSteward()', () => {
+    const rules = readFileSync(fileURLToPath(new URL('../../firestore.rules', import.meta.url)), 'utf8').replace(/\/\/.*$/gm, '');
+    const body = rules.match(/function isRootSteward\(\)\s*\{([\s\S]*?)\n\s*\}/)?.[1] ?? '';
+    const named = [...body.matchAll(/request\.auth\.uid\s*==\s*'([^']+)'/g)].map((match) => match[1]);
+    expect(named).toEqual([ROOT_ACCOUNT_UID]);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   leadership,
   member,
   noRole,
+  root,
   seed,
   seedDocument,
   stranger,
@@ -490,6 +491,126 @@ describe('documents: writes', () => {
       await assertFails(remove(chairman));
       await assertFails(remove(undefined));
       expect((await getDoc(doc(as(author), PATH))).exists()).toBe(true);
+    });
+  });
+
+  // The root account (ROOT_ACCOUNT_UID) is a manager of every document that is published and Public, and of nothing else. `root` carries no roles
+  // claim, so none of these can pass on a role; only its uid is what the rules know.
+  describe('root account', () => {
+    // Whether the document is stored, asked with the rules out of the way: a read through them of one that is gone (or that nobody here may read) is
+    // an error, which says nothing about whether the write before it did anything.
+    const stored = async () => {
+      let exists = false;
+      // withSecurityRulesDisabled resolves to nothing, so the answer is carried out in a variable.
+      await getEnv().withSecurityRulesDisabled(async (ctx) => {
+        exists = (await getDoc(doc(db(ctx), PATH))).exists();
+      });
+      return exists;
+    };
+
+    describe('on a published Public document it did not write and is not listed on', () => {
+      it('may edit it', async () => {
+        await seedDocument(getEnv());
+        await assertSucceeds(update(root, { title: 'edited by root' }));
+      });
+
+      it('may edit an unowned one, which no role-less account could otherwise', async () => {
+        await seedDocument(getEnv(), { authorEmail: undefined });
+        await assertSucceeds(update(root, { title: 'edited by root' }));
+      });
+
+      it('may change every collaborator list', async () => {
+        for (const list of COLLABORATOR_LISTS) {
+          await getEnv().clearFirestore();
+          await seedDocument(getEnv());
+          await assertSucceeds(update(root, { [list]: ['someone-new'] }));
+        }
+      });
+
+      it('may delete it', async () => {
+        await seedDocument(getEnv());
+        await assertSucceeds(remove(root));
+        expect(await stored()).toBe(false);
+      });
+
+      it('may stamp a lastEditedBy naming itself, as every save from the manage page does', async () => {
+        await seedDocument(getEnv());
+        await assertSucceeds(update(root, { title: 'edited by root', lastEditedBy: { email: root.email, uid: root.uid } }));
+      });
+
+      it('may not hand the document on: it is not the author, so authorEmail stays', async () => {
+        await seedDocument(getEnv());
+        await assertFails(update(root, { authorEmail: root.email }));
+        await assertFails(update(root, { authorEmail: 'someone-else@example.com' }));
+      });
+
+      it('may not rename it: a rename creates the document anew, and a create must carry the caller’s own address as author', async () => {
+        // Even a root that holds a role (so hasAnyRole() is no obstacle) cannot create under the author's address, which is what a rename would.
+        const provisioned: TestUser = { ...root, roles: ['Chairman'] };
+        await assertFails(create(provisioned, docData({ idNumber: '002' }), `${DOC_PREFIX}第002號`));
+      });
+
+      it('is still held to a truthful lastEditedBy and to the ID matching the key', async () => {
+        await seedDocument(getEnv());
+        await assertFails(update(root, { lastEditedBy: { email: 'someone-else@example.com', uid: root.uid } }));
+        await assertFails(update(root, { lastEditedBy: { email: root.email, uid: 'uid-someone-else' } }));
+        await assertFails(update(root, { idNumber: '999' }));
+      });
+
+      // NOTE (possible rules issue): like an editor, root may change `published` and `confidentiality`, and the rule judges the document as it
+      // is stored. So root can retract a document or make it Confidential, and the draft it has just made is then one it has no hold on (the
+      // author, and anyone the lists name, still do). Pinned as it is today; the manage page offers 撤回公文 to root all the same.
+      it('NOTE: may retract the document, and then has no hold on the draft it made', async () => {
+        await seedDocument(getEnv());
+        await assertSucceeds(update(root, { published: false }));
+        await assertFails(getDoc(doc(as(root), PATH)));
+        await assertFails(update(root, { published: true }));
+        await assertFails(remove(root));
+      });
+    });
+
+    describe('has no hold on a document that is not published and Public', () => {
+      it.each<[string, DocData]>([
+        ['an unpublished draft', { published: false }],
+        ['a draft that has no published field at all', { published: undefined }],
+        ['a published Confidential document', { confidentiality: 'Confidential' }],
+        ['a published Confidential document already past its declassifyAt', { confidentiality: 'Confidential', declassifyAt: PAST }],
+        ['a published Confidential document that names root’s email as a viewer', { confidentiality: 'Confidential', viewerEmails: [root.email] }],
+        ['an unpublished Confidential document', { published: false, confidentiality: 'Confidential' }],
+        ['an unowned draft', { authorEmail: undefined, published: false }],
+      ])('denies editing, re-permissioning and deleting %s', async (_label, data) => {
+        await seedDocument(getEnv(), data);
+        await assertFails(update(root, { title: 'edited by root' }));
+        await assertFails(update(root, { editorEmails: ['someone-new'] }));
+        await assertFails(remove(root));
+        expect(await stored()).toBe(true);
+      });
+
+      it('cannot read a draft either', async () => {
+        await seedDocument(getEnv(), { published: false });
+        await assertFails(getDoc(doc(as(root), PATH)));
+      });
+    });
+
+    it('is its uid and nothing else: the same address, every leadership role and every collaborator grant earn a stranger nothing', async () => {
+      const lookalike: TestUser = { uid: 'uid-root-lookalike', email: root.email, roles: [...LEADERSHIP_ROLES] };
+      await seedDocument(getEnv());
+      await assertFails(update(lookalike, { title: 'edited' }));
+      await assertFails(update(lookalike, { editorEmails: ['someone-new'] }));
+      await assertFails(remove(lookalike));
+    });
+
+    it('gives nothing to a signed-out visitor', async () => {
+      await seedDocument(getEnv());
+      await assertFails(update(undefined, { title: 'edited' }));
+      await assertFails(remove(undefined));
+    });
+
+    it('does not reach the rest of the project: legislation and settings are as closed to it as to any role-less account', async () => {
+      await seed(getEnv(), 'legislation/CO001', { title: 'law' });
+      await seed(getEnv(), 'settings/mailingList', { emails: [] });
+      await assertFails(setDoc(doc(as(root), 'legislation/CO001'), { title: 'rewritten' }));
+      await assertFails(getDoc(doc(as(root), 'settings/mailingList')));
     });
   });
 });

@@ -1,8 +1,10 @@
 /**
  * The Firebase Auth UID of the root account, which passes every role check in the Cloud Functions (`checkRole`, functions/src/auth.ts) whatever
  * custom claims it carries. The header menu mirrors that (it shows this account every entry) so the account is not locked out of the pages it
- * can in fact use. It is only a convenience of the UI: firestore.rules never mention it, so on the data layer this account is an ordinary
- * user holding whatever roles its claims name.
+ * can in fact use. Beyond role checks, the data layer knows this account in exactly one place: it is a manager of every 公文 that is published and
+ * Public (`isRootSteward()` in firestore.rules, `documentAccess()` in functions/src/access.ts, `documentPermissions()` in document-permissions.ts —
+ * keep the three, and the UID spelled in firestore.rules, in step). Everywhere else, notably legislation and unpublished or Confidential 公文,
+ * it is an ordinary user holding whatever roles its claims name.
  */
 export const ROOT_ACCOUNT_UID = '5MK7Kr4O9GVg76lHCsy6ex45kP03';
 

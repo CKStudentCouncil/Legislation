@@ -2,7 +2,24 @@ import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { describe, it } from 'vitest';
 import { documentPermissions } from '../../src/ts/document-permissions';
-import { DOC_ID, anonymous, asUser, author, chairman, db, deputySpeaker, member, noRole, seedDocument, speaker, stranger, useRulesEnv } from './helpers';
+import type { PermissionSubject } from '../../src/ts/document-permissions';
+import {
+  DOC_ID,
+  anonymous,
+  asUser,
+  author,
+  chairman,
+  db,
+  deputySpeaker,
+  docData,
+  member,
+  noRole,
+  root,
+  seedDocument,
+  speaker,
+  stranger,
+  useRulesEnv,
+} from './helpers';
 import type { DocData, TestUser } from './helpers';
 
 /**
@@ -21,12 +38,23 @@ const SUBJECTS: Record<string, DocData> = {
   'manager by role': { managerRoles: ['FinancialCommittee'] },
   'editor for someone else': { editorEmails: [member.email] },
   'unowned, editor by email': { authorEmail: undefined, editorEmails: [stranger.email] },
+  // The root account manages exactly what is published and Public (isRootSteward()); these two are where it must stop.
+  unpublished: { published: false },
+  Confidential: { confidentiality: 'Confidential' },
+  'unpublished and Confidential': { published: false, confidentiality: 'Confidential' },
 };
 
-const PEOPLE: Record<string, TestUser> = { author, stranger, member, chairman, speaker, deputySpeaker, noRole };
+const PEOPLE: Record<string, TestUser> = { author, stranger, member, chairman, speaker, deputySpeaker, noRole, root };
+
+// What the page holds is the document as the converter rehydrates it, so the stored `confidentiality` string becomes an enum-like instance. The
+// seeded defaults (published, Public) come from docData(), the very data the rules judge.
+const subjectOf = (data: DocData): PermissionSubject => {
+  const stored = docData(data) as { confidentiality?: unknown } & PermissionSubject;
+  return { ...stored, confidentiality: typeof stored.confidentiality === 'string' ? { firebase: stored.confidentiality } : null };
+};
 
 const permissionsOf = (data: DocData, user: TestUser) =>
-  documentPermissions({ authorEmail: 'author@example.com', ...data }, { email: user.email, roles: user.roles as string[] | undefined });
+  documentPermissions(subjectOf(data), { uid: user.uid, email: user.email, roles: user.roles as string[] | undefined });
 
 describe('documentPermissions agrees with firestore.rules', () => {
   const getEnv = useRulesEnv();

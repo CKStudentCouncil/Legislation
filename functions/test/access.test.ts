@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { callerOf, documentAccess, getActorInfo, isLegacySteward, isPublicDocument } from '../src/access';
+import { ROOT_ACCOUNT_UID } from '../../src/ts/shared-utils';
 import { isEmailShaped } from '../src/email-address';
 
 describe('isLegacySteward (mirrors isLegacySteward() in firestore.rules)', () => {
@@ -51,7 +52,9 @@ describe('isLegacySteward (mirrors isLegacySteward() in firestore.rules)', () =>
   it('a steward may maintain a published document one of their roles can view', () => {
     expect(isLegacySteward({ confidentiality: 'Secret', published: true, viewers: ['Speaker'] }, null, ['Speaker'])).toBe(true);
     expect(isLegacySteward({ confidentiality: 'Secret', published: true, viewers: ['FinancialCommittee'] }, null, ['Speaker'])).toBe(false);
-    expect(isLegacySteward({ confidentiality: 'Secret', published: true, viewers: ['FinancialCommittee'] }, null, ['Speaker', 'FinancialCommittee'])).toBe(true);
+    expect(
+      isLegacySteward({ confidentiality: 'Secret', published: true, viewers: ['FinancialCommittee'] }, null, ['Speaker', 'FinancialCommittee']),
+    ).toBe(true);
   });
 
   it('a viewers role does not open a draft, as in the rules', () => {
@@ -74,19 +77,23 @@ describe('isLegacySteward (mirrors isLegacySteward() in firestore.rules)', () =>
 });
 
 describe('callerOf', () => {
-  it('reads the verified email and the roles claim off the request', () => {
-    expect(callerOf({ auth: { token: { email: 'a@x', roles: ['Chairman', 'Speaker'] } } })).toEqual({ email: 'a@x', roles: ['Chairman', 'Speaker'] });
+  it('reads the uid, the verified email and the roles claim off the request', () => {
+    expect(callerOf({ auth: { uid: 'u1', token: { email: 'a@x', roles: ['Chairman', 'Speaker'] } } })).toEqual({
+      uid: 'u1',
+      email: 'a@x',
+      roles: ['Chairman', 'Speaker'],
+    });
   });
 
   it('is nobody, with no roles, when there is no auth', () => {
-    expect(callerOf({})).toEqual({ email: null, roles: [] });
-    expect(callerOf({ auth: undefined })).toEqual({ email: null, roles: [] });
+    expect(callerOf({})).toEqual({ uid: null, email: null, roles: [] });
+    expect(callerOf({ auth: undefined })).toEqual({ uid: null, email: null, roles: [] });
   });
 
-  it('counts a roles claim that is not a list as no roles, and a missing email as null', () => {
-    expect(callerOf({ auth: { token: { roles: 'Chairman' } } })).toEqual({ email: null, roles: [] });
-    expect(callerOf({ auth: { token: { roles: { 0: 'Chairman' } } } })).toEqual({ email: null, roles: [] });
-    expect(callerOf({ auth: { token: {} } })).toEqual({ email: null, roles: [] });
+  it('counts a roles claim that is not a list as no roles, and a missing email or uid as null', () => {
+    expect(callerOf({ auth: { token: { roles: 'Chairman' } } })).toEqual({ uid: null, email: null, roles: [] });
+    expect(callerOf({ auth: { token: { roles: { 0: 'Chairman' } } } })).toEqual({ uid: null, email: null, roles: [] });
+    expect(callerOf({ auth: { token: {} } })).toEqual({ uid: null, email: null, roles: [] });
   });
 });
 
@@ -135,6 +142,44 @@ describe('documentAccess', () => {
 
   it('does not make a viewer an editor', () => {
     expect(documentAccess({ viewerEmails: ['v@x'], viewers: ['Speaker'] }, caller('v@x', ['Speaker'])).isEditor).toBe(false);
+  });
+
+  describe('the root account (mirrors isRootSteward() in firestore.rules)', () => {
+    const root = { uid: ROOT_ACCOUNT_UID, email: 'root@x', roles: [] as string[] };
+    const published = { authorEmail: 'a@x', published: true, confidentiality: 'Public' };
+
+    it('is a manager, and so an editor, of a published Public document it did not write and is not listed on', () => {
+      expect(documentAccess(published, root)).toEqual({ isAuthor: false, isManager: true, isEditor: true });
+    });
+
+    it('is so with no roles and whatever address it signs in with: the uid alone names it', () => {
+      expect(documentAccess(published, { ...root, email: null }).isManager).toBe(true);
+      expect(documentAccess(published, { ...root, email: 'someone-else@x', roles: ['Nobody'] }).isManager).toBe(true);
+    });
+
+    it('is not the author, which is what keeps it from owning or renaming anything', () => {
+      expect(documentAccess(published, root).isAuthor).toBe(false);
+    });
+
+    it.each([
+      ['a draft', { ...published, published: false }],
+      ['a document with no published field', { authorEmail: 'a@x', confidentiality: 'Public' }],
+      ['a published value that is only truthy', { ...published, published: 'true' }],
+      ['a Confidential document', { ...published, confidentiality: 'Confidential' }],
+      ['a Confidential document it holds a viewer role on', { ...published, confidentiality: 'Confidential', viewers: ['Chairman'] }],
+      ['a declassified document', { ...published, confidentiality: 'Confidential', declassifyAt: { toMillis: () => 0 } }],
+      ['a document with no confidentiality field', { authorEmail: 'a@x', published: true }],
+    ])('has nothing on %s', (_label, doc) => {
+      expect(documentAccess(doc, { ...root, roles: ['Chairman'] })).toEqual({ isAuthor: false, isManager: false, isEditor: false });
+    });
+
+    it('is not matched by an address that looks like it, or by every leadership role, or by no uid at all', () => {
+      const lookalike = { uid: 'uid-lookalike', email: root.email, roles: ['Chairman', 'Speaker', 'DeputySpeaker', 'JudicialCommitteeChairman'] };
+      expect(documentAccess(published, lookalike).isManager).toBe(false);
+      expect(documentAccess(published, { email: root.email, roles: [] }).isManager).toBe(false);
+      expect(documentAccess(published, { uid: null, email: root.email, roles: [] }).isManager).toBe(false);
+      expect(documentAccess(published, { uid: '', email: root.email, roles: [] }).isManager).toBe(false);
+    });
   });
 });
 

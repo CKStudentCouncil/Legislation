@@ -158,7 +158,10 @@ function currentId(): string {
 
 // What this person may do to this document: the tiers of firestore.rules, which still decide what actually works.
 const permissions = computed(() =>
-  documentPermissions(docu.value, loggedInUser.value ? { email: loggedInUser.value.email, roles: loggedInUserClaims.roles } : null),
+  documentPermissions(
+    docu.value,
+    loggedInUser.value ? { uid: loggedInUser.value.uid, email: loggedInUser.value.email, roles: loggedInUserClaims.roles } : null,
+  ),
 );
 const canEdit = computed(() => permissions.value.canEdit);
 const canManageCollaborators = computed(() => permissions.value.canManageCollaborators);

@@ -44,6 +44,15 @@ service cloud.firestore {
         return 'viewers' in resource.data && 'roles' in request.auth.token && resource.data.viewers.hasAny(request.auth.token.roles);
       }
 
+      // The root account (ROOT_ACCOUNT_UID in src/ts/shared-utils.ts) manages every document that is published and Public, whoever wrote it, as if
+      // each named it a manager: edit, delete, re-permission. It is deliberately nothing more. A draft or a Confidential document is no more open
+      // to it than to anyone else; it is not the author, so ownerUnchanged() still stops it handing a document on; and it cannot rename one,
+      // because a rename is a create and the create rule wants the caller's own address as author. Keep the UID in step with that constant
+      // (test/unit/document-permissions.test.ts checks it), and the manager tier with documentAccess() in functions/src/access.ts.
+      function isRootSteward() {
+        return isSignedIn() && request.auth.uid == '5MK7Kr4O9GVg76lHCsy6ex45kP03' && isPublished() && isPublic();
+      }
+
       // --- collaborator tiers (each grantable by role or email) ---
       function isManagerByEmail() {
         return 'email' in request.auth.token && 'managerEmails' in resource.data && resource.data.managerEmails.hasAny([request.auth.token.email]);
@@ -52,7 +61,7 @@ service cloud.firestore {
         return 'roles' in request.auth.token && 'managerRoles' in resource.data && resource.data.managerRoles.hasAny(request.auth.token.roles);
       }
       function isManager() {
-        return isManagerByEmail() || isManagerByRole();
+        return isManagerByEmail() || isManagerByRole() || isRootSteward();
       }
       function isEditorByEmail() {
         return 'email' in request.auth.token && 'editorEmails' in resource.data && resource.data.editorEmails.hasAny([request.auth.token.email]);
