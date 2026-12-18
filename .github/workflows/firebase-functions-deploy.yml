@@ -79,7 +79,8 @@ jobs:
         env:
           FUNCTIONS_ENV: ${{ secrets.FUNCTIONS_ENV }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-          SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}
+          # Same default as firebase-hosting-merge.yml, so all three runtimes trace alike.
+          SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE || '0.25' }}
 
       - name: Write deploy service-account key
         # The Firebase CLI authenticates from a service-account key file pointed to by

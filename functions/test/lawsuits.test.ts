@@ -1,4 +1,4 @@
-import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 import { describe, expect, it, vi } from 'vitest';
 import { backfillLawsuitRoots, onlyLawsuitRootChanged, resolve, rootOf, threadDocument } from '../src/lawsuits';
 import { walk, type PublicDocument } from '../src/mcp/data';
@@ -268,7 +268,7 @@ describe('resolve() (write-time threading) and walk() (the MCP server) are one w
 
 function useCollection(initial: Record<string, Record<string, unknown>>, failUpdates: Record<string, number> = {}) {
   const fake = fakeCollection(initial, failUpdates);
-  const db = admin.firestore();
+  const db = getFirestore();
   vi.spyOn(db, 'collection').mockImplementation(((name: string) => {
     if (name !== 'documents') throw new Error(`unexpected collection ${name}`);
     return fake.collection;

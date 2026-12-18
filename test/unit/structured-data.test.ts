@@ -26,7 +26,7 @@ describe('organizationNode', () => {
     const org = organizationNode();
     expect(org['@id']).toBe(`${SITE}/#organization`);
     expect(org['@type']).toBe('Organization');
-    expect(org['url']).toBe(SITE);
+    expect(org['url']).toBe(`${SITE}/`);
   });
 });
 
@@ -61,9 +61,9 @@ describe('legislationJsonLd', () => {
       '@id': `${SITE}/legislation/CH003`,
       name: '主席副主席就職條例',
       legislationType: '法律',
-      about: '主席與副主席',
+      about: { '@type': 'Thing', name: '主席與副主席' },
       legislationIdentifier: 'CH003',
-      legislationLegalForce: 'InForce',
+      legislationLegalForce: 'https://schema.org/InForce',
     });
   });
 
@@ -74,7 +74,7 @@ describe('legislationJsonLd', () => {
 
   it('is only partially in force when something is frozen', () => {
     const node = graphOf(legislationJsonLd(law({ frozenBy: '決議' }), 'CH003'))[1] as Node;
-    expect(node['legislationLegalForce']).toBe('PartiallyInForce');
+    expect(node['legislationLegalForce']).toBe('https://schema.org/PartiallyInForce');
   });
 
   it('dates the law from its first and last amendment, and from creation when it has none', () => {
@@ -184,9 +184,61 @@ describe('documentJsonLd', () => {
     });
   });
 
-  it('leaves the location out of the Event when there is none, and adds no Event without a time', () => {
+  it('gives the Event the fields Search Console recommends', () => {
+    const notice = doc({
+      type: DocumentType.MeetingNotice,
+      meetingTime: new Date('2025-10-01T06:00:00Z'),
+      location: '會議室',
+      fromName: '王小明',
+      content: '<p>一、議程&nbsp;報告</p>\n<p>二、討論</p>',
+    });
+    const event = graphOf(documentJsonLd(notice, idOf))[3] as Node;
+    expect(event).toMatchObject({
+      url: `${SITE}/document/${idOf}`,
+      description: '一、議程 報告 二、討論',
+      endDate: '2025-10-01T07:00:00.000Z',
+      eventStatus: 'https://schema.org/EventScheduled',
+      image: [`${SITE}/og-image.png`],
+      offers: {
+        '@type': 'Offer',
+        price: 0,
+        priceCurrency: 'TWD',
+        availability: 'https://schema.org/InStock',
+        url: `${SITE}/document/${idOf}`,
+        validFrom: '2025-09-02T00:00:00.000Z',
+      },
+      performer: { '@type': 'Person', name: '王小明', jobTitle: '主席' },
+      location: {
+        '@type': 'Place',
+        name: '會議室',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: '南海路56號',
+          addressLocality: '中正區',
+          addressRegion: '臺北市',
+          addressCountry: 'TW',
+        },
+      },
+    });
+  });
+
+  it('names the sending unit as performer when no chair is named, and falls back to the subject for an empty notice', () => {
+    const notice = doc({ type: DocumentType.MeetingNotice, meetingTime: new Date('2025-10-01T06:00:00Z'), content: '<p> </p>' });
+    const event = graphOf(documentJsonLd(notice, idOf))[3] as Node;
+    expect(event['performer']).toMatchObject({ '@type': 'Organization', name: '主席' });
+    expect(event['description']).toBe('公告事項');
+  });
+
+  it('shortens a long notice to a short description', () => {
+    const notice = doc({ type: DocumentType.MeetingNotice, meetingTime: new Date('2025-10-01T06:00:00Z'), content: '議'.repeat(1000) });
+    const description = (graphOf(documentJsonLd(notice, idOf))[3] as Node)['description'] as string;
+    expect(description).toHaveLength(300);
+    expect(description.endsWith('…')).toBe(true);
+  });
+
+  it('places an Event with no room at the school, and adds no Event without a time', () => {
     const noPlace = graphOf(documentJsonLd(doc({ type: DocumentType.MeetingNotice, meetingTime: new Date('2025-10-01T06:00:00Z') }), idOf));
-    expect(noPlace[3]).not.toHaveProperty('location');
+    expect(noPlace[3]!['location']).toMatchObject({ '@type': 'Place', name: '臺北市立建國高級中學', address: { streetAddress: '南海路56號' } });
     expect(graphOf(documentJsonLd(doc({ type: DocumentType.MeetingNotice, meetingTime: null }), idOf))).toHaveLength(3);
     expect(graphOf(documentJsonLd(doc({ type: DocumentType.Announcement, meetingTime: new Date() }), idOf))).toHaveLength(3);
   });

@@ -14,7 +14,7 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     environment: 'node',
-    // Several modules call admin.firestore() / admin.auth() when they are imported. That needs a default app to
+    // Several modules call getFirestore() / getAuth() when they are imported. That needs a default app to
     // exist, but never touches the network until something is actually read or written.
     setupFiles: ['test/setup.ts'],
     restoreMocks: true,
