@@ -53,3 +53,49 @@ export function normalizeClauseSubtitle(subtitle: string | undefined): string | 
 export function normalizeClauseSubtitle(subtitle: string | undefined): string | undefined {
   return subtitle?.replaceAll('【', '').replaceAll('】', '');
 }
+
+// A law's content is one array, and every item stores its own `index`. The manage page used to treat that `index` as the item's position in
+// the array, but deleting an item (arrayRemove) left a gap, adding one at the end reused a number already taken, and from then on editing
+// 第 N 條 overwrote the item after it. The helpers below work on positions, never on the stored numbers, and number the result 0, 1, 2, …
+// again, so a law that already has gaps or duplicates is repaired by the next save.
+
+/** `items` numbered by position: each a copy whose `index` is where it stands. */
+export function renumberContent<T extends { index: number }>(items: readonly T[]): T[] {
+  return items.map((item, index) => ({ ...item, index }));
+}
+
+/** `items` with the one at `position` replaced by `item`, renumbered. */
+export function replacingContent<T extends { index: number }>(items: readonly T[], position: number, item: T): T[] {
+  if (!Number.isInteger(position) || position < 0 || position >= items.length) throw new RangeError(`No content at position ${position}`);
+  return renumberContent(items.map((old, i) => (i === position ? item : old)));
+}
+
+/** `items` with `item` put at `position` (the end when it is the length), renumbered. */
+export function insertingContent<T extends { index: number }>(items: readonly T[], position: number, item: T): T[] {
+  if (!Number.isInteger(position) || position < 0 || position > items.length) throw new RangeError(`Cannot insert at position ${position}`);
+  return renumberContent([...items.slice(0, position), item, ...items.slice(position)]);
+}
+
+/** `items` without the one at `position`, renumbered. */
+export function removingContent<T extends { index: number }>(items: readonly T[], position: number): T[] {
+  if (!Number.isInteger(position) || position < 0 || position >= items.length) throw new RangeError(`No content at position ${position}`);
+  return renumberContent(items.filter((_, i) => i !== position));
+}
+
+/**
+ * Where, in `live`, the item a draft change was written against now stands, or -1. A draft remembers the item's stored `index`, but that number
+ * moves whenever the law is renumbered (an insert, a drag, a deletion, or the repair in the helpers above), and then points at a neighbour. So
+ * the number is trusted only while the item there still has the title the draft saw; otherwise the item is the one with that title, if exactly
+ * one has it. With no title to check (an exported draft keeps only the number of an unchanged item), the number is all there is.
+ */
+export function findOriginalPosition(
+  live: readonly { index: number; title: string }[],
+  originalIndex: number | undefined,
+  originalTitle: string | undefined,
+): number {
+  if (originalTitle === undefined) return live.findIndex((item) => item.index === originalIndex);
+  const atIndex = live.findIndex((item) => item.index === originalIndex && item.title === originalTitle);
+  if (atIndex !== -1) return atIndex;
+  const byTitle = live.flatMap((item, position) => (item.title === originalTitle ? [position] : []));
+  return byTitle.length === 1 ? byTitle[0]! : -1;
+}

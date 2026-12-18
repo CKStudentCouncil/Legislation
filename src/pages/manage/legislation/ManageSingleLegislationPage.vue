@@ -32,16 +32,16 @@
         class="q-gutter-md"
         @update="rearrange"
       >
-        <div v-for="content of legislation.content" :id="content.index.toString()" :key="content.index" class="row">
+        <div v-for="(content, position) of legislation.content" :id="content.index.toString()" :key="position" class="row">
           <q-icon v-if="draggable.content" class="col self-center q-mr-sm" :name="matDragIndicator" style="max-width: 10px">
             <q-tooltip>拖曳以重新排序</q-tooltip>
           </q-icon>
           <LegislationContent :content="content" class="col" />
-          <q-btn flat :icon="matDownloading" size="10px" @click="addContent(content.index)">
+          <q-btn flat :icon="matDownloading" size="10px" @click="addContent(position)">
             <q-tooltip>向下新增一項內容</q-tooltip>
           </q-btn>
-          <q-btn flat :icon="matEdit" size="10px" @click="editContent(content)" />
-          <q-btn color="negative" flat :icon="matDelete" size="10px" @click="removeContent(content)" />
+          <q-btn flat :icon="matEdit" size="10px" @click="editContent(content, position)" />
+          <q-btn color="negative" flat :icon="matDelete" size="10px" @click="removeContent(position)" />
         </div>
       </VueDraggable>
       <div>
@@ -168,7 +168,15 @@ import LegislationContent from 'components/legislation/LegislationContent.vue';
 import { copyLink, notifySuccess } from 'src/ts/utils.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
 import { generateHistoryContentId } from 'src/ts/shared-utils.ts';
-import { generateContentTitle, normalizeClauseSubtitle, normalizeClauseText } from 'src/ts/legislation-editing.ts';
+import {
+  generateContentTitle,
+  insertingContent,
+  normalizeClauseSubtitle,
+  normalizeClauseText,
+  removingContent,
+  renumberContent,
+  replacingContent,
+} from 'src/ts/legislation-editing.ts';
 import { promptResolution, replacingResolution, withoutResolution, withResolution } from 'src/ts/resolution-prompts.ts';
 import { date, Dialog } from 'quasar';
 import { arrayRemove, arrayUnion, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
@@ -183,7 +191,8 @@ import { isUrl } from 'src/ts/checks.ts';
 import { deleteField } from 'firebase/firestore';
 
 interface EditingLegislationContent extends models.LegislationContent {
-  insertBefore: boolean;
+  // Where the content is, or will go, in legislation.content: its place in the array, not its stored `index`, which may have gaps.
+  position: number;
 }
 
 interface EditingLegislationHistory extends LegislationHistory {
@@ -239,15 +248,16 @@ const latestHistoryIndex = computed(() => {
 });
 const recordCurrentDisabled = computed(() => historyAction.value === 'edit' && targetHistory.index !== latestHistoryIndex.value);
 
-function addContent(index?: number) {
+/** Add content after the item at `after`, or at the end. */
+function addContent(after?: number) {
   targetContent.type = models.ContentType.Clause;
   targetContent.deleted = false;
   targetContent.frozenBy = '';
   targetContent.resolutionUrls = undefined;
-  targetContent.index = index !== undefined ? index + 1 : legislation.value!.content.length;
+  targetContent.position = after !== undefined ? after + 1 : legislation.value!.content.length;
+  targetContent.index = targetContent.position;
   targetContent.subtitle = '';
   targetContent.content = '';
-  targetContent.insertBefore = index !== undefined;
   generateTitle();
   contentAction.value = 'add';
 }
@@ -275,10 +285,10 @@ function addHistory() {
   });
 }
 
-function editContent(legislationContent: models.LegislationContent) {
+function editContent(legislationContent: models.LegislationContent, position: number) {
   Object.assign(targetContent, legislationContent);
   targetContent.resolutionUrls = legislationContent.resolutionUrls ? legislationContent.resolutionUrls.slice() : undefined; // Clone
-  targetContent.insertBefore = false;
+  targetContent.position = position;
   contentAction.value = 'edit';
 }
 
@@ -355,29 +365,10 @@ async function submitContent() {
   targetContent.subtitle = normalizeClauseSubtitle(targetContent.subtitle);
   await submitProperty(
     contentAction,
-    async () => {
-      if (targetContent.insertBefore) {
-        // Bump indices after the content by one
-        for (let i = targetContent.index; i < legislation.value!.content.length; i++) {
-          legislation.value!.content[i]!.index++;
-        }
-        legislation.value!.content.push(targetContent);
-        legislation.value!.content.sort((a, b) => a.index - b.index);
-        await updateDoc(legislationDocument(route.params.id! as string), {
-          content: legislation.value!.content.map(convertContentToFirebase),
-        });
-      } else {
-        await updateDoc(legislationDocument(route.params.id! as string), {
-          content: arrayUnion(convertContentToFirebase(targetContent)),
-        });
-      }
-    },
-    async () => {
-      legislation.value!.content[targetContent.index] = targetContent;
-      await updateDoc(legislationDocument(route.params.id! as string), {
-        content: legislation.value!.content.map(convertContentToFirebase),
-      });
-    },
+    // By position, never by the stored `index`, and with the whole list renumbered: see legislation-editing.ts. A copy of targetContent goes
+    // into the list, as targetContent is reused by the next edit.
+    () => saveContent(insertingContent(legislation.value!.content, targetContent.position, contentToSave())),
+    () => saveContent(replacingContent(legislation.value!.content, targetContent.position, contentToSave())),
   );
 }
 
@@ -503,6 +494,15 @@ async function submit() {
   );
 }
 
+function contentToSave(): models.LegislationContent {
+  const { position: _position, ...content } = targetContent;
+  return { ...content, resolutionUrls: content.resolutionUrls?.slice() };
+}
+
+async function saveContent(content: models.LegislationContent[]) {
+  await updateDoc(legislationDocument(route.params.id! as string), { content: content.map(convertContentToFirebase) });
+}
+
 function removeProperty(property: string, object: object, translation: string, afterDelete?: () => Promise<void>) {
   Dialog.create({
     title: `刪除${translation}`,
@@ -518,9 +518,17 @@ function removeProperty(property: string, object: object, translation: string, a
   });
 }
 
-function removeContent(content: models.LegislationContent) {
-  const copy = { ...content };
-  removeProperty('content', convertContentToFirebase(copy), '內容');
+function removeContent(position: number) {
+  Dialog.create({
+    title: '刪除內容',
+    message: '確定要刪除此內容嗎？',
+    cancel: true,
+    persistent: true,
+  }).onOk(async () => {
+    // Rewrites the list rather than arrayRemove-ing the item, which left a gap in the numbering.
+    const removed = await withLoading(() => saveContent(removingContent(legislation.value!.content, position)), '刪除失敗');
+    if (removed) notifySuccess('成功刪除內容');
+  });
 }
 
 function removeAddendum(addendum: models.Addendum) {
@@ -556,12 +564,7 @@ function remove() {
 
 async function rearrange() {
   const rearranged = await withLoading(async () => {
-    for (let i = 0; i < legislation.value!.content.length; i++) {
-      legislation.value!.content[i]!.index = i;
-    }
-    await updateDoc(legislationDocument(route.params.id! as string), {
-      content: legislation.value!.content.map(convertContentToFirebase),
-    });
+    await saveContent(renumberContent(legislation.value!.content));
   }, '重新排序失敗');
   if (rearranged) notifySuccess('內容已重新排序');
 }

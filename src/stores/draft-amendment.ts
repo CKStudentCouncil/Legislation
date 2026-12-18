@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { LegislationContent } from 'src/ts/models';
+import { findOriginalPosition } from 'src/ts/legislation-editing.ts';
 
 export type AmendmentType = 'partial' | 'full';
 
@@ -158,8 +159,10 @@ export const useDraftAmendmentStore = defineStore('draft-amendment', () => {
   const syncPartialContentWithLive = (liveContent: LegislationContent[]) => {
     if (amendmentType.value !== 'partial') return;
     for (const item of partialContent.value) {
-      const liveClause = liveContent.find((content) => content.index === item.originalIndex);
+      // By title as well as number: the number alone points at a neighbour once the law has been renumbered.
+      const liveClause = liveContent[findOriginalPosition(liveContent, item.originalIndex, item.originalContent?.title)];
       if (!liveClause) continue;
+      item.originalIndex = liveClause.index;
       item.originalContent = deepClone(liveClause);
       if (item.status === 'unchanged') {
         item.current = deepClone(liveClause);
@@ -237,8 +240,10 @@ export const useDraftAmendmentStore = defineStore('draft-amendment', () => {
     const initialPartial = createInitialPartialContent(baseContent);
     for (const imported of importedPartial) {
       if (imported.status === 'modified' || imported.status === 'deleted') {
-        const index = initialPartial.findIndex((item) => item.originalIndex === imported.originalIndex);
+        // initialPartial follows baseContent item for item, so a position in one is the same position in the other.
+        const index = findOriginalPosition(baseContent, imported.originalIndex, imported.originalContent?.title);
         if (index !== -1) {
+          imported.originalIndex = baseContent[index]!.index;
           initialPartial[index] = imported;
         }
       } else if (imported.status === 'added') {
