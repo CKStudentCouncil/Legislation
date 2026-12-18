@@ -19,7 +19,8 @@ const ALREADY_EXISTS = 6;
 const IGNORED_FIELDS = new Set(['read', 'lastEditedAt', 'lastEditedBy', 'revertSource', 'lawsuitRoot']);
 
 // publishedAt is stored as an explicit null on a document without a publish time, because Firestore leaves a document that lacks a field out of
-// an orderBy on it. Older documents simply do not have the field, and backfillDocumentPublishedAt adds the null: no edit, so no version.
+// an orderBy on it. Documents written before that lack it (a one-off backfill has since given each of them the null, and a browser on an old bundle still
+// stores drafts without it), and a field going from absent to null is no edit, so no version.
 const NULL_WHEN_ABSENT = new Set(['publishedAt']);
 
 export function meaningfulChange(before: any, after: any): boolean {

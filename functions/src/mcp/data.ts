@@ -357,7 +357,7 @@ export function walk(byId: Map<string, PublicDocument>, key: string): Promise<st
  *
  * A document's lawsuitRoot (written by threadLawsuit) is used when it has one; otherwise its prosecutionId chain is followed here, through
  * the documents a visitor can read. The fallback is not a nicety: when this was written no document in production carried lawsuitRoot
- * (backfillLawsuitRoots had not been run), so the field alone found no thread at all.
+ * yet, so the field alone found no thread at all.
  */
 export async function findLawsuit(key: string): Promise<{ root: string; docs: PublicDocument[] }> {
   const docs = (await allDocuments.get()).map((entry) => entry.doc);

@@ -12,9 +12,6 @@ vi.mock('googleapis', () => {
 // (which then needs the workflow's `force` input), and a renamed one is a new function that nothing calls. This list is that contract.
 const DEPLOYED = [
   'addUser',
-  'backfillDocumentPublishedAt',
-  'backfillLawsuitRoots',
-  'buildIdCache',
   'deleteUser',
   'editUser',
   'generateDocumentId',

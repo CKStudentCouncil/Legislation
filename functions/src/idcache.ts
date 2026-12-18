@@ -10,14 +10,13 @@ import type { Writable } from 'stream';
 import { createGzip } from 'zlib';
 import * as logger from 'firebase-functions/logger';
 import { isPublicDocument } from './access';
-import { checkRole } from './auth';
 import { db } from './firebase';
 import { meaningfulChange, recordHistory } from './history';
 import { onlyJudicialShareChanged } from './judicial-share';
 import { onlyLawsuitRootChanged, threadDocument } from './lawsuits';
 import { globalFunctionOptions } from './options';
 // Trigger wrappers, not the raw firebase-functions ones: same signatures, plus Sentry reporting of anything a handler throws. See ./sentry.
-import { onCall, onDocumentWritten, onRequest, report } from './sentry';
+import { onDocumentWritten, onRequest, report } from './sentry';
 import type { WriteEvent } from './write-event';
 import { LEGISLATION_LISTING_STAMP, PUBLIC_CONTENT_STAMP, listingChanged } from '../../src/ts/shared-utils';
 
@@ -25,29 +24,6 @@ import { LEGISLATION_LISTING_STAMP, PUBLIC_CONTENT_STAMP, listingChanged } from 
 // URLs. The key is verified via the matching public/<key>.txt file served at the domain root.
 const INDEXNOW_KEY = '1e97df272cbfcb532673b3550ccd6a16';
 const INDEXNOW_HOST = 'law.cksc.tw';
-
-export const buildIdCache = onCall(globalFunctionOptions, async (request) => {
-  await checkRole(request, 'Chairman');
-  const documents = await db.collection('documents').get();
-  const legislation = await db.collection('legislation').get();
-  const docCache = {} as { [id: string]: number };
-  const lawCache = {} as { [id: string]: number };
-  for (const doc of documents.docs) {
-    const data = doc.data();
-    // Same filter as the ID-cache trigger: settings/cache feeds the public sitemap, so only published, Public documents may be listed.
-    if (!isPublicDocument(data)) continue;
-    docCache[doc.id] = data.publishedAt?.toMillis() ?? data.createdAt.toMillis();
-  }
-  for (const law of legislation.docs) {
-    const data = law.data();
-    lawCache[law.id] = data.createdAt.toMillis();
-  }
-  await db.doc('settings/cache').set({
-    documents: docCache,
-    legislation: lawCache,
-  });
-  return { success: true };
-});
 
 export const sitemap = onRequest(globalFunctionOptions, async (request, response) => {
   response.header('Content-Type', 'application/xml');
