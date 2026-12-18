@@ -1,11 +1,8 @@
 import { db } from './firebase';
 import { FieldValue } from 'firebase-admin/firestore';
-import type { DocumentData, DocumentReference } from 'firebase-admin/firestore';
+import type { DocumentData } from 'firebase-admin/firestore';
 import { isDeepStrictEqual } from 'util';
 import * as logger from 'firebase-functions/logger';
-import { checkRole } from './auth';
-import { onCall } from './sentry';
-import { globalFunctionOptions } from './options';
 import type { WriteEvent } from './write-event';
 import { DocumentType } from '../../src/ts/models';
 import { canNameDocument, isLawsuitKey } from '../../src/ts/shared-utils';
@@ -22,7 +19,8 @@ const documents = () => db.collection('documents');
 const NOT_FOUND = 5;
 // Types that head a thread on their own, before anything points at them. The page's old walk fanned out through exactly these.
 const HEAD_TYPES = new Set([DocumentType.CourtProsecutions.firebase, DocumentType.CourtAppeals.firebase]);
-// Documents re-filed after one write before the rest are left for the backfill. Real threads are a few dozen.
+// Documents re-filed after one write; a thread larger than this has the rest left as they were until each is next written. Real threads are a
+// few dozen (the largest in production has 15).
 const MAX_FOLLOWERS = 500;
 
 // The judicial types: the same test the MCP server's isJudicial and the app's DocumentRenderer make (a Court… or JudicialCommittee… type).
@@ -31,7 +29,7 @@ const isJudicialType = (type: unknown): boolean => typeof type === 'string' && (
 // Whether a document can have anything to do with a thread: it is a judicial document, or it already points somewhere or carries a root.
 // Everything a prosecutionId can name is a judicial document (a 啟字, a 上字, a case number), so an ordinary 公文 that none of this holds of
 // is in no thread and heads none, and threading it costs reads (the followers query, the node, the "does anything point here" query) to
-// learn nothing. backfillLawsuitRoots checks every document regardless, so a document this skips wrongly is found by the next run of it.
+// learn nothing.
 const mayBeThreaded = (node: Node | null): boolean =>
   !!node && (isJudicialType(node.type) || isLawsuitKey(node.prosecutionId) || isLawsuitKey(node.lawsuitRoot));
 
@@ -117,7 +115,7 @@ class LiveGraph implements Graph {
       }
       frontier = next;
     }
-    if (frontier.length > 0) logger.warn('threadLawsuit: too many followers, left the rest for backfillLawsuitRoots', { docId: id });
+    if (frontier.length > 0) logger.warn('threadLawsuit: too many followers, left the rest as they were until each is next written', { docId: id });
     found.delete(id);
     return [...found];
   }
@@ -187,49 +185,3 @@ export async function threadDocument(event: WriteEvent): Promise<void> {
   const written = await settle(graph, ids);
   if (written > 0) logger.info('threadLawsuit', { docId: id, checked: ids.size, written });
 }
-
-// Files every document the way threadDocument would, for the documents written before it existed.
-//
-// Order matters. Deploy the functions first, so recordDocumentHistory already ignores the field and the ID cache already skips writes
-// that only change it (otherwise every write here archives a spurious version and pings IndexNow). Then run this, then ship the app that
-// reads lawsuitRoot: until this has run, that app finds no thread at all. It only writes documents whose field is wrong, so repeating it
-// is safe.
-//
-// It only reads unless called with { dryRun: false }. The result counts the threads it found and lists what it would change.
-export const backfillLawsuitRoots = onCall({ ...globalFunctionOptions, timeoutSeconds: 540 }, async (request) => {
-  await checkRole(request, 'Chairman');
-  const dryRun = request.data?.dryRun !== false;
-  const snapshot = await documents().select('prosecutionId', 'type', 'lawsuitRoot').get();
-  const nodes = new Map(snapshot.docs.map((d) => [d.id, d.data() as Node]));
-  const followed = new Set(snapshot.docs.map((d) => d.data().prosecutionId).filter(isLawsuitKey));
-  const graph: Graph = {
-    node: async (id) => nodes.get(id) ?? null,
-    followed: async (id) => followed.has(id),
-  };
-  const roots = new Set<string>();
-  const changes: { ref: DocumentReference; root: string | null }[] = [];
-  for (const d of snapshot.docs) {
-    const root = await rootOf(graph, d.id);
-    if (root !== null) roots.add(root);
-    if ((d.data().lawsuitRoot ?? null) !== root) changes.push({ ref: d.ref, root });
-  }
-  if (!dryRun) {
-    // Small batches, because every write fires the history, ID-cache and threading triggers. A document edited meanwhile is re-filed by
-    // threadDocument itself, so no precondition is needed.
-    for (let i = 0; i < changes.length; i += 20) {
-      const batch = db.batch();
-      for (const c of changes.slice(i, i + 20)) batch.update(c.ref, { lawsuitRoot: c.root ?? FieldValue.delete() });
-      await batch.commit();
-    }
-  }
-  logger.info('backfillLawsuitRoots', { dryRun, scanned: snapshot.size, threads: roots.size, changed: changes.length });
-  return {
-    dryRun,
-    scanned: snapshot.size,
-    threads: roots.size,
-    changed: changes.length,
-    updated: dryRun ? 0 : changes.length,
-    // Enough to check by eye before writing.
-    changes: changes.slice(0, 200).map((c) => ({ id: c.ref.id, lawsuitRoot: c.root })),
-  };
-});

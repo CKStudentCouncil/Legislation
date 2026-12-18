@@ -67,7 +67,7 @@ export function canNameDocument(key: string): boolean {
 //
 // It sits under `legislation/` because `match /legislation/{legislation=**}` already lets anyone read, so it needs no rule of its own. Its
 // parent, `_listing`, is never created as a document, and a query of the collection returns documents, not the paths above them, so nothing
-// that lists the laws (the app, the MCP server, buildIdCache) can mistake it for one. Do not give `_listing` a document of its own.
+// that lists the laws (the app, the MCP server) can mistake it for one. Do not give `_listing` a document of its own.
 export const LEGISLATION_LISTING_STAMP = { path: 'legislation/_listing/state/version', field: 'at' } as const;
 
 // Where all public content records when it last changed: any write to a law, and any write that adds, changes or removes a public 公文. The

@@ -35,7 +35,7 @@ describe('meaningfulChange', () => {
     expect(meaningfulChange({ a: 1, lawsuitRoot: 'x', read: false }, { a: 2, lawsuitRoot: 'y', read: true })).toBe(true);
   });
 
-  it('treats a missing publishedAt as null, in either direction (backfillDocumentPublishedAt is not an edit)', () => {
+  it('treats a missing publishedAt as null, in either direction (a document gaining the null is not an edit)', () => {
     expect(meaningfulChange({ a: 1 }, { a: 1, publishedAt: null })).toBe(false);
     expect(meaningfulChange({ a: 1, publishedAt: null }, { a: 1 })).toBe(false);
     expect(meaningfulChange({ a: 1, publishedAt: undefined }, { a: 1, publishedAt: null })).toBe(false);

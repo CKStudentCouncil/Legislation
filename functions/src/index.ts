@@ -5,9 +5,8 @@
 // The Admin SDK is initialised by ./firebase, which each module that needs it imports; nothing here depends on the order of these lines.
 export { addUser, deleteUser, editUser, getAllUsers, lookupUsersByEmail } from './users';
 export { uploadAttachment } from './drive';
-export { publishDocument, notifyDocumentAccess, generateDocumentId, backfillDocumentPublishedAt } from './documents';
-export { buildIdCache, sitemap, recordDocumentHistory, updateLegislationIdCache } from './idcache';
+export { publishDocument, notifyDocumentAccess, generateDocumentId } from './documents';
+export { sitemap, recordDocumentHistory, updateLegislationIdCache } from './idcache';
 export { submitAmendmentRequest, resolveAmendmentRequest } from './amendments';
 export { revertDocument, listDocumentHistory } from './history';
-export { backfillLawsuitRoots } from './lawsuits';
 export { mcp } from './mcp';

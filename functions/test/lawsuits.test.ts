@@ -1,12 +1,10 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { describe, expect, it, vi } from 'vitest';
-import { backfillLawsuitRoots, onlyLawsuitRootChanged, resolve, rootOf, threadDocument } from '../src/lawsuits';
+import { onlyLawsuitRootChanged, resolve, rootOf, threadDocument } from '../src/lawsuits';
 import { walk, type PublicDocument } from '../src/mcp/data';
 import { DELETED, fakeCollection, writeEvent } from './helpers/fake-collection';
 
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), log: vi.fn(), write: vi.fn() }));
-
-const ROOT_ACCOUNT_UID = '5MK7Kr4O9GVg76lHCsy6ex45kP03';
 
 interface TestNode {
   prosecutionId?: unknown;
@@ -264,7 +262,7 @@ describe('resolve() (write-time threading) and walk() (the MCP server) are one w
   });
 });
 
-/* ---------- threadDocument and backfillLawsuitRoots over an in-memory collection ---------- */
+/* ---------- threadDocument over an in-memory collection ---------- */
 
 function useCollection(initial: Record<string, Record<string, unknown>>, failUpdates: Record<string, number> = {}) {
   const fake = fakeCollection(initial, failUpdates);
@@ -412,92 +410,5 @@ describe('threadDocument', () => {
     expect(event.params.docId).toBe(encodeURIComponent('政字第3號'));
     await threadDocument(event);
     expect(fake.log.updates[0].id).toBe('政字第3號');
-  });
-});
-
-describe('backfillLawsuitRoots', () => {
-  const corpus = () => ({
-    政判字第9號: { type: 'CourtVerdict', prosecutionId: '上字第2號' },
-    上字第2號: { type: 'CourtAppeals', prosecutionId: '政字第3號', lawsuitRoot: '確字第1號' },
-    政字第3號: { type: 'CourtProsecutions', prosecutionId: '確字第1號', lawsuitRoot: '確字第1號' },
-    建班主令字第1號: { type: 'Order', lawsuitRoot: 'stale' },
-    建班公字第2號: { type: 'Announcement' },
-  });
-  const run = (data: unknown, uid: string | null = ROOT_ACCOUNT_UID) =>
-    (backfillLawsuitRoots as any).run({ auth: uid ? { uid, token: {} } : undefined, data });
-
-  it('is a dry run unless called with { dryRun: false }: it counts and lists what it would change, and writes nothing', async () => {
-    const fake = useCollection(corpus());
-    for (const data of [undefined, {}, { dryRun: true }, { dryRun: 'false' }, { dryRun: 0 }]) {
-      const out = await run(data);
-      expect(out.dryRun).toBe(true);
-      expect(out.updated).toBe(0);
-    }
-    const out = await run({});
-    expect(out).toEqual({
-      dryRun: true,
-      scanned: 5,
-      threads: 1,
-      changed: 2,
-      updated: 0,
-      changes: [
-        { id: '政判字第9號', lawsuitRoot: '確字第1號' },
-        { id: '建班主令字第1號', lawsuitRoot: null },
-      ],
-    });
-    expect(fake.log.batches).toEqual([]);
-    expect(fake.log.updates).toEqual([]);
-  });
-
-  it('writes with { dryRun: false }: sets the roots that are wrong and deletes those that should not be there', async () => {
-    const fake = useCollection(corpus());
-    const out = await run({ dryRun: false });
-    expect(out).toMatchObject({ dryRun: false, scanned: 5, threads: 1, changed: 2, updated: 2 });
-    expect(fake.log.batches).toEqual([
-      [
-        { id: '政判字第9號', patch: { lawsuitRoot: '確字第1號' } },
-        { id: '建班主令字第1號', patch: { lawsuitRoot: DELETED } },
-      ],
-    ]);
-    expect(fake.store.get('政判字第9號')?.lawsuitRoot).toBe('確字第1號');
-    expect(fake.store.get('建班主令字第1號')).toEqual({ type: 'Order' });
-  });
-
-  it('is safe to repeat: a second run changes nothing', async () => {
-    useCollection(corpus());
-    await run({ dryRun: false });
-    const again = await run({ dryRun: false });
-    expect(again).toMatchObject({ scanned: 5, threads: 1, changed: 0, updated: 0, changes: [] });
-  });
-
-  it('reads only the three fields it needs', async () => {
-    const fake = useCollection(corpus());
-    await run({});
-    expect(fake.log.queries).toEqual([{ field: '*', op: 'all', value: undefined, fields: ['prosecutionId', 'type', 'lawsuitRoot'] }]);
-  });
-
-  it('commits in batches of 20', async () => {
-    const initial: Record<string, Record<string, unknown>> = {
-      政字第1號: { type: 'CourtProsecutions', prosecutionId: '確字第1號', lawsuitRoot: '確字第1號' },
-    };
-    for (let i = 0; i < 45; i++) initial[`d${String(i).padStart(2, '0')}`] = { type: 'CourtVerdict', prosecutionId: '政字第1號' };
-    const fake = useCollection(initial);
-    const out = await run({ dryRun: false });
-    expect(out.changed).toBe(45);
-    expect(fake.log.batches.map((b) => b.length)).toEqual([20, 20, 5]);
-  });
-
-  it('lists at most 200 changes but counts them all', async () => {
-    const initial: Record<string, Record<string, unknown>> = {};
-    for (let i = 0; i < 250; i++) initial[`d${i}`] = { type: 'CourtVerdict', prosecutionId: '確字第1號' };
-    useCollection(initial);
-    const out = await run({});
-    expect(out.changed).toBe(250);
-    expect(out.changes).toHaveLength(200);
-  });
-
-  it('refuses a caller who is not signed in', async () => {
-    useCollection(corpus());
-    await expect(run({}, null)).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 });
