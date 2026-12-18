@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ContentType } from 'src/ts/models.ts';
 import {
+  findOriginalPosition,
   generateContentTitle,
   insertingContent,
   nextLegislationId,
@@ -156,5 +157,39 @@ describe('content by position', () => {
     expect(() => replacingContent(law(), 4, { index: 0, title: 'x' })).toThrow(RangeError);
     expect(() => removingContent(law(), -1)).toThrow(RangeError);
     expect(() => insertingContent(law(), 5, { index: 0, title: 'x' })).toThrow(RangeError);
+  });
+});
+
+describe('findOriginalPosition', () => {
+  // 訴訟典 (JCO002) before and after the repair: a draft saw 第 3-2-5 條 at index 2, which is 第 3-2-6 條 once the law is renumbered.
+  const gapped = [
+    { index: 0, title: '第 3-2-4 條' },
+    { index: 2, title: '第 3-2-5 條' },
+    { index: 3, title: '第 3-2-6 條' },
+    { index: 3, title: '第 三 章' },
+  ];
+  const renumbered = renumberContent(gapped);
+
+  it('uses the number while the item there still has the title', () => {
+    expect(findOriginalPosition(gapped, 2, '第 3-2-5 條')).toBe(1);
+  });
+
+  it('finds the item by its title once the number points at a neighbour', () => {
+    expect(findOriginalPosition(renumbered, 2, '第 3-2-5 條')).toBe(1);
+    expect(findOriginalPosition(renumbered, 3, '第 3-2-6 條')).toBe(2);
+  });
+
+  it('tells apart two items that shared a number', () => {
+    expect(findOriginalPosition(gapped, 3, '第 三 章')).toBe(3);
+  });
+
+  it('finds nothing rather than a neighbour when the title is gone or not unique', () => {
+    expect(findOriginalPosition(renumbered, 1, '第 3-2-9 條')).toBe(-1);
+    expect(findOriginalPosition([...renumbered, { index: 4, title: '第 3-2-5 條' }], 9, '第 3-2-5 條')).toBe(-1);
+  });
+
+  it('falls back to the number when there is no title to check', () => {
+    expect(findOriginalPosition(renumbered, 2, undefined)).toBe(2);
+    expect(findOriginalPosition(renumbered, 9, undefined)).toBe(-1);
   });
 });

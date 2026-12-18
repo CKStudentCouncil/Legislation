@@ -81,3 +81,21 @@ export function removingContent<T extends { index: number }>(items: readonly T[]
   if (!Number.isInteger(position) || position < 0 || position >= items.length) throw new RangeError(`No content at position ${position}`);
   return renumberContent(items.filter((_, i) => i !== position));
 }
+
+/**
+ * Where, in `live`, the item a draft change was written against now stands, or -1. A draft remembers the item's stored `index`, but that number
+ * moves whenever the law is renumbered (an insert, a drag, a deletion, or the repair in the helpers above), and then points at a neighbour. So
+ * the number is trusted only while the item there still has the title the draft saw; otherwise the item is the one with that title, if exactly
+ * one has it. With no title to check (an exported draft keeps only the number of an unchanged item), the number is all there is.
+ */
+export function findOriginalPosition(
+  live: readonly { index: number; title: string }[],
+  originalIndex: number | undefined,
+  originalTitle: string | undefined,
+): number {
+  if (originalTitle === undefined) return live.findIndex((item) => item.index === originalIndex);
+  const atIndex = live.findIndex((item) => item.index === originalIndex && item.title === originalTitle);
+  if (atIndex !== -1) return atIndex;
+  const byTitle = live.flatMap((item, position) => (item.title === originalTitle ? [position] : []));
+  return byTitle.length === 1 ? byTitle[0]! : -1;
+}
