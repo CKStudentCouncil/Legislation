@@ -140,7 +140,7 @@ export async function refreshIdCache(type: 'documents' | 'legislation', event: W
   if (type === 'documents') {
     // threadLawsuit re-filing a thread is not a change to the page, so its lastmod and IndexNow stay as they were.
     if (onlyLawsuitRootChanged(before, after)) return;
-    // Likewise backfillJudicialShare stamping the Judicial Committee into editorRoles.
+    // Likewise the share prompt adding the Judicial Committee to editorRoles.
     if (onlyJudicialShareChanged(before, after)) return;
     // A document that was not listed and is not now (every save of a draft or a confidential document) has nothing to add to the cache or
     // take out of it. This used to delete a field that was never there, on every save.

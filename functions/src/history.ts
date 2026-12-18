@@ -43,7 +43,7 @@ export async function recordHistory(event: WriteEvent): Promise<void> {
   const afterData = after.data()!;
   const beforeData = before?.exists ? before.data()! : null;
   if (!meaningfulChange(beforeData, afterData)) return;
-  // backfillJudicialShare adding the Judicial Committee to editorRoles is bookkeeping, not an edit.
+  // The share prompt adding the Judicial Committee to editorRoles (ManageSingleDocumentPage's ?askShare) is bookkeeping, not an edit.
   if (onlyJudicialShareChanged(beforeData ?? undefined, afterData)) return;
 
   // NOTE: event.params values are URL-encoded in v2 Firestore triggers, so a Chinese doc ID
