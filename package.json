@@ -20,8 +20,8 @@
   },
   "dependencies": {
     "@quasar/extras": "^2.1.0",
-    "@sentry/vue": "^11.27.0",
-    "algoliasearch": "^5.67.0",
+    "@sentry/vue": "^11.28.0",
+    "algoliasearch": "^5.68.0",
     "diff": "^9.0.0",
     "firebase": "^13.5.1",
     "html-to-text": "^10.0.1",
@@ -29,24 +29,24 @@
     "js-confetti": "^0.13.1",
     "pinia": "^3.0.4",
     "quasar": "^2.36.0",
-    "sanitize-html": "^2.18.2",
+    "sanitize-html": "^2.19.0",
     "v-code-diff": "^1.16.0",
-    "vue": "^3.5.47",
+    "vue": "^3.5.48",
     "vue-draggable-plus": "^0.6.1",
     "vue-gtag": "~3.7.1",
     "vue-instantsearch": "^4.33.1",
-    "vue-router": "^5.7.1",
+    "vue-router": "^5.7.6",
     "vuefire": "^3.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^6.0.0",
     "@quasar/app-vite": "^3.10.4",
-    "@sentry/vite-plugin": "^11.27.0",
+    "@sentry/vite-plugin": "^11.28.0",
     "@types/html-to-text": "^9.0.4",
     "@types/node": "^26.6.12",
     "@types/sanitize-html": "^2.16.2",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.6.0",
@@ -61,7 +61,7 @@
     "vite-plugin-checker": "^1.1.0",
     "vite-plugin-eslint2": "^6.0.0",
     "vitest": "^5",
-    "vue-tsc": "^3.4.1"
+    "vue-tsc": "^3.4.3"
   },
   "engines": {
     "node": "^24.12.0"
