@@ -408,11 +408,11 @@ Uses `v-code-diff`'s `CodeDiff` component with `diff-style="char"` and `force-in
 
 ### `InlineDiffRenderer.vue`
 
-Computes and renders granular character-level text diffs natively. Used by `DraftAmendmentPage` and `DraftAmendmentDiffPrint` to highlight additions in red underline and deletions in grey strikethrough visually without large third-party widget overheads. Uses the `diff` library under the hood.
+Computes and renders granular character-level text diffs natively. Used by `DraftAmendmentPage` and `DraftAmendmentDiffPrint` to highlight additions in red underline and deletions in red strikethrough visually without large third-party widget overheads. Uses the `diff` library under the hood. By default both are shown inline; `side="old"` shows only the old text with its deletions struck through, `side="new"` only the new text with its additions underlined.
 
 ### `DraftAmendmentDiffPrint.vue`
 
-A print-only styled component (`@media print`) for rendering the draft amendment comparison table. It outputs either a three-column line-by-line comparison (for partial edits) or a full document replacement view (for full edits). Implements forced page-margin padding and fake footers (`tfoot`) to ensure printed table rows break across A4 paper bounds without losing borders.
+A print-only styled component (`@media print`) for rendering the draft amendment comparison table. It outputs either a three-column line-by-line comparison (for partial edits: deletions are struck through in 現行條文, additions underlined in 修正條文, and a clause added or deleted whole is marked whole) or a full document replacement view (for full edits). Implements forced page-margin padding and fake footers (`tfoot`) to ensure printed table rows break across A4 paper bounds without losing borders.
 
 ---
 
