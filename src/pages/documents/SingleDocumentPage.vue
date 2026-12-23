@@ -17,6 +17,9 @@
           <q-btn class="no-print" dense flat :icon="matZoomOut" size="20px" @click="size -= 10">
             <q-tooltip>縮小</q-tooltip>
           </q-btn>
+          <q-btn v-if="lawsuitLink" class="no-print" dense flat :icon="matGavel" size="20px" :to="lawsuitLink" aria-label="歷審裁判">
+            <q-tooltip>歷審裁判</q-tooltip>
+          </q-btn>
         </q-no-ssr>
         <DocumentRenderer :doc="doc" :style="`zoom: ${size}%`" />
         <DocumentSeparator v-if="doc.attachments.length > 0" />
@@ -34,10 +37,10 @@
 </template>
 
 <script lang="ts" setup>
-import { matPrint, matShare, matZoomIn, matZoomOut } from '@quasar/extras/material-icons';
+import { matGavel, matPrint, matShare, matZoomIn, matZoomOut } from '@quasar/extras/material-icons';
 import { useRoute } from 'vue-router';
 import { usePrint } from 'src/ts/print.ts';
-import { onMounted, onServerPrefetch, ref, useSSRContext } from 'vue';
+import { computed, onMounted, onServerPrefetch, ref, useSSRContext } from 'vue';
 import AttachmentDisplay from 'components/AttachmentDisplay.vue';
 import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import DocumentSeparator from 'components/DocumentSeparator.vue';
@@ -49,7 +52,7 @@ import { copyDocLink } from 'src/ts/utils.ts';
 import { getMeta, stripHtml } from 'src/ts/text-utils.ts';
 import { errorCode } from 'src/ts/firebase-errors.ts';
 import { documentJsonLd, ldJsonScript } from 'src/ts/structured-data.ts';
-import { convertToChineseDay } from 'src/ts/shared-utils.ts';
+import { convertToChineseDay, isLawsuitKey } from 'src/ts/shared-utils.ts';
 
 const route = useRoute();
 const ssrContext = import.meta.env.QUASAR_SERVER ? useSSRContext() : null;
@@ -57,6 +60,14 @@ const doc = ref();
 const content = ref();
 const size = ref(100); // %
 const embed = ref(true);
+
+// The case this document belongs to, opened on this document. `d` is its Firestore key (the route's id), which is what the lawsuit page
+// matches on, and not getFullId(), which can disagree with the key after an ID edit.
+const lawsuitLink = computed(() => {
+  const root = doc.value?.lawsuitRoot;
+  if (!isLawsuitKey(root)) return null;
+  return `/document/judicial/lawsuit/${encodeURIComponent(root)}?d=${encodeURIComponent(route.params.id as string)}`;
+});
 
 const { handlePrint } = usePrint({
   content: content,
