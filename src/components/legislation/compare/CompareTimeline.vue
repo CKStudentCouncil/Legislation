@@ -1,23 +1,55 @@
 <template>
-  <div class="timeline">
+  <div ref="root" :class="['timeline', { 'timeline--articles-folded': wide && folded.articles, 'timeline--points-folded': wide && folded.points }]">
     <!-- which article -->
-    <section v-if="!$q.screen.lt.md" aria-label="選擇條文" class="surface timeline__articles no-print">
-      <q-input v-model="query" aria-label="找條次或條名" clearable dense filled placeholder="找條次或條名">
-        <template #prepend><q-icon :name="matSearch" size="20px" /></template>
-      </q-input>
-      <ul ref="list">
-        <li v-for="item of listed" :key="item.number + item.subtitle">
-          <button :aria-current="item === selected ? 'true' : undefined" class="timeline__article" type="button" @click="pickArticle(item)">
-            <span>
-              <b>第 {{ item.number }} 條</b>
-              <small>{{ item.gone ? '（已刪除）' : item.subtitle }}</small>
-            </span>
-            <em>改過 {{ item.changes.length }} 次</em>
-          </button>
-        </li>
-      </ul>
-      <p v-if="!listed.length" class="timeline__hint">{{ query ? '沒有符合的條文。' : '存下全文的版本之間，沒有條文改過。' }}</p>
-      <p v-if="since" class="timeline__hint">次數自 {{ since }} 存下全文起算</p>
+    <section
+      v-if="wide"
+      :class="['surface timeline__panel timeline__articles no-print', { 'timeline__panel--folded': folded.articles }]"
+      aria-label="選擇條文"
+      data-flip
+    >
+      <button
+        aria-expanded="false"
+        aria-label="展開條文清單"
+        class="timeline__rail"
+        data-unfold="articles"
+        type="button"
+        @click="fold('articles', false)"
+      >
+        <q-icon :name="matChevronRight" size="20px" />
+        <span>條文清單</span>
+      </button>
+      <div class="timeline__body">
+        <header class="timeline__panel-head">
+          <h2>條文清單</h2>
+          <q-btn
+            :icon="matChevronLeft"
+            aria-expanded="true"
+            aria-label="收合條文清單"
+            class="timeline__fold"
+            data-fold="articles"
+            dense
+            flat
+            round
+            @click="fold('articles', true)"
+          />
+        </header>
+        <q-input v-model="query" aria-label="找條次或條名" clearable dense filled placeholder="找條次或條名">
+          <template #prepend><q-icon :name="matSearch" size="20px" /></template>
+        </q-input>
+        <ul ref="list">
+          <li v-for="item of listed" :key="item.number + item.subtitle">
+            <button :aria-current="item === selected ? 'true' : undefined" class="timeline__article" type="button" @click="pickArticle(item)">
+              <span>
+                <b>第 {{ item.number }} 條</b>
+                <small>{{ item.gone ? '（已刪除）' : item.subtitle }}</small>
+              </span>
+              <em>改過 {{ item.changes.length }} 次</em>
+            </button>
+          </li>
+        </ul>
+        <p v-if="!listed.length" class="timeline__hint">{{ query ? '沒有符合的條文。' : '存下全文的版本之間，沒有條文改過。' }}</p>
+        <p v-if="since" class="timeline__hint">次數自 {{ since }} 存下全文起算</p>
+      </div>
     </section>
     <q-select
       v-else
@@ -35,38 +67,70 @@
 
     <template v-if="selected">
       <!-- which two points in its life -->
-      <section :aria-label="`第 ${selected.number} 條的沿革`" class="surface timeline__points no-print">
-        <h2>第 {{ selected.number }} 條的沿革</h2>
-        <ol>
-          <li v-for="point of points" :key="point.id">
-            <button
-              :aria-current="point.index === toPoint ? 'true' : undefined"
-              :class="['timeline__node', { 'timeline__node--from': point.index === fromPoint, 'timeline__node--to': point.index === toPoint }]"
-              type="button"
-              @click="pickPoint(point.index)"
-            >
+      <section
+        :aria-label="`第 ${selected.number} 條的沿革`"
+        :class="['surface timeline__panel timeline__points no-print', { 'timeline__panel--folded': wide && folded.points }]"
+        data-flip
+      >
+        <button
+          v-if="wide"
+          aria-expanded="false"
+          aria-label="展開本條沿革"
+          class="timeline__rail"
+          data-unfold="points"
+          type="button"
+          @click="fold('points', false)"
+        >
+          <q-icon :name="matChevronRight" size="20px" />
+          <span>本條沿革</span>
+        </button>
+        <div class="timeline__body">
+          <header class="timeline__panel-head">
+            <h2>第 {{ selected.number }} 條的沿革</h2>
+            <q-btn
+              v-if="wide"
+              :icon="matChevronLeft"
+              aria-expanded="true"
+              aria-label="收合本條沿革"
+              class="timeline__fold"
+              data-fold="points"
+              dense
+              flat
+              round
+              @click="fold('points', true)"
+            />
+          </header>
+          <ol>
+            <li v-for="point of points" :key="point.id">
+              <button
+                :aria-current="point.index === toPoint ? 'true' : undefined"
+                :class="['timeline__node', { 'timeline__node--from': point.index === fromPoint, 'timeline__node--to': point.index === toPoint }]"
+                type="button"
+                @click="pickPoint(point.index)"
+              >
+                <span aria-hidden="true" class="timeline__dot" />
+                <span class="timeline__text">
+                  <b>{{ point.label }}</b>
+                  <small>{{ point.note }}</small>
+                </span>
+                <span v-if="point.index === toPoint" class="tag tag--accent">終點</span>
+                <span v-else-if="point.index === fromPoint" class="tag tag--accent">起點</span>
+              </button>
+            </li>
+            <li v-for="(amendment, i) of unstored" :key="`unstored-${i}`" class="timeline__node timeline__node--unstored">
               <span aria-hidden="true" class="timeline__dot" />
               <span class="timeline__text">
-                <b>{{ point.label }}</b>
-                <small>{{ point.note }}</small>
+                <b>{{ formatDate(amendment.amendedAt) }}</b>
+                <small>{{ amendment.brief }}</small>
               </span>
-              <span v-if="point.index === toPoint" class="tag tag--accent">終點</span>
-              <span v-else-if="point.index === fromPoint" class="tag tag--accent">起點</span>
-            </button>
-          </li>
-          <li v-for="(amendment, i) of unstored" :key="`unstored-${i}`" class="timeline__node timeline__node--unstored">
-            <span aria-hidden="true" class="timeline__dot" />
-            <span class="timeline__text">
-              <b>{{ formatDate(amendment.amendedAt) }}</b>
-              <small>{{ amendment.brief }}</small>
-            </span>
-            <span class="tag">未存全文</span>
-          </li>
-        </ol>
+              <span class="tag">未存全文</span>
+            </li>
+          </ol>
+        </div>
       </section>
 
       <!-- what changed between them -->
-      <article class="sheet timeline__result">
+      <article class="sheet timeline__result" data-flip>
         <header class="timeline__head">
           <h3>
             第 {{ selected.number }} 條
@@ -115,16 +179,16 @@
         <template v-else>
           <p v-if="entry?.status === 'noted'" class="timeline__hint">條文未改。{{ noteOf(entry) }}</p>
           <p v-else-if="entry?.status === 'unchanged'" class="timeline__hint">這兩個版本的本條相同。</p>
-          <div v-if="layout === 'side'" class="timeline__side">
-            <div>
+          <SplitPane v-if="layout === 'side'" kind="side">
+            <template #start>
               <p class="timeline__side-label">修正前</p>
               <DiffBody :after="textOf(after)" :before="textOf(before)" :fold="false" side="old" />
-            </div>
-            <div>
+            </template>
+            <template #end>
               <p class="timeline__side-label">修正後</p>
               <DiffBody :after="textOf(after)" :before="textOf(before)" :fold="false" side="new" />
-            </div>
-          </div>
+            </template>
+          </SplitPane>
           <CompareRewrite v-else-if="entry && isRewrite(entry)" :after="textOf(after)" :before="textOf(before)" />
           <DiffBody v-else :after="textOf(after)" :before="textOf(before)" :fold="!printing" />
         </template>
@@ -149,9 +213,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
-import { matOpenInNew, matSearch } from '@quasar/extras/material-icons';
+import { matChevronLeft, matChevronRight, matOpenInNew, matSearch } from '@quasar/extras/material-icons';
 import { trackChoice } from 'src/ts/analytics.ts';
 import { formatDate } from 'src/ts/text-utils.ts';
 import { articleHistories, CURRENT, isRewrite, noteOf, statusOf, textOf } from 'src/ts/legislation-compare.ts';
@@ -159,6 +223,7 @@ import type { ArticleHistory, ComparedEntry, LawVersion } from 'src/ts/legislati
 import type { LegislationContent, LegislationHistory } from 'src/ts/models.ts';
 import CompareRewrite from 'components/legislation/compare/CompareRewrite.vue';
 import DiffBody from 'components/legislation/compare/DiffBody.vue';
+import SplitPane from 'components/legislation/compare/SplitPane.vue';
 import { STATUS_LABEL, STATUS_TONE } from 'components/legislation/compare/shared.ts';
 
 // 條文年表: one article through every version whose text was stored.
@@ -288,12 +353,84 @@ watch(
 
 // The article opened on may be far down the list: bring it into the list's view, leaving the page where it is.
 const list = ref<HTMLElement | null>(null);
-onMounted(() => {
-  const current = list.value?.querySelector<HTMLElement>('[aria-current="true"]');
-  if (!list.value || !current) return;
-  const offset = current.getBoundingClientRect().top - list.value.getBoundingClientRect().top;
-  list.value.scrollTop += offset - (list.value.clientHeight - current.clientHeight) / 2;
-});
+watch(
+  list,
+  () => {
+    const current = list.value?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list.value || !current) return;
+    const offset = current.getBoundingClientRect().top - list.value.getBoundingClientRect().top;
+    list.value.scrollTop += offset - (list.value.clientHeight - current.clientHeight) / 2;
+  },
+  { flush: 'post' },
+);
+
+// Where the two panels stand beside the text, either can be folded to a rail to give the text the room; with both folded the rails share
+// one column. Remembered for next time.
+type Panel = 'articles' | 'points';
+const PANELS_KEY = 'compare-folded-panels';
+const wide = computed(() => !$q.screen.lt.md);
+const folded = reactive({ articles: false, points: false, ...rememberedFolds() });
+const root = ref<HTMLElement | null>(null);
+
+function rememberedFolds(): Partial<Record<Panel, boolean>> {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(PANELS_KEY) ?? '{}') as Partial<Record<Panel, unknown>> | null;
+    return { articles: stored?.articles === true, points: stored?.points === true };
+  } catch {
+    return {};
+  }
+}
+
+const MOVE = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+
+async function fold(panel: Panel, away: boolean) {
+  const all = (selector: string) => [...root.value!.querySelectorAll<HTMLElement>(selector)];
+  const boxes = all('[data-flip]');
+  const bodies = all('.timeline__body');
+  // where each box is seen now, part way through an earlier move included
+  const from = boxes.map((box) => box.getBoundingClientRect());
+  // a closing panel keeps its width inside, so that its text does not wrap again as it narrows
+  for (const body of bodies) body.style.width = `${body.offsetWidth}px`;
+  for (const box of boxes) box.getAnimations().forEach((animation) => animation.cancel());
+
+  folded[panel] = away;
+  trackChoice('compare_panel', `${panel}_${away ? 'closed' : 'open'}`);
+  try {
+    window.localStorage.setItem(PANELS_KEY, JSON.stringify(folded));
+  } catch {
+    // remembered for this visit only
+  }
+  await nextTick();
+
+  // an open panel takes its new width at once, and is uncovered as it widens
+  for (const body of bodies) {
+    if (body.closest('.timeline__panel--folded')) continue;
+    body.style.width = '';
+    body.style.width = `${body.offsetWidth}px`;
+  }
+  const release = () => bodies.forEach((body) => (body.style.width = ''));
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) release();
+  else slide(boxes, from, release);
+  // the button that was pressed is hidden now: hand the focus to the one that undoes it
+  root.value?.querySelector<HTMLElement>(`[data-${away ? 'unfold' : 'fold'}="${panel}"]`)?.focus({ preventScroll: true });
+}
+
+// The grid jumps to its new shape; each box is then drawn from where it was to where it now is.
+function slide(boxes: HTMLElement[], from: DOMRect[], done: () => void) {
+  const moves = boxes.map((box, i) => {
+    const was = from[i]!;
+    const is = box.getBoundingClientRect();
+    const start: Keyframe = { transform: `translate(${was.left - is.left}px, ${was.top - is.top}px)`, width: `${was.width}px` };
+    const end: Keyframe = { transform: 'translate(0, 0)', width: `${is.width}px` };
+    // A panel's height moves too. The margin holds the room it takes at its final size, so that nothing below it moves twice.
+    if (box.classList.contains('timeline__panel')) {
+      Object.assign(start, { height: `${was.height}px`, marginBottom: `${is.height - was.height}px` });
+      Object.assign(end, { height: `${is.height}px`, marginBottom: '0px' });
+    }
+    return box.animate([start, end], MOVE);
+  });
+  moves[0]!.onfinish = done;
+}
 
 function pickArticle(item: ArticleHistory) {
   trackChoice('compare_article', item.number);
@@ -318,10 +455,39 @@ function pickFrom(id: string) {
 
 <style lang="scss">
 .timeline {
+  --articles-width: 230px;
+  --points-width: 270px;
   display: grid;
-  grid-template-columns: 230px 270px minmax(0, 1fr);
+  grid-template-columns: var(--articles-width) var(--points-width) minmax(0, 1fr);
   align-items: start;
   gap: 16px;
+
+  &.timeline--articles-folded {
+    --articles-width: 44px;
+  }
+
+  &.timeline--points-folded {
+    --points-width: 44px;
+  }
+
+  // both folded: one rail above the other, in one column
+  &.timeline--articles-folded.timeline--points-folded {
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 10px;
+
+    .timeline__articles {
+      grid-area: 1 / 1;
+    }
+
+    .timeline__points {
+      grid-area: 2 / 1;
+    }
+
+    .timeline__result {
+      grid-area: 1 / 2 / span 2;
+    }
+  }
 
   ul,
   ol {
@@ -330,12 +496,16 @@ function pickFrom(id: string) {
     list-style: none;
   }
 
-  &__articles,
-  &__points {
-    padding: 12px;
+  &__panel {
+    position: relative;
+    overflow: hidden;
+  }
+
+  &__body {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    padding: 12px;
   }
 
   &__articles ul {
@@ -343,11 +513,85 @@ function pickFrom(id: string) {
     overflow-y: auto;
   }
 
-  &__points h2 {
-    margin: 0 4px;
-    font-size: 0.95rem;
+  &__panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+
+    h2 {
+      margin: 0 4px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+  }
+
+  &__fold {
+    color: var(--label-2);
+
+    @media (pointer: coarse) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
+  // a folded panel: a strip that names it and brings it back
+  &__rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    gap: 8px;
+    padding: 12px 0;
+    border: 0;
+    border-radius: 15px;
+    background: none;
+    color: var(--label);
+    font: inherit;
+    font-size: 0.9rem;
     font-weight: 700;
-    line-height: 1.5;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--surface-hover);
+    }
+
+    // the panel clips what reaches outside it
+    &:focus-visible {
+      border-radius: 15px;
+      outline-offset: -3px;
+    }
+
+    span {
+      writing-mode: vertical-rl;
+      letter-spacing: 0.15em;
+      white-space: nowrap;
+    }
+  }
+
+  // A panel has two faces, its contents and its rail. The one not in use fades out over the other and leaves the tab order.
+  &__body,
+  &__rail {
+    transition: opacity 0.25s ease;
+  }
+
+  .timeline__panel--folded > .timeline__body,
+  .timeline__panel:not(.timeline__panel--folded) > .timeline__rail {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.15s ease,
+      visibility 0s linear 0.15s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .timeline__panel > * {
+      transition: none;
+    }
   }
 
   &__article,
@@ -486,12 +730,6 @@ function pickFrom(id: string) {
     }
   }
 
-  &__side {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    gap: 16px;
-  }
-
   &__side-label {
     margin: 0 0 4px;
     color: var(--label-2);
@@ -508,11 +746,17 @@ function pickFrom(id: string) {
     border-top: 1px solid var(--separator);
   }
 
-  @media screen and (max-width: 1199px) {
-    grid-template-columns: 210px minmax(0, 1fr);
+  // Not wide enough for three columns: the text goes below the panels, unless folding one has made room beside them.
+  @media screen and (min-width: 1024px) and (max-width: 1199px) {
+    --articles-width: 200px;
+    --points-width: 230px;
 
-    .timeline__result {
-      grid-column: 1 / -1;
+    &:not(.timeline--articles-folded, .timeline--points-folded) {
+      grid-template-columns: 210px minmax(0, 1fr);
+
+      .timeline__result {
+        grid-column: 1 / -1;
+      }
     }
   }
 
@@ -521,7 +765,13 @@ function pickFrom(id: string) {
 
     // the points in a row, to be swept along
     .timeline__points {
-      padding: 6px;
+      .timeline__body {
+        padding: 6px;
+      }
+
+      .timeline__panel-head {
+        display: contents;
+      }
 
       h2 {
         position: absolute;

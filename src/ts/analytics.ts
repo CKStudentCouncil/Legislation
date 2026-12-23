@@ -31,6 +31,8 @@ export type UiChoice =
   | 'compare_expand'
   | 'compare_article'
   | 'compare_layout'
+  | 'compare_panel'
+  | 'compare_split'
   | 'compare_action'
   // drafting an amendment
   | 'draft_screen'

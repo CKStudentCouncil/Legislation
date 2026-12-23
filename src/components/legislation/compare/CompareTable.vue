@@ -23,79 +23,96 @@
       </nav>
     </section>
 
-    <table class="compare-table">
-      <caption class="sr-only">
-        條文對照表
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">
-            修正後 <span class="compare-table__version">{{ toLabel }}</span>
-          </th>
-          <th scope="col">
-            修正前 <span class="compare-table__version">{{ fromLabel }}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody v-if="!shown.length">
-        <tr>
-          <td class="compare-table__none" colspan="2">兩個版本的條文相同。</td>
-        </tr>
-      </tbody>
-      <tbody v-for="entry of shown" :id="anchorOf(entry)" :key="entry.key" class="compare-entry">
-        <tr v-if="entry.status === 'unchanged'">
-          <td class="compare-entry__same" colspan="2">
-            <p :class="['compare-entry__heading', { 'compare-entry__heading--division': !isClause(entry.after!) }]">{{ headingOf(entry.after!) }}</p>
-            <p v-if="entry.after!.deleted" class="text-label-2">（刪除）</p>
-            <DiffBody v-else :after="textOf(entry.after)" :before="textOf(entry.after)" :fold="false" plain side="new" />
-          </td>
-        </tr>
-        <template v-else>
-          <tr class="compare-entry__head">
-            <th colspan="2" scope="rowgroup">
-              <span class="compare-entry__heading">
-                <DiffText
-                  :after="entry.after && headingOf(entry.after)"
-                  :before="entry.before ? headingOf(entry.before) : entry.after && headingOf(entry.after)"
-                />
-              </span>
-              <span :class="['tag', STATUS_TONE[entry.status], 'no-print']">{{ STATUS_LABEL[entry.status] }}</span>
+    <div ref="host" class="split-host">
+      <SplitHandle
+        v-if="!$q.screen.xs && shown.length"
+        :container="host"
+        :split="split"
+        :style="{ left: `${split.share * 100}%` }"
+        class="no-print"
+      />
+      <table class="compare-table">
+        <colgroup>
+          <col :style="{ width: `${split.share * 100}%` }" />
+          <col />
+        </colgroup>
+        <caption class="sr-only">
+          條文對照表
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">
+              修正後 <span class="compare-table__version">{{ toLabel }}</span>
+            </th>
+            <th scope="col">
+              修正前 <span class="compare-table__version">{{ fromLabel }}</span>
             </th>
           </tr>
-          <tr v-if="entry.status === 'noted'">
-            <td class="compare-entry__note" colspan="2">條文未改。{{ noteOf(entry) }}</td>
+        </thead>
+        <tbody v-if="!shown.length">
+          <tr>
+            <td class="compare-table__none" colspan="2">兩個版本的條文相同。</td>
           </tr>
-          <tr v-else class="compare-entry__cols">
-            <td>
-              <span aria-hidden="true" class="compare-entry__side no-print">修正後</span>
-              <p v-if="entry.status === 'removed'" class="compare-entry__gone">（刪除）</p>
-              <DiffBody v-else :after="textOf(entry.after)" :before="textOf(entry.before)" :fold="!printing" side="new" />
-            </td>
-            <td :class="{ 'compare-entry__before--closed': !isOpen(entry) }" class="compare-entry__before">
-              <button v-if="!isOpen(entry)" class="fold-button compare-entry__reveal no-print" type="button" @click="reveal(entry)">
-                看修正前條文
-              </button>
-              <div class="compare-entry__before-body">
-                <span aria-hidden="true" class="compare-entry__side no-print">修正前</span>
-                <p v-if="entry.status === 'added'" class="compare-entry__gone">（新增）</p>
-                <DiffBody v-else :after="textOf(entry.after)" :before="textOf(entry.before)" :fold="!printing" side="old" />
-              </div>
+        </tbody>
+        <tbody v-for="entry of shown" :id="anchorOf(entry)" :key="entry.key" class="compare-entry">
+          <tr v-if="entry.status === 'unchanged'">
+            <td class="compare-entry__same" colspan="2">
+              <p :class="['compare-entry__heading', { 'compare-entry__heading--division': !isClause(entry.after!) }]">
+                {{ headingOf(entry.after!) }}
+              </p>
+              <p v-if="entry.after!.deleted" class="text-label-2">（刪除）</p>
+              <DiffBody v-else :after="textOf(entry.after)" :before="textOf(entry.after)" :fold="false" plain side="new" />
             </td>
           </tr>
-        </template>
-      </tbody>
-    </table>
+          <template v-else>
+            <tr class="compare-entry__head">
+              <th colspan="2" scope="rowgroup">
+                <span class="compare-entry__heading">
+                  <DiffText
+                    :after="entry.after && headingOf(entry.after)"
+                    :before="entry.before ? headingOf(entry.before) : entry.after && headingOf(entry.after)"
+                  />
+                </span>
+                <span :class="['tag', STATUS_TONE[entry.status], 'no-print']">{{ STATUS_LABEL[entry.status] }}</span>
+              </th>
+            </tr>
+            <tr v-if="entry.status === 'noted'">
+              <td class="compare-entry__note" colspan="2">條文未改。{{ noteOf(entry) }}</td>
+            </tr>
+            <tr v-else class="compare-entry__cols">
+              <td>
+                <span aria-hidden="true" class="compare-entry__side no-print">修正後</span>
+                <p v-if="entry.status === 'removed'" class="compare-entry__gone">（刪除）</p>
+                <DiffBody v-else :after="textOf(entry.after)" :before="textOf(entry.before)" :fold="!printing" side="new" />
+              </td>
+              <td :class="{ 'compare-entry__before--closed': !isOpen(entry) }" class="compare-entry__before">
+                <button v-if="!isOpen(entry)" class="fold-button compare-entry__reveal no-print" type="button" @click="reveal(entry)">
+                  看修正前條文
+                </button>
+                <div class="compare-entry__before-body">
+                  <span aria-hidden="true" class="compare-entry__side no-print">修正前</span>
+                  <p v-if="entry.status === 'added'" class="compare-entry__gone">（新增）</p>
+                  <DiffBody v-else :after="textOf(entry.after)" :before="textOf(entry.before)" :fold="!printing" side="old" />
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { trackChoice } from 'src/ts/analytics.ts';
 import { diffSegments, headingOf, isClause, noteOf, textOf } from 'src/ts/legislation-compare.ts';
 import type { ComparedEntry } from 'src/ts/legislation-compare.ts';
 import DiffBody from 'components/legislation/compare/DiffBody.vue';
 import DiffText from 'components/legislation/compare/DiffText.vue';
 import { scrollToElement, STATUS_LABEL, STATUS_TONE } from 'components/legislation/compare/shared.ts';
+import { useSplit } from 'components/legislation/compare/split.ts';
+import SplitHandle from 'components/legislation/compare/SplitHandle.vue';
 
 // 對照表: the council's own format, 修正後 beside 修正前.
 const props = defineProps<{
@@ -108,6 +125,9 @@ const props = defineProps<{
   printing: boolean;
 }>();
 const emit = defineEmits<{ 'update:scope': [scope: 'changed' | 'all'] }>();
+
+const split = useSplit('table');
+const host = ref<HTMLElement | null>(null);
 
 const SCOPES = [
   { label: '只看修正條文', value: 'changed' },
@@ -374,6 +394,11 @@ function reveal(entry: ComparedEntry) {
 
     .compare-entry {
       break-inside: avoid;
+    }
+
+    // the printed table keeps the council's two equal columns, wherever the line was dragged
+    col {
+      width: 50% !important;
     }
   }
 }

@@ -232,7 +232,9 @@ The whole comparison is in the URL, so it can be linked: `view=table|redline|his
 
 - `CompareTable` — 修正後 beside 修正前, as a printed 對照表 sets them out.
 - `CompareRedline` — the law read through, with what was struck and added marked in place (or only the new, or only the old).
-- `CompareTimeline` — one article across every saved version (`articleHistories`).
+- `CompareTimeline` — one article across every saved version (`articleHistories`). Where its two panels stand beside the text (from 1024px), each folds to a narrow rail, and both rails share one column. The folding is animated by hand (`slide`): the grid jumps to its new shape and each box is drawn from where it was.
+
+The line between two sides can be dragged, by pointer or arrow keys, and double-click or Enter resets it: in the 對照表, the timeline's 並排, a rewritten clause's two boxes, and the drafter's review table. `compare/split.ts` holds one share for each of those four kinds, kept in `localStorage`; `SplitPane` lays out two sides with `SplitHandle` between them, and a table puts `SplitHandle` over its column line (`.split-host`). Below the width where the sides stack there is no line, and print uses equal columns.
 
 Additions are underlined and removals struck through, so neither is told by colour alone. A rewritten clause (`isRewrite`) is shown as the new text and the old one, not as a mesh of marks. The route has `meta.keepScroll`, so changing the query does not send the reader to the top.
 
