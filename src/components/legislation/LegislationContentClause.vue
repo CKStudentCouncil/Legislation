@@ -21,7 +21,7 @@
             flat
             round
             size="sm"
-            @click.stop="copyLink($props.content.index)"
+            @click.stop="copyClauseLink"
           >
             <q-tooltip>複製連結</q-tooltip>
           </q-btn>
@@ -78,6 +78,7 @@ import { computed } from 'vue';
 import type { LegislationContent } from 'src/ts/models.ts';
 import { ContentType } from 'src/ts/models.ts';
 import { copyLink } from 'src/ts/utils.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 import { safeUrl } from 'src/ts/safe-url.ts';
 
 const props = defineProps({
@@ -108,8 +109,14 @@ function itemClass(line: string) {
 const lines = computed(() => props.content.content!.split('\n'));
 const cleanLines = computed(() => props.content.content!.split('\n').filter((line) => !isItem(line)));
 
+function copyClauseLink() {
+  trackChoice('law_action', 'copy_clause_link');
+  copyLink(props.content.index);
+}
+
 function openResolutionUrl(url: string) {
   if (safeUrl(url) === undefined) return;
+  trackChoice('law_action', 'open_resolution');
   window.open(url, '_blank');
 }
 </script>

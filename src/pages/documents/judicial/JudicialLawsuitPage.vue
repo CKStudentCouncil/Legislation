@@ -5,9 +5,31 @@
     <section aria-labelledby="lawsuit-by-number" class="surface lawsuit-panel">
       <h2 id="lawsuit-by-number" class="lawsuit-panel__title">依案件號查詢</h2>
       <q-form class="lawsuit-form" @submit="searchById">
-        <q-option-group v-model="courtType" :options="courtTypeOptions" aria-label="法庭類型" class="lawsuit-form__wide" inline type="radio" />
-        <q-select v-if="courtType === '一般法庭'" v-model="generalCaseType" :options="generalCaseTypeOptions" label="訴訟案件類型" outlined />
-        <q-select v-if="courtType === '憲章法庭'" v-model="idPrefix" :options="constitutionalPrefixOptions" label="案件號字首" outlined />
+        <q-option-group
+          v-model="courtType"
+          :options="courtTypeOptions"
+          aria-label="法庭類型"
+          class="lawsuit-form__wide"
+          inline
+          type="radio"
+          @update:model-value="(value) => trackChoice('judicial_court', `court:${value}`)"
+        />
+        <q-select
+          v-if="courtType === '一般法庭'"
+          v-model="generalCaseType"
+          :options="generalCaseTypeOptions"
+          label="訴訟案件類型"
+          outlined
+          @update:model-value="(value) => trackChoice('judicial_court', `case:${value}`)"
+        />
+        <q-select
+          v-if="courtType === '憲章法庭'"
+          v-model="idPrefix"
+          :options="constitutionalPrefixOptions"
+          label="案件號字首"
+          outlined
+          @update:model-value="(value) => trackChoice('judicial_court', `prefix:${value}`)"
+        />
         <q-select
           v-else
           v-model="idPrefix"
@@ -16,6 +38,7 @@
           :options="generalPrefixOptions"
           label="案件號字首"
           outlined
+          @update:model-value="(value) => trackChoice('judicial_court', `prefix:${value}`)"
         />
         <q-input v-model="idNumber" label="案件號" outlined />
         <div class="lawsuit-form__wide lawsuit-form__submit">
@@ -71,6 +94,7 @@ import { useMeta } from 'quasar';
 import { useDocumentStore } from 'stores/document.ts';
 import { currentReader } from 'src/ts/auth.ts';
 import { isLawsuitKey } from 'src/ts/shared-utils.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 
 const store = useDocumentStore();
 const searching = ref(false);

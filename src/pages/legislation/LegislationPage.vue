@@ -112,6 +112,7 @@
                           clickable
                           @click="
                             sendEvent('click', item, 'Legislation link copied');
+                            trackChoice('law_action', 'copy_link');
                             copyLawLink(item.objectID);
                           "
                         >
@@ -122,7 +123,10 @@
                           v-close-popup
                           :to="`/legislation/${item.objectID}/amendment`"
                           clickable
-                          @click="sendEvent('click', item, 'Legislation amendment clicked')"
+                          @click="
+                            sendEvent('click', item, 'Legislation amendment clicked');
+                            trackChoice('law_action', 'draft');
+                          "
                         >
                           <q-item-section avatar><q-icon :name="matDraw" /></q-item-section>
                           <q-item-section>起草修正</q-item-section>
@@ -172,6 +176,7 @@ import {
   useSSRContext,
 } from 'vue';
 import { copyLawLink, notifyError } from 'src/ts/utils.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 import { getMeta } from 'src/ts/text-utils.ts';
 import { explainSearchError } from 'src/ts/firebase-errors.ts';
 import { renderToString } from 'vue/server-renderer';
@@ -186,6 +191,7 @@ function selectCategory(category: string, refine: (value: string) => void) {
   const next = selected.value === category ? '' : category;
   if (next === selected.value) return;
   selected.value = next;
+  trackChoice('law_category', next || 'all');
   refine(next);
 }
 
@@ -212,6 +218,7 @@ function visibleMatches(item: any) {
 
 function toggleMatches(id: string) {
   if (!openMatches.delete(id)) openMatches.add(id);
+  trackChoice('law_search_matches', openMatches.has(id) ? 'all' : 'some');
 }
 
 function clauseLink(item: any, i: string) {

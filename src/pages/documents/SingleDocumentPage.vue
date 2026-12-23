@@ -23,14 +23,22 @@
             aria-label="列印"
             class="btn-tinted"
             unelevated
-            @click="handlePrint"
+            @click="printDocument"
           />
           <q-btn :icon="matShare" :label="$q.screen.gt.xs ? '分享' : undefined" aria-label="分享" class="btn-tinted" unelevated @click="share" />
-          <q-btn v-if="lawsuitLink" :icon="$q.screen.gt.xs ? matGavel : undefined" :to="lawsuitLink" class="btn-tinted" label="歷審裁判" unelevated />
+          <q-btn
+            v-if="lawsuitLink"
+            :icon="$q.screen.gt.xs ? matGavel : undefined"
+            :to="lawsuitLink"
+            class="btn-tinted"
+            label="歷審裁判"
+            unelevated
+            @click="trackChoice('doc_action', 'lawsuit')"
+          />
           <q-space />
           <div aria-label="文字縮放" class="zoom" role="group">
             <q-btn :disable="size <= MIN_SIZE" :icon="matZoomOut" aria-label="縮小" dense flat round @click="zoom(-10)" />
-            <q-btn :aria-label="`目前 ${size}%，回到原始大小`" :label="`${size}%`" class="zoom__value" dense flat @click="size = 100">
+            <q-btn :aria-label="`目前 ${size}%，回到原始大小`" :label="`${size}%`" class="zoom__value" dense flat @click="resetZoom">
               <q-tooltip>回到原始大小</q-tooltip>
             </q-btn>
             <q-btn :disable="size >= MAX_SIZE" :icon="matZoomIn" aria-label="放大" dense flat round @click="zoom(10)" />
@@ -67,6 +75,7 @@ import { useDocumentStore } from 'stores/document.ts';
 import { useMeta } from 'quasar';
 import { DocumentType } from 'src/ts/models.ts';
 import { event } from 'vue-gtag';
+import { trackChoice } from 'src/ts/analytics.ts';
 import { copyDocLink } from 'src/ts/utils.ts';
 import { getMeta, stripHtml } from 'src/ts/text-utils.ts';
 import { errorCode } from 'src/ts/firebase-errors.ts';
@@ -85,6 +94,7 @@ const MAX_SIZE = 200;
 const size = ref(100); // %
 function zoom(step: number) {
   size.value = Math.min(MAX_SIZE, Math.max(MIN_SIZE, size.value + step));
+  trackChoice('doc_zoom', size.value);
 }
 const embed = ref(true);
 
@@ -103,6 +113,16 @@ const { handlePrint } = usePrint({
   onBeforePrint: () => (embed.value = false),
   onAfterPrint: () => (embed.value = true),
 });
+
+function printDocument() {
+  trackChoice('doc_action', 'print');
+  void handlePrint();
+}
+
+function resetZoom() {
+  size.value = 100;
+  trackChoice('doc_zoom', size.value);
+}
 
 onMounted(() => {
   // In window switches do not trigger SSR
@@ -196,6 +216,7 @@ ${d.fromName ? `會議主席：${d.fromSpecific.translation} ${d.fromName}` : ''
  * means, and is what the rest of the site already offers, so fall back to it.
  */
 async function share() {
+  trackChoice('doc_action', 'share');
   const id = route.params.id as string;
   const title = id + '：' + (doc.value?.subject ?? '');
   const data = { title, text: title, url: window.location.href };

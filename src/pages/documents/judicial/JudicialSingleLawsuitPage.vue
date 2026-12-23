@@ -60,6 +60,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref, watch } from 'vue';
 import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import { copyLink } from 'src/ts/utils.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 import { currentReader } from 'src/ts/auth.ts';
 import { useDocumentStore, type LawsuitDocument } from 'stores/document.ts';
 import { event } from 'vue-gtag';
@@ -88,7 +89,10 @@ function stepIn(docs: LawsuitDocument[]): number {
 // The URL is the step's only home, so Back and Forward move the stepper too.
 const step = computed({
   get: () => stepIn(sortedDocs.value),
+  // Only the reader's own steps come through here (the buttons and the headers): Back and Forward change the URL, which the getter reads.
   set: (index: number) => {
+    const moved = index - step.value;
+    trackChoice('judicial_step', moved === 1 ? 'next' : moved === -1 ? 'previous' : 'jump');
     const d = sortedDocs.value[index]?.documentId;
     if (d) void router.push({ query: { d } });
   },

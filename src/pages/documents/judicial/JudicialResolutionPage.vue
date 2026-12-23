@@ -15,7 +15,7 @@
         :class="moreOpen ? 'btn-open' : 'btn-tinted'"
         label="篩選"
         unelevated
-        @click="moreOpen = !moreOpen"
+        @click="toggleMore"
       >
         <q-badge v-if="moreCount" color="primary" floating>{{ moreCount }}</q-badge>
       </q-btn>
@@ -33,7 +33,7 @@
 
     <div class="res-status">
       <span aria-live="polite" class="text-label-2">{{ loading ? '讀取中' : `共 ${filteredDocs.length} 筆決議文` }}</span>
-      <q-btn v-if="anyFilter" class="btn-tinted" dense label="清除條件" unelevated @click="resetFilters" />
+      <q-btn v-if="anyFilter" class="btn-tinted" dense label="清除條件" unelevated @click="clearResolutionFilters" />
     </div>
 
     <div v-if="loading" class="surface q-pa-lg">
@@ -90,6 +90,7 @@ import { sortBy } from 'src/ts/sort-by.ts';
 import { useMeta } from 'quasar';
 import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import { copyDocLink } from 'src/ts/utils.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 import { getMeta, stripHtml } from 'src/ts/text-utils.ts';
 import { DocumentConfidentiality, DocumentType } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
@@ -162,6 +163,16 @@ const filteredDocs = computed<any[]>(() => {
     );
   });
 });
+
+function toggleMore() {
+  moreOpen.value = !moreOpen.value;
+  trackChoice('resolution_filters', moreOpen.value ? 'open' : 'closed');
+}
+
+function clearResolutionFilters() {
+  trackChoice('resolution_filters', 'clear');
+  resetFilters();
+}
 
 function resetFilters() {
   idNumber.value = '';

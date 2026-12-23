@@ -40,7 +40,11 @@
       </table>
       <div class="law-edit__section">
         <h2>條文</h2>
-        <q-toggle v-model="draggable.content" label="拖曳排序" />
+        <q-toggle
+          v-model="draggable.content"
+          label="拖曳排序"
+          @update:model-value="(on) => trackChoice('manage_reorder', on ? 'law_on' : 'law_off')"
+        />
         <q-btn :icon="matAdd" color="primary" label="新增內容" unelevated @click="addContent()" />
       </div>
       <VueDraggable
@@ -218,6 +222,7 @@ import LegislationAddendum from 'components/legislation/LegislationAddendum.vue'
 import LegislationDialog from 'components/legislation/LegislationDialog.vue';
 import AttachmentListEditor from 'components/AttachmentListEditor.vue';
 import { isUrl } from 'src/ts/checks.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 import { deleteField } from 'firebase/firestore';
 
 interface EditingLegislationContent extends models.LegislationContent {

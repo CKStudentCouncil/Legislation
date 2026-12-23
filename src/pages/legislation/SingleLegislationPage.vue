@@ -20,15 +20,31 @@
     <template v-if="legislation">
       <q-no-ssr>
         <div class="sheet-actions no-print">
-          <q-btn :icon="matLink" class="btn-tinted" label="複製連結" unelevated @click="copyLink()" />
-          <q-btn :icon="matPrint" class="btn-tinted" label="列印" unelevated @click="handlePrint" />
-          <q-btn :icon="matDraw" :to="`/legislation/${route.params.id}/amendment`" class="btn-tinted" label="起草修正" unelevated />
+          <q-btn :icon="matLink" class="btn-tinted" label="複製連結" unelevated @click="copyPageLink" />
+          <q-btn :icon="matPrint" class="btn-tinted" label="列印" unelevated @click="printLaw" />
+          <q-btn
+            :icon="matDraw"
+            :to="`/legislation/${route.params.id}/amendment`"
+            class="btn-tinted"
+            label="起草修正"
+            unelevated
+            @click="trackChoice('law_action', 'draft')"
+          />
+          <q-btn
+            v-if="hasVersions"
+            :icon="matCompareArrows"
+            :to="`/legislation/${route.params.id}/compare`"
+            class="btn-tinted"
+            label="版本比較"
+            unelevated
+            @click="trackChoice('compare_open', 'versions')"
+          />
           <q-space />
           <template v-if="Object.keys(expanded).length > 0">
-            <q-btn :icon="matUnfoldLess" aria-label="收合所有條文" dense flat round @click="collapseAll">
+            <q-btn :icon="matUnfoldLess" aria-label="收合所有條文" dense flat round @click="chooseClauses(false)">
               <q-tooltip>收合所有條文</q-tooltip>
             </q-btn>
-            <q-btn :icon="matUnfoldMore" aria-label="展開所有條文" dense flat round @click="expandAll">
+            <q-btn :icon="matUnfoldMore" aria-label="展開所有條文" dense flat round @click="chooseClauses(true)">
               <q-tooltip>展開所有條文</q-tooltip>
             </q-btn>
           </template>
@@ -65,7 +81,7 @@
             color="primary"
             dense
             flat
-            @click="showAllHistory = !showAllHistory"
+            @click="toggleHistory"
           />
           <table>
             <caption class="sr-only">
@@ -84,24 +100,38 @@
                     <q-btn
                       v-if="history.contentId"
                       :icon="matCompareArrows"
+                      :to="{ path: `/legislation/${route.params.id}/compare`, query: { to: history.contentId } }"
                       color="primary"
                       dense
                       flat
                       label="修正差異"
+                      rel="nofollow"
                       size="sm"
-                      @click="openHistoryDiff(history)"
+                      @click="trackChoice('compare_open', 'changes')"
                     />
                     <q-btn
                       v-if="history.contentId"
                       :icon="matMergeType"
+                      :to="{ path: `/legislation/${route.params.id}/compare`, query: { from: history.contentId, to: 'current' } }"
                       color="primary"
                       dense
                       flat
                       label="與現行比較"
+                      rel="nofollow"
                       size="sm"
-                      @click="openHistoryDiff(history, 'current')"
+                      @click="trackChoice('compare_open', 'current')"
                     />
-                    <q-btn v-if="history.link" :href="safeUrl(history.link)" :icon="matOpenInNew" color="primary" dense flat label="公文" size="sm" />
+                    <q-btn
+                      v-if="history.link"
+                      :href="safeUrl(history.link)"
+                      :icon="matOpenInNew"
+                      color="primary"
+                      dense
+                      flat
+                      label="公文"
+                      size="sm"
+                      @click="trackChoice('law_history', 'open_document')"
+                    />
                   </div>
                 </td>
               </tr>
@@ -116,7 +146,7 @@
           :content="content"
           :expanded="expanded[content.index]"
           :printing="printing"
-          @update:expanded="expanded[content.index] = $event"
+          @update:expanded="toggleClause(content.index, $event)"
         />
         <LegislationAddendum v-for="addendum of legislation.addendum" :key="addendum.createdAt.valueOf()" :addendum="addendum" />
         <AttachmentDisplay
@@ -168,15 +198,6 @@
       </nav>
     </q-scroll-area>
   </q-drawer>
-  <LegislationHistoryDiffDialog
-    v-if="historyDiffRequested"
-    v-model="historyDiffDialog"
-    :compare-target="diffCompareTarget"
-    :current-content="legislation?.content ?? []"
-    :legislation-id="route.params.id as string"
-    :selected-history="selectedHistory"
-    :sorted-history="sortedHistory"
-  />
 </template>
 
 <script lang="ts" setup>
@@ -200,8 +221,9 @@ import {
 import { useRoute } from 'vue-router';
 import { ContentType } from 'src/ts/models.ts';
 import type { LegislationHistory } from 'src/ts/models.ts';
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onServerPrefetch, reactive, ref, useSSRContext, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, onServerPrefetch, reactive, ref, useSSRContext, watch } from 'vue';
 import { event } from 'vue-gtag';
+import { trackChoice } from 'src/ts/analytics.ts';
 import LegislationContent from 'components/legislation/LegislationContent.vue';
 import { copyLink } from 'src/ts/utils.ts';
 import { formatDate, getMeta } from 'src/ts/text-utils.ts';
@@ -217,12 +239,6 @@ import { useLegislationStore } from 'stores/legislation.ts';
 const content = ref();
 const printing = ref(false);
 const expanded = reactive<Record<number, boolean>>({});
-// The diff dialog (and the diff library behind it, a chunk of its own) is fetched when a reader first asks to compare, not with every law.
-const LegislationHistoryDiffDialog = defineAsyncComponent(() => import('components/legislation/LegislationHistoryDiffDialog.vue'));
-const historyDiffRequested = ref(false);
-const historyDiffDialog = ref(false);
-const selectedHistory = ref<LegislationHistory | null>(null);
-const diffCompareTarget = ref<'previous' | 'current'>('previous');
 const route = useRoute();
 // Filled from the store as the page is set up, not after it is mounted. On a direct load the server has already put the law into the store
 // (and the browser got it with the page), so the first client render is the one the server wrote; filling it later made hydration throw the
@@ -305,12 +321,35 @@ function expandAll() {
   }
 }
 
-function openHistoryDiff(history: LegislationHistory, compareTarget: 'previous' | 'current' = 'previous') {
-  selectedHistory.value = history;
-  diffCompareTarget.value = compareTarget;
-  historyDiffRequested.value = true;
-  historyDiffDialog.value = true;
+// What the reader chose, counted. The plain functions above are also what printing uses, so the counting is apart from them.
+function copyPageLink() {
+  trackChoice('law_action', 'copy_link');
+  copyLink();
 }
+
+function printLaw() {
+  trackChoice('law_action', 'print');
+  void handlePrint();
+}
+
+function chooseClauses(open: boolean) {
+  trackChoice('law_clauses', open ? 'expand_all' : 'collapse_all');
+  if (open) expandAll();
+  else collapseAll();
+}
+
+function toggleClause(index: number, open: boolean) {
+  trackChoice('law_special_clause', open ? 'expand' : 'collapse');
+  expanded[index] = open;
+}
+
+function toggleHistory() {
+  showAllHistory.value = !showAllHistory.value;
+  trackChoice('law_history', showAllHistory.value ? 'show_all' : 'show_recent');
+}
+
+// Only an amendment whose full text was stored can be compared.
+const hasVersions = computed(() => !!legislation.value?.history.some((h: LegislationHistory) => h.contentId));
 
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -331,6 +370,7 @@ function scrollTo(index: string) {
 }
 
 function scrollToTop() {
+  trackChoice('law_action', 'scroll_top');
   window.scrollTo({ top: 0, behavior: scrollBehavior() });
 }
 
@@ -410,12 +450,14 @@ function placeIndicator() {
 watch(activeIndex, () => void nextTick(placeIndicator));
 
 function openToc() {
+  trackChoice('law_toc', 'open');
   tocOpen.value = true;
   // The drawer is off screen until now, where nothing has a size to measure.
   setTimeout(placeIndicator, 200);
 }
 
 function chooseInToc(index: string) {
+  trackChoice('law_toc', 'choose');
   if ($q.screen.lt.md) tocOpen.value = false;
   scrollTo(index);
 }

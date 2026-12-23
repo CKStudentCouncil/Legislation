@@ -2,7 +2,12 @@
   <div>
     <div v-if="addLabel || (list && list.length > 0)">
       <q-btn v-if="addLabel" color="positive" flat :icon="matAdd" :label="addLabel" @click="add()" />
-      <q-toggle v-if="list && list.length > 0" v-model="draggable" label="拖曳排序" />
+      <q-toggle
+        v-if="list && list.length > 0"
+        v-model="draggable"
+        label="拖曳排序"
+        @update:model-value="(on) => trackChoice('manage_reorder', on ? 'attachments_on' : 'attachments_off')"
+      />
     </div>
     <VueDraggable
       v-if="list && list.length > 0"
@@ -54,6 +59,7 @@ import type { Attachment } from 'src/ts/models.ts';
 import AttachmentDisplay from 'components/AttachmentDisplay.vue';
 import AttachmentUploader from 'components/AttachmentUploader.vue';
 import ListEditor from 'components/ListEditor.vue';
+import { trackChoice } from 'src/ts/analytics.ts';
 
 const props = defineProps<{
   /** What the uploaded files' names begin with. */

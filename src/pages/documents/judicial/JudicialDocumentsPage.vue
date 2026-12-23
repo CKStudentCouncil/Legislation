@@ -3,14 +3,14 @@
     <JudicialNav />
     <q-no-ssr>
       <div :ref="revealSelected" aria-label="按文書類型篩選" class="type-chips" role="group">
-        <button :aria-pressed="!selected" class="type-chip" type="button" @click="selected = ''">所有公文</button>
+        <button :aria-pressed="!selected" class="type-chip" type="button" @click="selectType('')">所有公文</button>
         <button
           v-for="category of Object.values(DocumentType.VALUES).filter((c) => c.icon)"
           :key="category.firebase"
           :aria-pressed="selected === category.firebase"
           class="type-chip"
           type="button"
-          @click="selected = selected == category.firebase ? '' : category.firebase"
+          @click="selectType(selected == category.firebase ? '' : category.firebase)"
         >
           <q-icon :name="icon(category.icon)" size="18px" />
           {{ category.translation }}
@@ -28,9 +28,15 @@ import { ref } from 'vue';
 import DocumentsPage from 'pages/documents/DocumentsPage.vue';
 import JudicialNav from 'components/documents/JudicialNav.vue';
 import { getMeta } from 'src/ts/text-utils.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 import { useMeta } from 'quasar';
 
 const selected = ref(DocumentType.JudicialCommitteeExplanation.firebase);
+
+function selectType(type: string) {
+  selected.value = type;
+  trackChoice('judicial_type', type || 'all');
+}
 
 // On a phone the chips are one scrolling row, and the one chosen to begin with is off its edge. Bring it in once, when the row appears.
 let revealed = false;
