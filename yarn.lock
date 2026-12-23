@@ -6939,9 +6939,9 @@ re2@^1.17.7:
     node-gyp "^13.0.1"
 
 re2js@^2.8.3:
-  version "2.11.0"
-  resolved "https://registry.yarnpkg.com/re2js/-/re2js-2.11.0.tgz#13b39eeafb055c33f1b3b0a491fb89225085bb17"
-  integrity sha512-AUEYOZh80ndDTsO4lge/I158J/3DPdBMyl1Al7v01bRbLfbrmTAYY+QzJaNNhNosEyyl0JsPw6aXL/TOCrru0Q==
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/re2js/-/re2js-2.13.0.tgz#9be288a384741a1c56bf2f868c8e03573f04fa50"
+  integrity sha512-h0k47YTLehBNpdNqdKHrufKAYnoONVmdJO48AIBKaAzQJDmi2mye7iR2TL/hz9bTuV42zc4LKbGaebJcYZWx0A==
 
 "react@>= 0.14.0":
   version "19.2.0"
