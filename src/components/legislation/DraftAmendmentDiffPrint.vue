@@ -15,66 +15,22 @@
         </thead>
         <tbody>
           <!-- Iterate over partial changes -->
-          <tr v-for="change in printablePartialChanges" :key="change.id">
+          <tr v-for="change in comparisonRows" :key="change.id">
             <td class="text-left" style="vertical-align: top">
-              <!-- After (修正條文) -->
+              <!-- After (修正條文): what the amendment adds is underlined; what it removes is not shown here -->
               <div v-if="change.status === 'deleted'" class="text-bold" style="white-space: break-spaces">（刪除）</div>
-              <div
-                v-else-if="
-                  change.current.type.firebase === ContentType.Clause.firebase || change.current.type.firebase === ContentType.SpecialClause.firebase
-                "
-              >
-                <div class="text-bold">
-                  {{ change.current.title }}<template v-if="change.current.subtitle"> 【{{ change.current.subtitle }}】</template>
-                </div>
-                <div>
-                  <InlineDiffRenderer
-                    v-if="change.status === 'modified'"
-                    :old-string="change.originalContent?.content || ''"
-                    :new-string="change.current.content || ''"
-                    render-lines
-                  />
-                  <InlineDiffRenderer v-else :old-string="change.current.content || ''" :new-string="change.current.content || ''" render-lines />
-                </div>
-              </div>
-              <div v-else>
-                <div class="text-bold">{{ change.current.title }} {{ change.current.subtitle }}</div>
-                <div v-if="change.current.content">
-                  <InlineDiffRenderer
-                    v-if="change.status === 'modified'"
-                    :old-string="change.originalContent?.content || ''"
-                    :new-string="change.current.content || ''"
-                    render-lines
-                  />
-                  <InlineDiffRenderer v-else :old-string="change.current.content || ''" :new-string="change.current.content || ''" render-lines />
-                </div>
-              </div>
+              <template v-else>
+                <div class="text-bold"><InlineDiffRenderer :old-string="change.oldHeading" :new-string="change.newHeading" side="new" /></div>
+                <InlineDiffRenderer v-if="change.newText" :old-string="change.oldText" :new-string="change.newText" side="new" render-lines />
+              </template>
             </td>
             <td class="text-left" style="vertical-align: top">
-              <!-- Before (現行條文) -->
+              <!-- Before (現行條文): what the amendment removes is struck through; what it adds is not shown here -->
               <div v-if="change.status === 'added'" class="text-bold" style="white-space: break-spaces">（新增）</div>
-              <div
-                v-else-if="
-                  change.originalContent?.type.firebase === ContentType.Clause.firebase ||
-                  change.originalContent?.type.firebase === ContentType.SpecialClause.firebase
-                "
-              >
-                <div class="text-bold">
-                  {{ change.originalContent?.title
-                  }}<template v-if="change.originalContent?.subtitle"> 【{{ change.originalContent?.subtitle }}】</template>
-                </div>
-                <div>
-                  <InlineDiffRenderer
-                    :old-string="change.originalContent?.content || ''"
-                    :new-string="change.originalContent?.content || ''"
-                    render-lines
-                  />
-                </div>
-              </div>
-              <div v-else>
-                <div class="text-bold">{{ change.originalContent?.title }} {{ change.originalContent?.subtitle }}</div>
-                <div v-if="change.originalContent?.content" style="white-space: break-spaces">{{ change.originalContent?.content }}</div>
-              </div>
+              <template v-else>
+                <div class="text-bold"><InlineDiffRenderer :old-string="change.oldHeading" :new-string="change.newHeading" side="old" /></div>
+                <InlineDiffRenderer v-if="change.oldText" :old-string="change.oldText" :new-string="change.newText" side="old" render-lines />
+              </template>
             </td>
             <td class="text-left" style="vertical-align: top; white-space: break-spaces">{{ change.comment }}</td>
           </tr>
@@ -184,6 +140,30 @@ const titleLines = computed(() => {
 const printablePartialChanges = computed(() => {
   return props.partialContent.filter((c) => c.status !== 'unchanged');
 });
+
+function clauseHeading(clause: LegislationContent | undefined): string {
+  if (!clause) return '';
+  const isClause = clause.type.firebase === ContentType.Clause.firebase || clause.type.firebase === ContentType.SpecialClause.firebase;
+  if (!clause.subtitle) return clause.title;
+  return isClause ? `${clause.title} 【${clause.subtitle}】` : `${clause.title} ${clause.subtitle}`;
+}
+
+// The two sides of each row. A clause that is added or deleted whole has nothing on the other side, so all of it is marked.
+const comparisonRows = computed(() =>
+  printablePartialChanges.value.map((change) => {
+    const before = change.status === 'added' ? undefined : change.originalContent;
+    const after = change.status === 'deleted' ? undefined : change.current;
+    return {
+      id: change.id,
+      status: change.status,
+      comment: change.comment,
+      oldHeading: clauseHeading(before),
+      newHeading: clauseHeading(after),
+      oldText: before?.content || '',
+      newText: after?.content || '',
+    };
+  }),
+);
 
 // The tables above show only title, subtitle and content, but a clause is published with its deleted flag, freeze link (frozenBy) and resolution
 // links as well. These rows make the ones that differ from the live law visible; everything is rendered as plain text and nothing is linked.
