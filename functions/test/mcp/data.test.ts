@@ -26,7 +26,7 @@ import { loadMcp } from '../helpers/load-mcp';
 
 // Constants of src/mcp/data.ts (private there): pinned here as literals so a change to one fails a test.
 const CHECK_MS = 5 * 60_000;
-const MAX_AGE_MS = 60 * 60_000;
+const MAX_AGE_MS = 6 * 60 * 60_000;
 const SETTLE_MS = 60_000;
 const MINUTE = 60_000;
 
@@ -530,28 +530,28 @@ describe('Snapshot', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it('drops a snapshot after SNAPSHOT_MAX_AGE_MS (1 h) whatever the stamp says', async () => {
+  it('drops a snapshot after SNAPSHOT_MAX_AGE_MS (6 h) whatever the stamp says', async () => {
     const { state, load, snapshot } = setup({ stamp: 0 });
     await snapshot.get();
-    // Checked every 5 minutes, always unchanged, kept up to the 55th minute...
-    for (let minute = 5; minute < 60; minute += 5) {
+    // Checked every 5 minutes, always unchanged, kept up to 5 minutes short of 6 hours...
+    for (let minute = 5; minute < 360; minute += 5) {
       state.now += CHECK_MS;
       await snapshot.get();
     }
     expect(load).toHaveBeenCalledTimes(1);
-    // ... and reloaded at the 60th.
+    // ... and reloaded at the 6th hour.
     state.now += CHECK_MS;
     await snapshot.get();
     expect(load).toHaveBeenCalledTimes(2);
   });
 
-  it('measures the age from the load, so a reload starts a new hour', async () => {
+  it('measures the age from the load, so a reload starts the 6 hours again', async () => {
     const { state, load, snapshot } = setup({ stamp: 0 });
     await snapshot.get();
-    state.now += 60 * MINUTE;
+    state.now += 360 * MINUTE;
     await snapshot.get();
     expect(load).toHaveBeenCalledTimes(2);
-    state.now += 59 * MINUTE;
+    state.now += 359 * MINUTE;
     await snapshot.get();
     expect(load).toHaveBeenCalledTimes(2);
   });
@@ -842,5 +842,92 @@ describe('findLawsuit and the lawsuit-root parity with src/lawsuits.ts', () => {
     const found = await data.findLawsuit('建班主令字第0790100001號');
     expect(found.root).toBe('建班主令字第0790100001號');
     expect(found.docs.map((d) => d.id)).toEqual(['建班主令字第0790100001號']);
+  });
+});
+
+describe('Snapshot with a copy shared between instances', () => {
+  type Copy = { stamp: number; loadedAt: number; rows: string };
+  const NOW = 100_000_000;
+  const STAMP = NOW - 60 * MINUTE;
+
+  function setup({ copy = null as Copy | null, stamp = STAMP as number | null } = {}) {
+    const state = { now: NOW, stamp };
+    const load = vi.fn(async () => 'fresh');
+    const shared = { read: vi.fn(async () => copy), write: vi.fn<(written: Copy) => Promise<void>>(async () => {}) };
+    const snapshot = new Snapshot(
+      load,
+      async () => state.stamp,
+      () => state.now,
+      { build: (rows: string) => `built ${rows}`, shared },
+    );
+    return { state, load, shared, snapshot };
+  }
+  const copy = (extra: Partial<Copy> = {}): Copy => ({ stamp: STAMP, loadedAt: NOW - 10 * MINUTE, rows: 'copied', ...extra });
+
+  it('takes a current copy instead of reading the collection, and writes nothing back', async () => {
+    const { load, shared, snapshot } = setup({ copy: copy() });
+    expect(await snapshot.get()).toBe('built copied');
+    expect(load).not.toHaveBeenCalled();
+    expect(shared.write).not.toHaveBeenCalled();
+  });
+
+  it('counts the age of a copy from when its rows left Firestore, not from when this instance took it', async () => {
+    const unchanged = NOW - 2 * MAX_AGE_MS; // long before the copy was read
+    const old = copy({ stamp: unchanged, loadedAt: NOW - MAX_AGE_MS + CHECK_MS });
+    const { state, load, snapshot } = setup({ copy: old, stamp: unchanged });
+    expect(await snapshot.get()).toBe('built copied');
+    state.now += CHECK_MS;
+    expect(await snapshot.get()).toBe('built fresh');
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['filed under another stamp', copy({ stamp: STAMP - 1 })],
+    ['as old as the maximum age', copy({ loadedAt: NOW - MAX_AGE_MS })],
+    ['read too soon after its stamp', copy({ loadedAt: STAMP + SETTLE_MS - 1 })],
+  ])('reads the collection when the copy is %s, and replaces it', async (_, stale) => {
+    const { shared, snapshot } = setup({ copy: stale });
+    expect(await snapshot.get()).toBe('built fresh');
+    expect(shared.write).toHaveBeenCalledWith({ stamp: STAMP, loadedAt: NOW, rows: 'fresh' });
+  });
+
+  it('neither takes nor offers a copy while the stamp cannot be read', async () => {
+    const { shared, snapshot } = setup({ copy: copy(), stamp: null });
+    expect(await snapshot.get()).toBe('built fresh');
+    expect(shared.read).not.toHaveBeenCalled();
+    expect(shared.write).not.toHaveBeenCalled();
+  });
+
+  it('does not offer rows that were read too soon after a change', async () => {
+    const { shared, snapshot } = setup({ stamp: NOW - 10_000 });
+    expect(await snapshot.get()).toBe('built fresh');
+    expect(shared.write).not.toHaveBeenCalled();
+  });
+
+  it('still answers when the copy can be neither read nor written', async () => {
+    const { shared, snapshot } = setup();
+    shared.read.mockRejectedValue(new Error('down'));
+    shared.write.mockRejectedValue(new Error('down'));
+    expect(await snapshot.get()).toBe('built fresh');
+  });
+
+  it('lets a second instance answer a search without querying the collection', async () => {
+    const copies = new Map<string, string>();
+    const keep = (name: string) => ({
+      read: async () => (copies.has(name) ? JSON.parse(copies.get(name)!) : null),
+      write: async (value: unknown) => void copies.set(name, JSON.stringify(value)),
+    });
+    const db = {
+      documents: { a: { published: true, confidentiality: 'Public', subject: '主旨', content: '<p>內文</p>', publishedAt: new Date('2025-03-04') } },
+    };
+    const first = await loadMcp(db);
+    first.data.shareSnapshots(keep);
+    const read = await first.data.allDocuments.get();
+
+    const second = await loadMcp(db);
+    second.data.shareSnapshots(keep);
+    const taken = await second.data.allDocuments.get();
+    expect(second.stub.queries()).toEqual([]);
+    expect(taken.map((e) => [e.doc.id, e.haystack, e.doc.publishedAt])).toEqual(read.map((e) => [e.doc.id, e.haystack, e.doc.publishedAt]));
   });
 });

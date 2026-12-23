@@ -22,6 +22,8 @@ export interface ToolCall {
 
 export interface Hooks {
   onToolCall?: (call: ToolCall) => void | Promise<void>;
+  // A client saying hello, with what it says about itself (`clientInfo`): unverified.
+  onInitialize?: (params: Record<string, unknown>) => void | Promise<void>;
 }
 
 type Message = { jsonrpc: '2.0'; id?: string | number | null; method: string; params?: Record<string, unknown> };
@@ -48,6 +50,7 @@ export async function handleMessage(message: unknown, hooks: Hooks = {}): Promis
 
   // if-chains rather than a switch: this package's ESLint `indent` rule and Prettier disagree on where `case` goes.
   if (method === 'initialize') {
+    await hooks.onInitialize?.(params);
     const asked = params.protocolVersion;
     return rpcResult(id, {
       protocolVersion: typeof asked === 'string' && PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],

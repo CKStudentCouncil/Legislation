@@ -19,7 +19,7 @@ import {
 } from '../../../src/ts/models';
 import { PUBLIC_CONTENT_STAMP, hasOwn, isLawsuitKey } from '../../../src/ts/shared-utils';
 import { resolveChain } from '../lawsuit-chain';
-import { getDocument, queryCollection, type Fields, type StoredDocument } from './firestore';
+import { getDocument, queryRows, toDocument, type Fields, type RestDocument, type StoredDocument } from './firestore';
 import { normalize, stripHtml } from './text';
 
 export const SITE = 'https://law.cksc.tw';
@@ -28,7 +28,7 @@ export const SITE = 'https://law.cksc.tw';
 // How long a snapshot answers before the content stamp is looked at again.
 const SNAPSHOT_CHECK_MS = 5 * 60_000;
 // The longest a snapshot is kept whatever the stamp says.
-const SNAPSHOT_MAX_AGE_MS = 60 * 60_000;
+const SNAPSHOT_MAX_AGE_MS = 6 * 60 * 60_000;
 // A snapshot loaded sooner than this after its stamp is not trusted to be complete (see Snapshot).
 const SNAPSHOT_SETTLE_MS = 60_000;
 
@@ -277,6 +277,19 @@ export async function readContentStamp(): Promise<number | null> {
   return date(at)?.valueOf() ?? null;
 }
 
+/** What one instance read, for the others: the rows, when they were read from Firestore and the content stamp they were read under. */
+export interface SharedCopy<R> {
+  stamp: number;
+  loadedAt: number;
+  rows: R;
+}
+
+/** Where a snapshot's copy is kept between instances (./snapshot-store on the deployed server). */
+export interface Shared<R> {
+  read(): Promise<SharedCopy<R> | null>;
+  write(copy: SharedCopy<R>): Promise<void>;
+}
+
 /**
  * A collection read once and kept. Every SNAPSHOT_CHECK_MS the next search looks at the content stamp (one read) and keeps the snapshot while
  * the stamp has not moved, instead of reading the whole collection again. It reloads when the stamp moved, when it cannot be read, and
@@ -285,8 +298,12 @@ export async function readContentStamp(): Promise<number | null> {
  * The stamp is read BEFORE a load starts and is the one the snapshot is filed under: a change that lands mid-load moves it past that, so the
  * next check reloads. And a snapshot loaded within SNAPSHOT_SETTLE_MS of its stamp is reloaded once more even if the stamp stays put, because
  * the writes a change sets going after it (threadLawsuit re-filing a thread's lawsuitRoot moves no stamp) may land after that load.
+ *
+ * Instances come and go far more often than the content changes, so what one read is offered to the next through `shared`: an instance takes
+ * that copy, instead of reading the collection, when it is filed under the current stamp and passes the same two tests (settled, not too
+ * old, both measured from when the rows left Firestore). `build` makes the value from the rows, whichever way they came.
  */
-export class Snapshot<T> {
+export class Snapshot<R, T = R> {
   private value?: T;
   private loadedAt = 0;
   private checkedAt = 0;
@@ -294,9 +311,10 @@ export class Snapshot<T> {
   private pending?: Promise<T>;
 
   constructor(
-    private readonly load: () => Promise<T>,
+    private readonly load: () => Promise<R>,
     private readonly readStamp: () => Promise<number | null> = readContentStamp,
     private readonly now: () => number = Date.now,
+    private readonly options: { build?: (rows: R) => T; shared?: Shared<R> } = {},
   ) {}
 
   get(): Promise<T> {
@@ -310,30 +328,61 @@ export class Snapshot<T> {
 
   private async refresh(): Promise<T> {
     const stamp = await this.readStamp().catch(() => null);
-    if (
-      this.value !== undefined &&
-      stamp !== null &&
-      stamp === this.stamp &&
-      this.loadedAt - stamp >= SNAPSHOT_SETTLE_MS &&
-      this.now() - this.loadedAt < SNAPSHOT_MAX_AGE_MS
-    ) {
+    if (this.value !== undefined && stamp !== null && stamp === this.stamp && this.current(this.loadedAt, stamp)) {
       this.checkedAt = this.now();
       return this.value;
     }
-    const value = await this.load();
+    // An unreadable stamp vouches for no copy: read the collection, and offer that to nobody.
+    const copy = stamp === null ? null : await this.options.shared?.read().catch(() => null);
+    if (copy && copy.stamp === stamp && this.current(copy.loadedAt, stamp)) return this.keep(copy.rows, stamp, copy.loadedAt);
+    const rows = await this.load();
+    const loadedAt = this.now();
+    const value = this.keep(rows, stamp, loadedAt);
+    // Only a copy another instance could use is worth writing. Awaited, since the instance may be frozen once it has answered.
+    if (stamp !== null && this.current(loadedAt, stamp)) await this.options.shared?.write({ stamp, loadedAt, rows }).catch(() => undefined);
+    return value;
+  }
+
+  /** Whether rows read at `loadedAt` may still answer under `stamp`. */
+  private current(loadedAt: number, stamp: number): boolean {
+    return loadedAt - stamp >= SNAPSHOT_SETTLE_MS && this.now() - loadedAt < SNAPSHOT_MAX_AGE_MS;
+  }
+
+  private keep(rows: R, stamp: number | null, loadedAt: number): T {
+    const value = this.options.build ? this.options.build(rows) : (rows as unknown as T);
     this.value = value;
-    this.loadedAt = this.checkedAt = this.now();
+    this.loadedAt = loadedAt;
+    this.checkedAt = this.now();
     this.stamp = stamp;
     return value;
   }
 }
 
-/** Every law, in the site's order. Fifty-odd records, about 1.7 MB. */
-export const allLaws = new Snapshot(async () => (await queryCollection('legislation', [])).map(parseLaw).sort(compareLaws));
+let keeper: ((name: string) => Shared<RestDocument[]>) | undefined;
 
-/** Every public 公文 with its search text. About 1,350 records, 4 MB, read in five pages. */
-export const allDocuments = new Snapshot(async (): Promise<IndexedDocument[]> => {
-  const docs = (await queryCollection('documents', PUBLIC_FILTERS)).map(parsePublicDocument).filter((d): d is PublicDocument => !!d);
+/** Keeps the search snapshots between instances. Only the deployed server does (./index): tests and a local run read for themselves. */
+export function shareSnapshots(make: typeof keeper): void {
+  keeper = make;
+}
+
+const shared = (name: string): Shared<RestDocument[]> => ({
+  read: async () => (await keeper?.(name).read()) ?? null,
+  write: async (copy) => {
+    await keeper?.(name).write(copy);
+  },
+});
+
+/** Every law, in the site's order. Fifty-odd records, about 1.7 MB. */
+export const allLaws = new Snapshot(() => queryRows('legislation', []), undefined, undefined, {
+  build: (rows) => rows.map(toDocument).map(parseLaw).sort(compareLaws),
+  shared: shared('legislation'),
+});
+
+function indexDocuments(rows: RestDocument[]): IndexedDocument[] {
+  const docs = rows
+    .map(toDocument)
+    .map(parsePublicDocument)
+    .filter((d): d is PublicDocument => !!d);
   return docs.map((doc) => {
     const text = stripHtml(doc.html);
     return {
@@ -342,6 +391,12 @@ export const allDocuments = new Snapshot(async (): Promise<IndexedDocument[]> =>
       haystack: normalize([doc.id, doc.subject, doc.from?.translation ?? '', doc.fromName, ...doc.toOther, ...doc.ccOther, text].join('\n')),
     };
   });
+}
+
+/** Every public 公文 with its search text. About 1,350 records, 4 MB, read in five pages. */
+export const allDocuments = new Snapshot(() => queryRows('documents', PUBLIC_FILTERS), undefined, undefined, {
+  build: indexDocuments,
+  shared: shared('documents'),
 });
 
 /* ---------- lawsuits ---------- */

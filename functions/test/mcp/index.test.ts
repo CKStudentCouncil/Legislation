@@ -223,6 +223,16 @@ describe('the tool-call log and report hook', () => {
     expect(JSON.stringify(res.body)).not.toContain('fetch failed');
   });
 
+  it('logs what a client calls itself when it connects', async () => {
+    const { index } = await load();
+    const hello = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'law-index', version: '0.1' } } };
+    await index.handle(fakeReq({ body: hello, headers: { 'user-agent': 'curl/8.5.0' } }), fakeRes());
+    expect(logger.info).toHaveBeenCalledWith('[mcp] client connected', {
+      client: '{"name":"law-index","version":"0.1"}',
+      userAgent: '"curl/8.5.0"',
+    });
+  });
+
   it('cuts the argument preview at 500 characters', async () => {
     const { index } = await load();
     await index.handle(fakeReq({ body: call('get_legislation', { id: 'x'.repeat(250), name: 'y'.repeat(250) }) }), fakeRes());

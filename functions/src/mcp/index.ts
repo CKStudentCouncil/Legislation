@@ -2,14 +2,16 @@
  * The public MCP server: AI tools (Claude, ChatGPT, Cursor, anything that speaks remote MCP) read the laws and public 公文 through it.
  *
  * One HTTPS function, `mcp`, which firebase.json routes https://law.cksc.tw/mcp to. No sign-in: it reads Firestore as a signed-out
- * visitor (./firestore), so it can see exactly what the public site shows and nothing more, and none of its tools writes.
+ * visitor (./firestore), so it can see exactly what the public site shows and nothing more, and none of its tools writes. The one thing the
+ * server writes is its own copy of what it read, for the next instance (./snapshot-store).
  */
 import * as logger from 'firebase-functions/logger';
 import type { Request } from 'firebase-functions/https';
 import type { Response } from 'express';
 import { onRequest, report } from '../sentry';
-import { SITE, ToolError } from './data';
+import { SITE, ToolError, shareSnapshots } from './data';
 import { handleBody, type ToolCall } from './rpc';
+import { snapshotStore } from './snapshot-store';
 
 export const MCP_URL = `${SITE}/mcp`;
 
@@ -83,9 +85,18 @@ export async function handle(req: Request, res: Response): Promise<void> {
       body = undefined;
     }
   }
-  const { status, body: out } = await handleBody(body, { onToolCall });
+  // What the client calls itself, which its user agent often does not say.
+  const onInitialize = (params: Record<string, unknown>) =>
+    logger.info('[mcp] client connected', { client: preview(params.clientInfo), userAgent: preview(req.get('user-agent')) });
+  const { status, body: out } = await handleBody(body, { onToolCall, onInitialize });
   if (out === null) res.status(status).end();
   else res.status(status).json(out);
+}
+
+/** What is deployed: handle(), with the search snapshots kept in Firestore between instances. */
+function serve(req: Request, res: Response): Promise<void> {
+  shareSnapshots(snapshotStore);
+  return handle(req, res);
 }
 
 export const mcp = onRequest(
@@ -100,5 +111,5 @@ export const mcp = onRequest(
     maxInstances: 3,
     timeoutSeconds: 60,
   },
-  handle,
+  serve,
 );

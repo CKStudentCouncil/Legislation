@@ -51,7 +51,8 @@ interface RestValue {
   mapValue?: { fields?: Record<string, RestValue> };
 }
 
-interface RestDocument {
+/** A document as the REST API sends it: plain JSON, which is how ./snapshot-store keeps a collection. */
+export interface RestDocument {
   name: string;
   fields?: Record<string, RestValue>;
 }
@@ -76,7 +77,7 @@ function decodeFields(fields: Record<string, RestValue> | undefined): Fields {
   return out;
 }
 
-function toDocument(doc: RestDocument): StoredDocument {
+export function toDocument(doc: RestDocument): StoredDocument {
   // A document name is never percent-encoded in a response, and no ID holds a `/`.
   return { id: doc.name.slice(doc.name.lastIndexOf('/') + 1), fields: decodeFields(doc.fields) };
 }
@@ -128,14 +129,14 @@ function encodeEquality({ field, value }: Equality) {
  * indexes, so no composite index is needed). The rules must allow the query as a whole: for `documents` that means filtering on
  * `published == true` and `confidentiality == 'Public'`.
  */
-export async function queryCollection(collection: string, filters: Equality[]): Promise<StoredDocument[]> {
+export async function queryRows(collection: string, filters: Equality[]): Promise<RestDocument[]> {
   const where =
     filters.length === 0
       ? undefined
       : filters.length === 1
         ? encodeEquality(filters[0])
         : { compositeFilter: { op: 'AND', filters: filters.map(encodeEquality) } };
-  const out: StoredDocument[] = [];
+  const out: RestDocument[] = [];
   let after: string | undefined;
   for (;;) {
     const structuredQuery = {
@@ -152,7 +153,7 @@ export async function queryCollection(collection: string, filters: Equality[]): 
     });
     if (!res.ok) throw await failure(res);
     const rows = ((await res.json()) as { document?: RestDocument }[]).filter((row) => row.document).map((row) => row.document!);
-    for (const row of rows) out.push(toDocument(row));
+    out.push(...rows);
     if (rows.length < PAGE_SIZE) return out;
     after = rows[rows.length - 1].name;
   }
