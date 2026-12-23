@@ -33,10 +33,16 @@ const props = defineProps<{
   oldString: string;
   newString: string;
   renderLines?: boolean;
+  // Show one side of a side-by-side comparison: 'old' keeps the old text with its removals struck through, 'new' the new text with its additions
+  // underlined. Without it both are shown inline.
+  side?: 'old' | 'new';
 }>();
 
 const diffs = computed(() => {
-  return diffChars(props.oldString || '', props.newString || '');
+  const parts = diffChars(props.oldString || '', props.newString || '');
+  if (props.side === 'old') return parts.filter((part) => !part.added);
+  if (props.side === 'new') return parts.filter((part) => !part.removed);
+  return parts;
 });
 
 const renderedLines = computed(() => {
@@ -55,7 +61,7 @@ const renderedLines = computed(() => {
       const segment = segments[i];
       if (segment && segment.length > 0) {
         currentParts.push({ ...part, value: segment });
-        if (!part.removed) {
+        if (!part.removed || props.side === 'old') {
           currentText += segment;
         }
       }
