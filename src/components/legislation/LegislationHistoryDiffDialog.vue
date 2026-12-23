@@ -103,25 +103,30 @@ function computePreviousHistory(): LegislationHistory | null {
   return null;
 }
 
-watch([() => props.modelValue, () => props.selectedHistory, () => props.compareTarget], async ([isOpen]) => {
-  if (!isOpen || !props.selectedHistory) return;
-  isLoading.value = true;
-  try {
-    const toLoad: Promise<void>[] = [];
-    if (props.selectedHistory.contentId && !contentCache.value[props.selectedHistory.contentId]) {
-      toLoad.push(loadHistoryContent(props.selectedHistory.contentId));
-    }
-    if (props.compareTarget === 'previous') {
-      const prev = computePreviousHistory();
-      if (prev?.contentId && !contentCache.value[prev.contentId]) {
-        toLoad.push(loadHistoryContent(prev.contentId));
+// Immediate, because the page creates this dialog already open: without it the first comparison loads nothing.
+watch(
+  [() => props.modelValue, () => props.selectedHistory, () => props.compareTarget],
+  async ([isOpen]) => {
+    if (!isOpen || !props.selectedHistory) return;
+    isLoading.value = true;
+    try {
+      const toLoad: Promise<void>[] = [];
+      if (props.selectedHistory.contentId && !contentCache.value[props.selectedHistory.contentId]) {
+        toLoad.push(loadHistoryContent(props.selectedHistory.contentId));
       }
+      if (props.compareTarget === 'previous') {
+        const prev = computePreviousHistory();
+        if (prev?.contentId && !contentCache.value[prev.contentId]) {
+          toLoad.push(loadHistoryContent(prev.contentId));
+        }
+      }
+      await Promise.all(toLoad);
+    } finally {
+      isLoading.value = false;
     }
-    await Promise.all(toLoad);
-  } finally {
-    isLoading.value = false;
-  }
-});
+  },
+  { immediate: true },
+);
 
 const previousHistory = computed(() => computePreviousHistory());
 
