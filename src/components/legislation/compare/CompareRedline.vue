@@ -92,7 +92,7 @@
       <q-btn :icon="matKeyboardArrowUp" aria-label="上一處改動" :disable="current <= 0" flat round @click="step(-1)" />
       <div aria-live="polite">
         <b>{{ titleOf(changed[current] ?? changed[0]!) }}</b>
-        <small>第 {{ current + 1 }} 處，共 {{ changed.length }} 處</small>
+        <small>{{ current < 0 ? `共 ${changed.length} 處` : `第 ${current + 1} 處，共 ${changed.length} 處` }}</small>
       </div>
       <q-btn :icon="matKeyboardArrowDown" aria-label="下一處改動" :disable="current >= changed.length - 1" flat round @click="step(1)" />
     </div>
@@ -168,12 +168,13 @@ const blocks = computed(() => {
 
 const changed = computed(() => props.entries.filter((e) => e.status !== 'unchanged'));
 const opened = reactive(new Set<string>());
-const current = ref(0);
+// -1 until the reader reaches the first change, so that 下一處 leads to it, even when it is the only one.
+const current = ref(-1);
 watch(
   () => props.entries,
   () => {
     opened.clear();
-    current.value = 0;
+    current.value = -1;
   },
 );
 
@@ -215,7 +216,7 @@ function onScroll() {
   frame = requestAnimationFrame(() => {
     frame = 0;
     if (Date.now() < heldUntil) return;
-    let found = 0;
+    let found = -1;
     changed.value.forEach((entry, i) => {
       const top = document.getElementById(anchorOf(entry))?.getBoundingClientRect().top;
       if (top !== undefined && top <= 140) found = i;
