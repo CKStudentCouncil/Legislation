@@ -18,7 +18,14 @@ function cells(status: DraftContent['status'], original: LegislationContent | un
   });
   const [after, before] = wrapper.findAll('tbody tr')[0]!.findAll('td');
   const marked = (cell: typeof after, tag: string) => cell!.findAll(tag).map((e) => e.text());
+  // The paragraph numbers that show: a line that takes none still has its number element, hidden.
+  const numbers = (cell: typeof after) =>
+    cell!
+      .findAll('.diff-line-number')
+      .filter((e) => !e.attributes('style')?.includes('hidden'))
+      .map((e) => e.text());
   return {
+    numbers: { after: numbers(after), before: numbers(before) },
     after: { text: after!.text(), ins: marked(after, 'ins'), del: marked(after, 'del') },
     before: { text: before!.text(), ins: marked(before, 'ins'), del: marked(before, 'del') },
   };
@@ -39,6 +46,11 @@ describe('DraftAmendmentDiffPrint', () => {
     expect(after.ins).toEqual(['丁']);
     expect(before.text).not.toContain('丁');
     expect(before.del).toEqual(['乙']);
+  });
+
+  it('gives no paragraph number to a removed list item', () => {
+    const { numbers } = cells('modified', clause('第一條', '甲\n一、乙\n丙'), clause('第一條', '甲\n丙'));
+    expect(numbers).toEqual({ after: ['1', '2'], before: ['1', '2'] });
   });
 
   it('marks a changed heading', () => {
