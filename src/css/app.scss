@@ -6,7 +6,6 @@
 :root {
   --header-h: 52px;
   --sidebar-w: 256px;
-  --tabbar-h: 56px;
 
   --bg: #f3f4f6;
   --surface: #ffffff;
@@ -554,7 +553,7 @@ body.body--dark .segmented-nav .q-tab--active {
   background: var(--fill-strong);
 }
 
-/* ------------------------------------------------------------------ chrome (the functional layer: header, sidebar, tab bar)
+/* ------------------------------------------------------------------ chrome (the functional layer: header, sidebar)
    Translucent, so that content passes beneath it. Nothing in the content layer uses this. */
 .chrome {
   background: var(--chrome) !important;

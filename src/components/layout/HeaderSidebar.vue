@@ -102,22 +102,6 @@
       </nav>
     </q-drawer>
 
-    <!-- Phones: the places a reader goes, within a thumb's reach. Everything else stays in the side menu. -->
-    <q-footer v-if="$q.screen.lt.sm" class="chrome tab-bar no-print">
-      <nav aria-label="主要分頁" class="tab-bar__items">
-        <router-link
-          v-for="tab of tabs"
-          :key="tab.url"
-          :aria-current="isActive(tab.url) ? 'page' : undefined"
-          :class="['tab-bar__item', { 'tab-bar__item--active': isActive(tab.url) }]"
-          :to="tab.url"
-        >
-          <q-icon :name="tab.icon" size="24px" />
-          <span>{{ tab.name }}</span>
-        </router-link>
-      </nav>
-    </q-footer>
-
     <template v-slot:placeholder>
       <div aria-hidden="true" class="header-placeholder no-print"></div>
     </template>
@@ -229,13 +213,6 @@ const sections = computed(() =>
     }))
     .filter((group) => group.endpoints.length > 0),
 );
-
-const tabs = [
-  { name: '法令', url: '/legislation', icon: matMenuBook },
-  { name: '公文', url: '/document', icon: matDescription },
-  { name: '評委文書', url: '/document/judicial', icon: matBalance },
-  { name: '關於', url: '/about', icon: matInfo },
-];
 
 // Read from the address, not remembered from the last click: a page opened from a link must show where it is too.
 function isActive(url: string) {
@@ -391,44 +368,6 @@ function hasRole(role: DocumentSpecificIdentity | DocumentSpecificIdentity[]) {
 
     @media (pointer: coarse) {
       min-height: 44px;
-    }
-  }
-}
-
-.tab-bar {
-  border-top: 1px solid var(--separator);
-  padding-bottom: env(safe-area-inset-bottom);
-
-  &__items {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    height: var(--tabbar-h);
-  }
-
-  &__item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    color: var(--label-2);
-    text-decoration: none;
-    font-size: 0.72rem;
-    font-weight: 500;
-    transition: color 0.2s ease;
-    -webkit-tap-highlight-color: transparent;
-
-    .q-icon {
-      transition: transform 0.25s var(--ease-out);
-    }
-
-    &:active .q-icon {
-      transform: scale(0.88);
-    }
-
-    &--active {
-      color: var(--accent);
-      font-weight: 600;
     }
   }
 }
