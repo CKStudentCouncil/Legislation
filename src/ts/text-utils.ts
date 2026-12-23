@@ -58,6 +58,45 @@ export function translateNumberToChinese(num: number) {
   return temp;
 }
 
+// The council's dates are Taiwan's, wherever the page is rendered. Without a fixed zone the server (UTC) printed every date stored at
+// Taipei midnight as the day before, and the browser then rewrote it in the reader's own format. Only the numbers are taken from Intl:
+// the text between them differs between ICU versions (Node puts a thin space before the time where Chrome puts a plain one), which is
+// enough to make the browser's first render disagree with the server's.
+const taipei = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Taipei',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+function taipeiParts(value: Date | number | string | null | undefined) {
+  if (value === null || value === undefined) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return Object.fromEntries(taipei.formatToParts(date).map((part) => [part.type, part.value])) as Record<Intl.DateTimeFormatPartTypes, string>;
+}
+
+/** `2026/12/19`, or '' for a missing or unreadable date. */
+export function formatDate(value: Date | number | string | null | undefined) {
+  const parts = taipeiParts(value);
+  return parts ? `${parts.year}/${parts.month}/${parts.day}` : '';
+}
+
+/** `2026/12/24 12:10`, or '' for a missing or unreadable date. */
+export function formatDateTime(value: Date | number | string | null | undefined) {
+  const parts = taipeiParts(value);
+  return parts ? `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}` : '';
+}
+
+/** The year (Republic of China era), month and day of a date as it falls in Taiwan. */
+export function toRocDate(value: Date | number | string) {
+  const [year, month, day] = formatDate(value).split('/').map(Number);
+  return { year: year! - 1911, month: month!, day: day! };
+}
+
 export function getReadableRecipient(specific: DocumentSpecificIdentity[], others: string[]) {
   let s = '';
   for (let i = 0; i < specific.length; i++) {

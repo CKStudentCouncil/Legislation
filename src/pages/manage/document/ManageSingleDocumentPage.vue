@@ -1,67 +1,95 @@
 <template>
-  <q-page class="row items-center justify-evenly" padding>
-    <div v-if="!docu">載入中...(或查無此公文)</div>
-    <div v-else style="max-width: min(1170px, 97vw)">
-      <div class="q-gutter-md q-mb-md">
-        <q-btn v-if="canEdit" color="positive" :icon="matEdit" label="編輯資訊" @click="edit" />
-        <q-btn v-if="canEdit" color="primary" :icon="matEdit" label="編輯內文" @click="editContent" />
-        <q-btn v-if="canEdit" color="accent" :icon="matAttachment" label="上傳附件" @click="attachmentEditor?.add()" />
-        <q-btn-dropdown v-if="canEdit && (docu.published || canRename)" color="warning" :icon="matSettings" label="進階功能">
-          <div class="q-gutter-sm col">
-            <!-- A draft has no publish time, and the list's sort relies on that: publish() sets it, and until then it must stay null. -->
-            <q-btn v-if="docu.published" class="bg-amber-8 row" :icon="matSchedule" label="發布時間" @click="editPublishedAt()" />
-            <q-btn v-if="canRename" class="bg-green-8 row" :icon="mat123" label="公文字號" @click="editId()" />
-          </div>
-        </q-btn-dropdown>
-        <q-btn v-if="canManageCollaborators" color="teal" :icon="matGroup" label="管理協作者" @click="managingCollaborators = true" />
-        <q-btn v-if="canEdit" color="brown" :icon="matHistory" label="歷史版本" @click="showHistory = true" />
-        <q-btn v-if="canEdit && !docu.published" color="secondary" :icon="matSend" label="發布公文">
+  <q-page class="page-container">
+    <template v-if="!docu">
+      <div v-if="docuPending" aria-label="載入中" class="sheet" role="status">
+        <q-skeleton class="q-mx-auto" type="text" width="60%" />
+        <q-skeleton class="q-mx-auto q-mb-lg" type="text" width="35%" />
+        <q-skeleton v-for="n of 6" :key="n" type="text" />
+      </div>
+      <div v-else class="sheet empty-state" role="status">
+        <q-icon :name="matSearchOff" size="40px" />
+        <h2>查無此公文</h2>
+        <p>這份公文不存在，或您沒有檢視權限。</p>
+        <q-btn class="q-mt-sm" color="primary" label="回到公文列表" to="/manage/document" unelevated />
+      </div>
+    </template>
+    <template v-else>
+      <div class="sheet-actions">
+        <span :class="['tag', docu.published ? 'tag--accent' : 'tag--warn']">
+          {{ docu.published ? `已發布 ${formatDate(docu.publishedAt)}` : '草稿，尚未發布' }}
+        </span>
+        <q-space />
+        <q-btn v-if="docu.published" :icon="matOpenInNew" :to="`/document/${currentId()}`" color="primary" dense flat label="檢視公開頁面" />
+      </div>
+      <div class="sheet-actions">
+        <q-btn v-if="canEdit && !docu.published" :icon="matSend" color="primary" label="發布公文" unelevated>
           <q-popup-proxy>
-            <div class="q-ma-lg row">
-              <div class="col-9">
-                確認發布公文？<br />
-                發布公文即視同您同意本系統之<a href="/about" target="_blank">《使用者條款》</a><br />
-                完成發布後將自動導向至檢視頁面
-              </div>
-              <div class="col-3 content-center">
-                <q-btn class="q-ml-md" color="primary" label="確認" @click="publish" />
+            <div class="publish-confirm">
+              <p class="text-weight-bold">確認發布公文？</p>
+              <p>發布公文即視同您同意本系統之<a href="/about" target="_blank">《使用者條款》</a>。發布後會寄發通知郵件，並前往檢視頁面。</p>
+              <div class="row justify-end q-gutter-sm">
+                <q-btn v-close-popup flat label="取消" />
+                <q-btn v-close-popup color="primary" label="確認發布" unelevated @click="publish" />
               </div>
             </div>
           </q-popup-proxy>
         </q-btn>
-        <q-btn v-if="canEdit && docu.published" color="negative" :icon="matClose" label="撤回公文">
-          <q-popup-proxy>
-            <div class="q-ma-lg">
-              確認撤回公文？
-              <q-btn class="q-ml-md" color="negative" label="確認" @click="retract" />
-            </div>
-          </q-popup-proxy>
-        </q-btn>
-        <q-btn v-if="canDelete" color="negative" :icon="matDelete" label="刪除公文">
-          <q-popup-proxy>
-            <div class="q-ma-lg">
-              確認刪除公文？
-              <q-btn class="q-ml-md" color="negative" label="確認" @click="remove" />
-            </div>
-          </q-popup-proxy>
+        <template v-if="canEdit">
+          <q-btn :icon="matEdit" class="btn-tinted" label="編輯資訊" unelevated @click="edit" />
+          <q-btn :icon="matEditNote" class="btn-tinted" label="編輯內文" unelevated @click="editContent" />
+          <q-btn :icon="matAttachment" class="btn-tinted" label="上傳附件" unelevated @click="attachmentEditor?.add()" />
+        </template>
+        <q-btn v-if="canEdit || canManageCollaborators || canDelete" :icon="matMoreHoriz" class="btn-tinted" label="更多" unelevated>
+          <q-menu>
+            <q-list style="min-width: 200px">
+              <q-item v-if="canEdit" v-close-popup clickable @click="showHistory = true">
+                <q-item-section avatar><q-icon :name="matHistory" /></q-item-section>
+                <q-item-section>歷史版本</q-item-section>
+              </q-item>
+              <q-item v-if="canManageCollaborators" v-close-popup clickable @click="managingCollaborators = true">
+                <q-item-section avatar><q-icon :name="matGroup" /></q-item-section>
+                <q-item-section>管理協作者</q-item-section>
+              </q-item>
+              <!-- A draft has no publish time, and the list's sort relies on that: publish() sets it, and until then it must stay null. -->
+              <q-item v-if="canEdit && docu.published" v-close-popup clickable @click="editPublishedAt()">
+                <q-item-section avatar><q-icon :name="matSchedule" /></q-item-section>
+                <q-item-section>編輯發布時間</q-item-section>
+              </q-item>
+              <q-item v-if="canEdit && canRename" v-close-popup clickable @click="editId()">
+                <q-item-section avatar><q-icon :name="mat123" /></q-item-section>
+                <q-item-section>編輯公文字號</q-item-section>
+              </q-item>
+              <q-separator v-if="(canEdit && docu.published) || canDelete" />
+              <q-item v-if="canEdit && docu.published" v-close-popup class="text-negative" clickable @click="confirmRetract">
+                <q-item-section avatar><q-icon :name="matUndo" /></q-item-section>
+                <q-item-section>撤回公文</q-item-section>
+              </q-item>
+              <q-item v-if="canDelete" v-close-popup class="text-negative" clickable @click="confirmRemove">
+                <q-item-section avatar><q-icon :name="matDelete" /></q-item-section>
+                <q-item-section>刪除公文</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
         </q-btn>
       </div>
-      <DocumentRenderer :doc="docu" />
-      <DocumentSeparator v-if="docu.attachments.length > 0" />
-      <AttachmentListEditor
-        ref="attachmentEditor"
-        v-model="docu.attachments"
-        :default-draggable="!platform.is.mobile"
-        :filename-prefix="`${route.params.id}_附件_`"
-        @add="addAttachment"
-        @replace="replaceAttachment"
-        @remove="removeAttachment"
-        @reorder="rearrangeAttachment"
-      />
-    </div>
+      <article class="sheet">
+        <DocumentRenderer :doc="docu" />
+        <DocumentSeparator v-if="docu.attachments.length > 0" />
+        <AttachmentListEditor
+          ref="attachmentEditor"
+          v-model="docu.attachments"
+          :default-draggable="!platform.is.mobile"
+          :filename-prefix="`${route.params.id}_附件_`"
+          @add="addAttachment"
+          @replace="replaceAttachment"
+          @remove="removeAttachment"
+          @reorder="rearrangeAttachment"
+        />
+      </article>
+    </template>
   </q-page>
   <q-dialog v-model="editingContent" persistent>
-    <q-card style="min-width: 50vw">
+    <q-card class="dialog-lg">
       <q-card-section>
         <div class="text-h5 q-ma-none">編輯內文</div>
       </q-card-section>
@@ -69,8 +97,8 @@
         <ProEditor v-model="content" />
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="editingContent = false" />
-        <q-btn color="positive" flat label="確定" @click="submitContent()" />
+        <q-btn flat label="取消" @click="editingContent = false" />
+        <q-btn color="primary" label="儲存內文" unelevated @click="submitContent()" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -84,13 +112,13 @@
         </div>
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="editingPublishedAt = false" />
-        <q-btn color="positive" flat label="確定" @click="submitPublishedAt()" />
+        <q-btn flat label="取消" @click="editingPublishedAt = false" />
+        <q-btn color="primary" label="儲存時間" unelevated @click="submitPublishedAt()" />
       </q-card-actions>
     </q-card>
   </q-dialog>
   <q-dialog v-model="editingId">
-    <q-card>
+    <q-card class="dialog-md">
       <q-card-section>
         <div class="text-h5 q-ma-none">編輯公文字號</div>
       </q-card-section>
@@ -101,24 +129,33 @@
         <div class="text-h6">{{ editingIdPrefix }}第{{ editingIdNumber }}號</div>
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="editingId = false" />
-        <q-btn color="positive" flat label="確定" @click="submitId()" />
+        <q-btn flat label="取消" @click="editingId = false" />
+        <q-btn color="primary" label="變更字號" unelevated @click="submitId()" />
       </q-card-actions>
     </q-card>
   </q-dialog>
   <DocumentDialog v-model="editing" :action="action" :shareable="canManageCollaborators" @canceled="action = null" @submit="update" />
-  <DocumentCollaboratorsDialog
-    v-if="docu"
-    v-model="managingCollaborators"
-    :doc="docu"
-    :docId="currentId()"
-    :isOwner="canOwnDoc"
-  />
+  <DocumentCollaboratorsDialog v-if="docu" v-model="managingCollaborators" :doc="docu" :docId="currentId()" :isOwner="canOwnDoc" />
   <DocumentHistoryDialog v-if="docu" v-model="showHistory" :docId="currentId()" :currentDoc="docu" :canRevert="canEdit" />
 </template>
 
 <script lang="ts" setup>
-import { mat123, matAttachment, matClose, matDelete, matEdit, matGroup, matHistory, matSchedule, matSend, matSettings } from '@quasar/extras/material-icons';
+import {
+  mat123,
+  matAttachment,
+  matDelete,
+  matEdit,
+  matEditNote,
+  matGroup,
+  matHistory,
+  matMoreHoriz,
+  matOpenInNew,
+  matSchedule,
+  matSearchOff,
+  matSend,
+  matUndo,
+} from '@quasar/extras/material-icons';
+import { formatDate } from 'src/ts/text-utils.ts';
 import { useRoute, useRouter } from 'vue-router';
 import type { Attachment } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
@@ -149,7 +186,7 @@ import { loggedInUser, loggedInUserClaims } from 'src/ts/auth.ts';
 const route = useRoute();
 const router = useRouter();
 const docuId = computed(() => doc(documentsCollection(), route.params.id! as string)); // dynamic id so we can auto reload during an id change
-const docu = useDocument(docuId);
+const { data: docu, pending: docuPending } = useDocument(docuId);
 
 // vuefire hands the document back with its Firestore key as `id`; the Document interface does not declare it.
 function currentId(): string {
@@ -265,6 +302,24 @@ async function publish() {
   notifySuccess('成功發布公文');
   void celebrate();
   await router.push(`/document/${currentId()}`);
+}
+
+function confirmRetract() {
+  Dialog.create({
+    title: '撤回公文',
+    message: '撤回後公文回到草稿，公開頁面將無法檢視。確定撤回？',
+    cancel: { flat: true, label: '取消' },
+    ok: { color: 'negative', label: '撤回公文', unelevated: true },
+  }).onOk(() => void retract());
+}
+
+function confirmRemove() {
+  Dialog.create({
+    title: '刪除公文',
+    message: '刪除後無法從這裡復原。確定刪除？',
+    cancel: { flat: true, label: '取消' },
+    ok: { color: 'negative', label: '刪除公文', unelevated: true },
+  }).onOk(() => void remove());
 }
 
 async function retract() {
@@ -408,3 +463,10 @@ async function submitId() {
   editingId.value = false;
 }
 </script>
+
+<style scoped>
+.publish-confirm {
+  max-width: 340px;
+  padding: 16px 18px;
+}
+</style>

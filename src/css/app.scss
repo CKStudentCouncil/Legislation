@@ -1,7 +1,682 @@
 // app global css in SCSS form
+
+/* ------------------------------------------------------------------ tokens
+   Semantic colors, so that a component names what a color is for and both themes follow. Text colors are 4.5:1 or more on
+   --bg and --surface. Quasar puts `body--dark` on <body>, on the server too (App.vue reads the client hint). */
+:root {
+  --header-h: 52px;
+  --sidebar-w: 256px;
+  --tabbar-h: 56px;
+
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-hover: #f6f7f8;
+  --fill: rgba(92, 100, 112, 0.1);
+  --fill-strong: rgba(92, 100, 112, 0.16);
+  --label: #16181b;
+  --label-2: #565d66;
+  --separator: #dde0e4;
+
+  --accent: #0f6e4b;
+  --accent-tint: rgba(20, 113, 79, 0.11);
+  --warn: #8a5200;
+  --warn-tint: #fdf1d8;
+  --danger: #c10015;
+
+  --chrome: rgba(255, 255, 255, 0.78);
+  --chrome-solid: #ffffff;
+  --shadow-sheet: 0 1px 2px rgba(16, 24, 32, 0.06), 0 8px 28px rgba(16, 24, 32, 0.07);
+
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+body.body--dark {
+  --bg: #101113;
+  --surface: #1b1d20;
+  --surface-hover: #23262a;
+  --fill: rgba(160, 170, 184, 0.14);
+  --fill-strong: rgba(160, 170, 184, 0.24);
+  --label: #f1f2f4;
+  --label-2: #a9b0b9;
+  --separator: #303338;
+
+  --accent: #55d3a0;
+  --accent-tint: rgba(85, 211, 160, 0.16);
+  --warn: #f0b84a;
+  --warn-tint: rgba(240, 184, 74, 0.14);
+  --danger: #ff8a80;
+
+  --chrome: rgba(27, 29, 32, 0.76);
+  --chrome-solid: #1b1d20;
+  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 32px rgba(0, 0, 0, 0.35);
+}
+
+body,
+body.body--light,
+body.body--dark {
+  background: var(--bg);
+  color: var(--label);
+}
+
+body {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+mark {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+/* ------------------------------------------------------------------ keyboard focus
+   Quasar removes outlines and draws its own helper, which is faint. Keyboard users get a ring; pointer users see nothing new. */
+a:focus-visible,
+button:focus-visible,
+.q-btn:focus-visible,
+.q-item:focus-visible,
+.q-tab:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -80px;
+  z-index: 10000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-sheet);
+
+  &:focus {
+    top: 8px;
+  }
+}
+
+/* ------------------------------------------------------------------ text helpers */
+.text-label-2 {
+  color: var(--label-2);
+}
+
+// The brand colors are dark enough to carry white text, which makes them too dark to be read as text on a dark surface.
+body.body--dark {
+  .text-primary,
+  .text-positive {
+    color: var(--accent) !important;
+  }
+
+  .text-secondary {
+    color: #5cc8bb !important;
+  }
+
+  .text-negative {
+    color: var(--danger) !important;
+  }
+
+  .text-warning {
+    color: var(--warn) !important;
+  }
+}
+
+/* ------------------------------------------------------------------ page scaffolding */
+.page-container-narrow,
+.page-container {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+}
+
+.page-container-narrow {
+  max-width: 820px;
+}
+
+@media (max-width: 599px) {
+  .page-container,
+  .page-container-narrow {
+    padding: 16px 14px 32px;
+  }
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+// A grouped surface: the one container for lists, forms and panels.
+.surface {
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: 16px;
+}
+
+// Rows inside a surface, separated by hairlines that start where the text does.
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  > * {
+    position: relative;
+  }
+
+  > * + *::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 0;
+    height: 1px;
+    background: var(--separator);
+  }
+
+  > :first-child {
+    border-radius: 15px 15px 0 0;
+  }
+
+  > :last-child {
+    border-radius: 0 0 15px 15px;
+  }
+
+  > :only-child {
+    border-radius: 15px;
+  }
+}
+
+// A row that opens one thing: the whole row is the link's target (the ::after covers it), and buttons inside sit above it.
+.row-link {
+  color: inherit;
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.row-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.hover-row {
+  transition: background-color 0.15s ease;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-hover);
+    }
+  }
+}
+
+// A small, quiet label that says what kind of thing a row is.
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--fill);
+  color: var(--label-2);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  white-space: nowrap;
+
+  &--accent {
+    background: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  &--warn {
+    background: var(--warn-tint);
+    color: var(--warn);
+    font-weight: 600;
+  }
+}
+
+// Notices that belong to the content: a law that no longer applies, a draft.
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--warn-tint);
+  color: var(--label);
+
+  > .q-icon {
+    color: var(--warn);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  a {
+    font-weight: 600;
+  }
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 56px 20px;
+  text-align: center;
+  color: var(--label-2);
+
+  .q-icon {
+    opacity: 0.55;
+  }
+
+  h2,
+  .empty-state__title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--label);
+  }
+
+  p {
+    margin: 0;
+    max-width: 36em;
+  }
+}
+
+// Something that is read as a page of its own: a law, an official document. A sheet of paper on a wide screen; on a phone the
+// screen is the sheet, so it runs to the edges.
+.sheet {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 40px clamp(20px, 5vw, 56px) 48px;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sheet);
+
+  @media screen and (max-width: 599px) {
+    width: auto;
+    margin: 0 -14px;
+    padding: 24px 18px 32px;
+    border-width: 1px 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  @media print {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+// The row of actions above a sheet.
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto 12px;
+
+  // Keeps the labeled actions on one row on a phone.
+  @media (max-width: 599px) {
+    gap: 6px;
+
+    .q-btn {
+      padding-left: 10px;
+      padding-right: 10px;
+    }
+
+    .q-btn .q-icon.on-left {
+      margin-right: 6px;
+      font-size: 1.25em;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ Quasar components */
+.q-btn {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+  transition:
+    transform 0.15s var(--ease-out),
+    background-color 0.15s ease;
+
+  &:active:not(.disabled) {
+    transform: scale(0.97);
+  }
+}
+
+.q-btn--unelevated,
+.q-btn--standard {
+  box-shadow: none !important;
+}
+
+// A secondary action: tinted, so that only the one primary action of a view is filled.
+.btn-tinted {
+  background: var(--fill);
+  color: var(--label);
+}
+
+// A toggle whose panel is showing.
+.btn-open {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+// Touch screens get 44px targets; a pointer can manage with less.
+@media (pointer: coarse) {
+  .q-btn--dense.q-btn--round,
+  .q-btn--round,
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.q-card {
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.q-card--bordered {
+  border-color: var(--separator);
+}
+
+body.body--light .q-card:not(.q-card--flat) {
+  box-shadow: var(--shadow-sheet);
+}
+
+.q-separator {
+  background: var(--separator);
+}
+
+.q-field--outlined .q-field__control {
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.q-field--outlined .q-field__control::before {
+  border-color: var(--separator);
+}
+
+.q-menu {
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  box-shadow: var(--shadow-sheet);
+}
+
+.q-tooltip {
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
+
+.q-dialog__backdrop {
+  background: rgba(8, 10, 12, 0.42);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.q-dialog__inner--minimized > .q-card,
+.q-dialog__inner--minimized > .q-dialog-plugin {
+  border-radius: 18px;
+}
+
+// A dialog's width, instead of a share of the viewport that left ~117px on a phone.
+.dialog-md {
+  width: min(560px, 92vw);
+  max-width: 92vw !important;
+}
+
+.dialog-lg {
+  width: min(880px, 94vw);
+  max-width: 94vw !important;
+}
+
+.q-dialog__inner--minimized > .q-card.dialog-md,
+.q-dialog__inner--minimized > .q-card.dialog-lg {
+  max-height: calc(100dvh - 48px);
+}
+
+.q-notification {
+  border-radius: 12px;
+}
+
+.q-table__card {
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  box-shadow: none !important;
+}
+
+.q-table th {
+  color: var(--label-2);
+}
+
+.q-stepper {
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+body.body--light .q-stepper {
+  box-shadow: var(--shadow-sheet);
+}
+
+.q-chip {
+  border-radius: 8px;
+}
+
+// Sub-navigation (the judicial and account pages): a segmented control.
+.segmented-nav {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 12px;
+  background: var(--fill);
+
+  .q-tabs__content {
+    gap: 2px;
+  }
+
+  .q-tab {
+    min-height: 36px;
+    border-radius: 9px;
+    color: var(--label-2);
+    padding: 0 16px;
+    transition:
+      background-color 0.2s var(--ease-out),
+      color 0.2s ease;
+  }
+
+  .q-tab__label {
+    font-weight: 500;
+    font-size: 0.95rem;
+  }
+
+  .q-tab--active {
+    background: var(--surface);
+    color: var(--label);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+
+  .q-tab__indicator,
+  .q-focus-helper {
+    display: none;
+  }
+}
+
+body.body--dark .segmented-nav .q-tab--active {
+  background: var(--fill-strong);
+}
+
+/* ------------------------------------------------------------------ chrome (the functional layer: header, sidebar, tab bar)
+   Translucent, so that content passes beneath it. Nothing in the content layer uses this. */
+.chrome {
+  background: var(--chrome) !important;
+  color: var(--label) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .chrome {
+    background: var(--chrome-solid) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --separator: #7d848d;
+    --label-2: #3c424a;
+  }
+
+  body.body--dark {
+    --separator: #7b828c;
+    --label-2: #d3d7dd;
+  }
+
+  .chrome {
+    background: var(--chrome-solid) !important;
+  }
+}
+
+// The header and sidebar are client-only (q-no-ssr). Until they are there, hold their space, or the page the server drew
+// jumps down and across when they arrive. The layout drops `is-prehydration` once mounted; Quasar's own padding takes over.
+.is-prehydration .q-page-container {
+  padding-top: var(--header-h);
+
+  @media (min-width: 1024px) {
+    padding-left: var(--sidebar-w);
+  }
+}
+
+.header-placeholder {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--header-h);
+  border-bottom: 1px solid var(--separator);
+  background: var(--chrome-solid);
+  z-index: 1999;
+}
+
+/* ------------------------------------------------------------------ motion
+   Only where something changed: a new page, new rows, an opened panel, the place that was jumped to. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+// `has-navigated` is set by App.vue after the first client-side navigation: the page the server drew appears as it is.
+html.has-navigated .q-page {
+  animation: page-in 0.26s var(--ease-out) backwards;
+}
+
+.list-enter-active {
+  transition:
+    opacity 0.28s var(--ease-out),
+    transform 0.28s var(--ease-out);
+}
+
+.list-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+// Height from nothing to whatever the content needs.
+.expander {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s var(--ease-out);
+
+  > * {
+    overflow: hidden;
+    min-height: 0;
+    visibility: hidden;
+    transition: visibility 0.3s;
+  }
+
+  &--open {
+    grid-template-rows: 1fr;
+
+    > * {
+      visibility: visible;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  // A spinner that stops looks like a hang.
+  .q-spinner,
+  .q-spinner * {
+    animation-duration: 1.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* ------------------------------------------------------------------ print */
 .no-print {
   @media print {
-    display: none;
+    display: none !important;
   }
 }
 
@@ -30,6 +705,107 @@
   border: 0;
 }
 
+/* ------------------------------------------------------------------ official documents (公文)
+   Shared by the renderers in components/documents. On screen they are set for reading; on paper they keep the sizes the
+   printed documents have always had. */
+.doc-body {
+  font-size: 1.0625rem;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+
+  .text-h4 {
+    font-size: clamp(1.45rem, 1.1rem + 1.6vw, 2rem) !important;
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: 0.03em;
+  }
+
+  // The fields of a document (受文者, 主旨 …) are data, not headings.
+  .text-h6 {
+    font-size: 1.0625rem;
+    font-weight: 400;
+    line-height: 1.8;
+    letter-spacing: 0;
+  }
+
+  .text-h2 {
+    font-size: 2rem;
+    line-height: 1.5;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    margin-top: 12px;
+  }
+
+  .doc-number {
+    color: var(--label-2);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  table {
+    max-width: 100%;
+  }
+}
+
+// A letterhead is phrases separated by spaces (the council, the body, the kind of notice): wrap between them, not inside one.
+@media screen {
+  .doc-body .text-h4 {
+    word-break: keep-all;
+  }
+
+  // The letterhead is the page's title; the signing date at the foot keeps the lighter weight.
+  .doc-body .text-h4:not(.doc-signed-on) {
+    font-weight: 700;
+  }
+}
+
+@media print {
+  // Links print in the browser's own colour, not the screen's accent.
+  a {
+    color: revert;
+  }
+
+  .doc-body {
+    font-size: 14px;
+    line-height: 1.5;
+
+    .text-h4 {
+      font-size: 32px !important;
+      line-height: 2.5rem;
+      letter-spacing: 0.00735em;
+    }
+
+    // The signing date under an order or announcement has always printed a size up from the letterhead.
+    .text-h4.doc-signed-on {
+      font-size: 2.125rem !important;
+    }
+
+    .text-h6 {
+      font-size: 1.25rem;
+      line-height: 2rem;
+      letter-spacing: 0.0125em;
+    }
+
+    .text-h2 {
+      font-size: 3.75rem;
+      font-weight: 300;
+      line-height: 3.75rem;
+      letter-spacing: -0.00833em;
+      margin-top: 0;
+    }
+
+    .doc-number {
+      color: #000;
+      font-size: 14px;
+    }
+  }
+}
+
 // Print isolation.
 //
 // `usePrint()` (src/ts/print.ts) prints a single element out of the live document instead of out
@@ -38,6 +814,16 @@
 // `.print-hidden`, and sets `.is-printing` on <html> for the duration of the print — so none of
 // this applies to a plain browser-menu Ctrl+P, which still prints the whole page as before.
 @media print {
+  // The dark theme's tokens must not reach paper.
+  body.body--dark {
+    --label: #000000;
+    --label-2: #333333;
+    --separator: #999999;
+    --accent: #000000;
+    --surface: #ffffff;
+    --bg: #ffffff;
+  }
+
   html.is-printing,
   html.is-printing body {
     height: auto !important;
@@ -69,6 +855,7 @@
     background: none !important;
     box-shadow: none !important;
     transform: none !important;
+    animation: none !important;
   }
 
   // Paper is white whichever theme the reader is using on screen.
@@ -78,14 +865,16 @@
     background: none !important;
   }
 
-  // The pages cap their on-screen width with `min(1170px, 97vw)`, and `vw` follows the device
-  // viewport rather than the paper. On a phone that pins the printed column to ~380px inside a
-  // ~720px page box and leaves most of the sheet blank, so let it take the full page width.
+  // The pages cap their on-screen width, and a cap would leave most of the sheet blank on a phone, so
+  // let it take the full page width. The same goes for the sheet it is drawn on.
   html.is-printing .print-root {
     width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 }

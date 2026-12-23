@@ -1,6 +1,9 @@
 <template>
-  <q-btn class="q-ma-md" color="positive" :icon="matAdd" label="起草公文" @click="add" />
-  <DocumentsPage manage />
+  <DocumentsPage manage>
+    <template v-slot:actions>
+      <q-btn :icon="matAdd" color="primary" label="起草公文" unelevated @click="add" />
+    </template>
+  </DocumentsPage>
   <DocumentDialog v-model="adding" :action="action" shareable @canceled="action = null" @submit="submit" />
 </template>
 <script lang="ts" setup>

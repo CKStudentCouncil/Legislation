@@ -1,4 +1,9 @@
-<template>Loading...</template>
+<template>
+  <q-page class="column flex-center q-gutter-y-sm" role="status">
+    <q-spinner color="primary" size="32px" />
+    <div class="text-label-2">正在起草公文</div>
+  </q-page>
+</template>
 
 <script lang="ts" setup>
 import { useRouter } from 'vue-router';
@@ -16,13 +21,13 @@ Dialog.create({
   persistent: true,
   seamless: true,
   ok: {
-    label: '確定',
-    color: 'positive',
+    label: '起草',
+    color: 'primary',
+    unelevated: true,
   },
   cancel: {
     label: '取消',
     flat: true,
-    color: 'negative',
   },
 })
   .onOk(async () => {

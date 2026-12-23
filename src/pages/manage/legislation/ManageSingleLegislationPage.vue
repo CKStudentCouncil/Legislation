@@ -1,29 +1,48 @@
 <template>
-  <q-page class="row items-center justify-evenly" padding>
-    <div v-if="!legislation">查無此法 (或載入中)</div>
-    <div v-if="legislation" style="max-width: min(1170px, 97vw)">
-      <h1 class="text-h4 q-mt-none flex-center text-center">
-        (編輯中)
-        {{ legislation.name }}
-        <q-btn dense flat :icon="matLink" size="20px" @click="copyLink()"></q-btn>
-        <q-btn dense flat :icon="matEdit" size="20px" @click="edit()"></q-btn>
-        <q-btn color="negative" dense flat :icon="matDelete" size="20px" @click="remove()"></q-btn>
-      </h1>
-      <div v-if="legislation.preface">{{ legislation.preface }}</div>
-      <div>立法沿革</div>
-      <q-btn color="positive" flat :icon="matAdd" label="新增立法沿革" @click="addHistory"></q-btn>
-      <table>
+  <q-page class="page-container">
+    <div v-if="!legislation" class="sheet empty-state" role="status">
+      <template v-if="legislationPending">
+        <q-spinner color="primary" size="32px" />
+        <p>載入中</p>
+      </template>
+      <template v-else>
+        <q-icon :name="matSearchOff" size="40px" />
+        <h2>查無此法</h2>
+        <q-btn class="q-mt-sm" color="primary" label="回到法令列表" to="/manage/legislation" unelevated />
+      </template>
+    </div>
+    <article v-else class="sheet">
+      <div class="law-edit__head">
+        <span class="tag tag--warn">編輯中</span>
+        <h1 class="law-edit__title">{{ legislation.name }}</h1>
+        <div class="law-edit__actions">
+          <q-btn :icon="matEdit" class="btn-tinted" label="編輯資訊" unelevated @click="edit()" />
+          <q-btn :icon="matLink" class="btn-tinted" label="複製連結" unelevated @click="copyLink()" />
+          <q-btn :icon="matOpenInNew" :to="`/legislation/${route.params.id}`" color="primary" flat label="檢視公開頁面" />
+          <q-space />
+          <q-btn :icon="matDelete" color="negative" flat label="刪除法令" @click="remove()" />
+        </div>
+      </div>
+      <p v-if="legislation.preface">{{ legislation.preface }}</p>
+      <div class="law-edit__section">
+        <h2>立法沿革</h2>
+        <q-btn :icon="matAdd" color="primary" flat label="新增立法沿革" @click="addHistory" />
+      </div>
+      <table class="law-edit__history">
         <tr v-for="history of legislation.history.sort((a, b) => a.amendedAt.valueOf() - b.amendedAt.valueOf())" :key="history.amendedAt.valueOf()">
-          <th>{{ new Date(history.amendedAt).toLocaleDateString() }}</th>
+          <th>{{ formatDate(history.amendedAt) }}</th>
           <th>{{ history.brief }}</th>
-          <th class="no-print">
-            <q-btn dense flat :icon="matEdit" size="10px" @click="editHistory(history)" />
-            <q-btn color="negative" dense flat :icon="matDelete" size="10px" @click="removeHistory(history)" />
+          <th class="law-edit__row-tools no-print">
+            <q-btn :icon="matEdit" aria-label="編輯此筆沿革" dense flat round size="sm" @click="editHistory(history)" />
+            <q-btn :icon="matDelete" aria-label="刪除此筆沿革" color="negative" dense flat round size="sm" @click="removeHistory(history)" />
           </th>
         </tr>
       </table>
-      <q-btn color="positive" flat :icon="matAdd" label="新增內容" @click="addContent()"></q-btn>
-      <q-toggle v-model="draggable.content" label="拖曳排序" />
+      <div class="law-edit__section">
+        <h2>條文</h2>
+        <q-toggle v-model="draggable.content" label="拖曳排序" />
+        <q-btn :icon="matAdd" color="primary" label="新增內容" unelevated @click="addContent()" />
+      </div>
       <VueDraggable
         ref="el"
         v-model="legislation.content"
@@ -37,16 +56,24 @@
             <q-tooltip>拖曳以重新排序</q-tooltip>
           </q-icon>
           <LegislationContent :content="content" class="col" />
-          <q-btn flat :icon="matDownloading" size="10px" @click="addContent(position)">
-            <q-tooltip>向下新增一項內容</q-tooltip>
-          </q-btn>
-          <q-btn flat :icon="matEdit" size="10px" @click="editContent(content, position)" />
-          <q-btn color="negative" flat :icon="matDelete" size="10px" @click="removeContent(position)" />
+          <div class="law-edit__tools">
+            <q-btn :icon="matDownloading" aria-label="向下新增一項內容" dense flat round size="sm" @click="addContent(position)">
+              <q-tooltip>向下新增一項內容</q-tooltip>
+            </q-btn>
+            <q-btn :icon="matEdit" aria-label="編輯這項內容" dense flat round size="sm" @click="editContent(content, position)">
+              <q-tooltip>編輯</q-tooltip>
+            </q-btn>
+            <q-btn :icon="matDelete" aria-label="刪除這項內容" color="negative" dense flat round size="sm" @click="removeContent(position)">
+              <q-tooltip>刪除</q-tooltip>
+            </q-btn>
+          </div>
         </div>
       </VueDraggable>
       <div>
-        <div class="text-h5">附帶決議</div>
-        <q-btn color="positive" flat :icon="matAdd" label="新增項目" @click="addAddendum"></q-btn>
+        <div class="law-edit__section">
+          <h2>附帶決議</h2>
+          <q-btn :icon="matAdd" color="primary" flat label="新增項目" @click="addAddendum" />
+        </div>
         <div
           v-for="addendum of legislation.addendum?.sort((a, b) => a.createdAt.valueOf() - b.createdAt.valueOf())"
           :key="addendum.createdAt.valueOf()"
@@ -55,7 +82,9 @@
         </div>
       </div>
       <div>
-        <div class="text-h5">附件</div>
+        <div class="law-edit__section">
+          <h2>附件</h2>
+        </div>
         <AttachmentListEditor
           ref="attachmentEditor"
           v-model="legislation.attachments"
@@ -68,10 +97,10 @@
           @reorder="rearrangeAttachment"
         />
       </div>
-    </div>
+    </article>
   </q-page>
   <q-dialog :model-value="contentAction != null" persistent>
-    <q-card style="min-width: 80vw">
+    <q-card class="dialog-lg">
       <q-card-section>
         <q-select
           v-model="targetContent.type"
@@ -121,26 +150,26 @@
         </div>
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="contentAction = null" />
-        <q-btn color="positive" flat label="確定" @click="submitContent" />
+        <q-btn flat label="取消" @click="contentAction = null" />
+        <q-btn color="primary" label="儲存" unelevated @click="submitContent" />
       </q-card-actions>
     </q-card>
   </q-dialog>
   <q-dialog :model-value="addendumAction != null" persistent>
-    <q-card style="min-width: 30vw">
+    <q-card class="dialog-md">
       <q-card-section>
         <q-date v-model="targetAddendum.createdAt" class="q-mb-md" label="日期" mask="YYYY-MM-DD" />
         <br />
         <ListEditor v-model="targetAddendum.content" />
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="addendumAction = null" />
-        <q-btn color="positive" flat label="確定" @click="submitAddendum" />
+        <q-btn flat label="取消" @click="addendumAction = null" />
+        <q-btn color="primary" label="儲存" unelevated @click="submitAddendum" />
       </q-card-actions>
     </q-card>
   </q-dialog>
   <q-dialog :model-value="historyAction != null" persistent>
-    <q-card style="min-width: 30vw">
+    <q-card class="dialog-md">
       <q-card-section>
         <q-date v-model="targetHistory.rawAmendedAt" class="q-mb-md" label="日期" mask="YYYY-MM-DD" />
         <q-input v-model="targetHistory.brief" label="簡述" />
@@ -149,8 +178,8 @@
         <q-checkbox v-model="targetHistory.totalAmendment" label="全文修正" />
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="historyAction = null" />
-        <q-btn color="positive" flat label="確定" @click="submitHistory(false)" @click.ctrl.shift="submitHistory(true)" />
+        <q-btn flat label="取消" @click="historyAction = null" />
+        <q-btn color="primary" label="儲存" unelevated @click="submitHistory(false)" @click.ctrl.shift="submitHistory(true)" />
       </q-card-actions>
     </q-card>
   </q-dialog>
@@ -158,7 +187,8 @@
 </template>
 
 <script lang="ts" setup>
-import { matAdd, matDelete, matDownloading, matDragIndicator, matEdit, matLink } from '@quasar/extras/material-icons';
+import { formatDate } from 'src/ts/text-utils.ts';
+import { matAdd, matDelete, matDownloading, matDragIndicator, matEdit, matLink, matOpenInNew, matSearchOff } from '@quasar/extras/material-icons';
 import { useRoute, useRouter } from 'vue-router';
 import type { LegislationCategory, LegislationHistory, ResolutionUrl } from 'src/ts/models.ts';
 import * as models from 'src/ts/models.ts';
@@ -204,7 +234,7 @@ interface EditingLegislationHistory extends LegislationHistory {
 const route = useRoute();
 const router = useRouter();
 
-const legislation = useLegislation(route.params.id! as string);
+const { data: legislation, pending: legislationPending } = useLegislation(route.params.id! as string);
 const targetContent = reactive({} as EditingLegislationContent);
 const targetAddendum = reactive({} as { content: string[]; createdAt: string; index: number });
 const targetHistory = reactive({} as EditingLegislationHistory);
@@ -586,5 +616,50 @@ th {
   font-weight: normal;
   text-align: left;
   vertical-align: top;
+}
+
+.law-edit__title {
+  margin: 8px 0 12px;
+  font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+}
+
+.law-edit__actions,
+.law-edit__section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.law-edit__section {
+  margin: 28px 0 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--separator);
+}
+
+.law-edit__section h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.law-edit__history th {
+  padding: 2px 12px 2px 0;
+}
+
+.law-edit__history .law-edit__row-tools {
+  padding-right: 0;
+  white-space: nowrap;
+}
+
+.law-edit__tools {
+  display: flex;
+  align-items: flex-start;
 }
 </style>

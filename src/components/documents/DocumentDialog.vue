@@ -1,6 +1,6 @@
 <template>
   <q-dialog :model-value="action != null" persistent>
-    <q-card>
+    <q-card class="dialog-md">
       <q-card-section>
         <h6 class="q-ma-none">{{ action == 'edit' ? '編輯' : '新建' }}公文</h6>
       </q-card-section>
@@ -113,8 +113,8 @@
         </template>
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="$emit('canceled')" />
-        <q-btn color="positive" :disable="isJudicial && prosecutionError !== null" flat label="確定" @click="submit" />
+        <q-btn flat label="取消" @click="$emit('canceled')" />
+        <q-btn color="primary" :disable="isJudicial && prosecutionError !== null" label="確定" unelevated @click="submit" />
       </q-card-actions>
     </q-card>
   </q-dialog>

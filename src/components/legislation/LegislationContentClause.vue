@@ -1,20 +1,33 @@
 <template>
-  <div v-if="$props.content.deleted" class="text-bold text-strike">{{ $props.content.title }}<span style="font-weight: normal"> (刪除)</span></div>
-  <div v-else :class="$props.content.frozenBy ? 'bg-highlight' : ''">
-    <div v-if="$props.content.frozenBy">
-      <q-icon class="q-mr-xs" :name="matWarning" size="20px" />
+  <div v-if="$props.content.deleted" class="clause clause--deleted text-bold text-strike">
+    {{ $props.content.title }}<span style="font-weight: normal"> (刪除)</span>
+  </div>
+  <div v-else :class="['clause', { 'clause--frozen': $props.content.frozenBy }]">
+    <div v-if="$props.content.frozenBy" class="clause__notice">
+      <q-icon class="q-mr-xs" :name="matWarning" size="18px" />
       本條文部分或全文已遭凍結或失效，詳見
-      <q-btn :href="safeUrl($props.content.frozenBy)" class="no-print" dense :icon="matLink" label="相關連結" target="_blank" />
+      <a :href="safeUrl($props.content.frozenBy)" class="no-print" rel="noopener" target="_blank">相關決議或公文</a>
     </div>
-    <div>
-      <div class="text-bold">
-        {{ $props.content.title }} <span v-if="$props.content.subtitle.length > 0">【{{ $props.content.subtitle }}】</span>
+    <div class="clause__head">
+      <span class="clause__number text-bold">{{ $props.content.title }}</span>
+      <span v-if="$props.content.subtitle.length > 0" class="clause__subtitle text-bold"> 【{{ $props.content.subtitle }}】</span>
+      <span class="clause__tools no-print">
         <q-no-ssr>
-          <q-btn aria-label="複製連結" class="no-print" dense flat :icon="matLink" size="12px" @click="copyLink($props.content.index)" />
+          <q-btn
+            :aria-label="`複製${$props.content.title}的連結`"
+            :icon="matLink"
+            class="clause__link"
+            dense
+            flat
+            round
+            size="sm"
+            @click.stop="copyLink($props.content.index)"
+          >
+            <q-tooltip>複製連結</q-tooltip>
+          </q-btn>
         </q-no-ssr>
         <q-no-ssr>
-          <q-btn v-if="$props.content.resolutionUrls?.length" flat dense :icon="matGavel" size="12px" class="no-print" aria-label="決議文">
-            <q-tooltip>決議文</q-tooltip>
+          <q-btn v-if="$props.content.resolutionUrls?.length" :icon="matGavel" color="primary" dense flat label="決議文" size="sm" @click.stop>
             <q-menu>
               <q-list style="min-width: 150px">
                 <q-item
@@ -33,33 +46,26 @@
             </q-menu>
           </q-btn>
         </q-no-ssr>
-        <!-- SSR-crawlable mirror of the resolution links (the dropdown above is client-only). -->
-        <span v-if="$props.content.resolutionUrls?.length" class="sr-only">
-          <a v-for="(resolution, i) in $props.content.resolutionUrls" :key="i" :href="safeUrl(resolution.url)" rel="noopener">{{
-            resolution.title
-          }}</a>
-        </span>
-      </div>
-      <div v-if="showContent">
-        <div v-if="countLines">
-          <div v-for="[index, line] of lines.entries()" :key="index" class="row">
-            <p class="q-mb-sm">
-              <span
-                :style="line.match(/^[(]?（?[一二三四五六七八九十]*([）)、])/) || cleanLines.length <= 1 ? 'visibility: hidden' : ''"
-                class="q-mr-sm text-secondary text-italic"
-              >
-                {{ cleanLines.indexOf(line) + 1 }}
-              </span>
-              {{ line }}
-            </p>
-          </div>
+      </span>
+      <!-- SSR-crawlable mirror of the resolution links (the dropdown above is client-only). -->
+      <span v-if="$props.content.resolutionUrls?.length" class="sr-only">
+        <a v-for="(resolution, i) in $props.content.resolutionUrls" :key="i" :href="safeUrl(resolution.url)" rel="noopener">{{ resolution.title }}</a>
+      </span>
+    </div>
+    <div v-if="showContent" class="clause__body">
+      <template v-if="countLines">
+        <div v-for="[index, line] of lines.entries()" :key="index" class="clause__line row no-wrap">
+          <span :style="isItem(line) || cleanLines.length <= 1 ? 'visibility: hidden' : ''" class="clause__no q-mr-sm text-italic">
+            {{ cleanLines.indexOf(line) + 1 }}
+          </span>
+          <p :class="['q-mb-sm col', itemClass(line)]">{{ line }}</p>
         </div>
-        <p v-else-if="$props.content.type.firebase == ContentType.SpecialClause.firebase" style="white-space: break-spaces">
-          {{ $props.content.content }}
-        </p>
-        <div v-else>
-          {{ $props.content.content }}
-        </div>
+      </template>
+      <p v-else-if="$props.content.type.firebase == ContentType.SpecialClause.firebase" style="white-space: break-spaces">
+        {{ $props.content.content }}
+      </p>
+      <div v-else>
+        {{ $props.content.content }}
       </div>
     </div>
   </div>
@@ -89,10 +95,18 @@ const props = defineProps({
   },
 });
 
+// A numbered item (款, 目) rather than a paragraph (項) of its own.
+const ITEM = /^[(]?（?[一二三四五六七八九十]*([）)、])/;
+const isItem = (line: string) => ITEM.test(line);
+
+// Items hang from their number, so that a wrapped line starts under the text and not under the numeral.
+function itemClass(line: string) {
+  if (/^[(（][一二三四五六七八九十]+[）)]/.test(line)) return 'clause__item clause__item--sub';
+  return /^[一二三四五六七八九十]+、/.test(line) ? 'clause__item' : '';
+}
+
 const lines = computed(() => props.content.content!.split('\n'));
-const cleanLines = computed(() =>
-  props.content.content!.split('\n').filter((line) => line.match(/^[(]?（?[一二三四五六七八九十]*([）)、])/) == null),
-);
+const cleanLines = computed(() => props.content.content!.split('\n').filter((line) => !isItem(line)));
 
 function openResolutionUrl(url: string) {
   if (safeUrl(url) === undefined) return;
@@ -100,8 +114,130 @@ function openResolutionUrl(url: string) {
 }
 </script>
 
-<style scoped>
-.bg-highlight {
-  background-color: #f2c03730;
+<style scoped lang="scss">
+.clause {
+  position: relative;
+  padding: 8px 0;
+
+  &--frozen {
+    margin: 4px -10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--warn-tint);
+  }
+
+  &__notice {
+    margin-bottom: 4px;
+    color: var(--warn);
+    font-size: 0.9em;
+  }
+
+  &__tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+
+  &__no {
+    min-width: 1.2em;
+    color: var(--label-2);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  &__line p {
+    min-width: 0;
+  }
+
+  &__item {
+    padding-left: 2em;
+    text-indent: -2em;
+
+    &--sub {
+      margin-left: 2em;
+      padding-left: 3em;
+      text-indent: -3em;
+    }
+  }
+}
+
+// With a pointer, the link button shows when the clause is pointed at or tabbed into; forty-odd of them at rest is noise.
+@media screen and (hover: hover) {
+  .clause__link {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .clause:hover .clause__link,
+  .clause__link:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media screen and (pointer: coarse) {
+  .clause__link {
+    color: var(--label-2);
+  }
+}
+
+// On paper articles follow one another as closely as they always have; the air around them is for reading on screen.
+@media print {
+  .clause,
+  .clause--frozen {
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+}
+</style>
+
+<style lang="scss">
+/* The reading view hangs the article numbers in a margin of their own, as a printed statute book does. */
+@media screen and (min-width: 600px) {
+  .law--reading .clause:not(.clause--deleted) {
+    display: grid;
+    grid-template-columns: var(--clause-number-width, 5em) minmax(0, 1fr);
+    column-gap: 4px;
+
+    > .clause__notice {
+      grid-column: 1 / -1;
+    }
+
+    > .clause__head {
+      display: contents;
+    }
+
+    .clause__number {
+      grid-column: 1;
+      white-space: nowrap;
+    }
+
+    .clause__subtitle {
+      grid-column: 2;
+      padding-right: 72px;
+    }
+
+    .clause__tools {
+      position: absolute;
+      top: 6px;
+      right: 0;
+    }
+
+    > .clause__body {
+      grid-column: 2;
+    }
+  }
+
+  // The header of a special clause is the clause itself; let it take the row, so the toggle sits at the far end.
+  .law--reading .clause-special .q-item > .clause {
+    flex: 1;
+  }
+
+  // A special clause's text is outside the clause box, under the toggle.
+  .law--reading .clause-special__body {
+    padding-left: calc(var(--clause-number-width, 5em) + 4px);
+  }
 }
 </style>

@@ -7,7 +7,7 @@
 <script lang="ts" setup>
 import { Dark, LocalStorage, useMeta, useQuasar } from 'quasar';
 import { onMounted, useSSRContext } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { getMeta } from 'src/ts/text-utils.ts';
 import { SITE } from 'src/ts/structured-data.ts';
 
@@ -36,6 +36,11 @@ onMounted(() => {
   }
 });
 const route = useRoute();
+// Pages fade in when the reader moves between them (app.scss), but not on arrival: what the server drew is already on screen.
+// The first navigation is the arrival, and is told apart by having nowhere it came from.
+useRouter().afterEach((to, from) => {
+  if (!import.meta.env.QUASAR_SERVER && from.matched.length > 0 && to.path !== from.path) document.documentElement.classList.add('has-navigated');
+});
 useMeta(() => {
   // Self-referencing canonical + og:url, built from an absolute hard-coded base.
   // Never use window.location (undefined in SSR) or the request host (Cloud Run sees

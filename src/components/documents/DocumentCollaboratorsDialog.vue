@@ -83,7 +83,7 @@
               <q-select v-model="g.tier" borderless dense emit-value map-options :options="tierOptions" options-dense />
             </q-item-section>
             <q-item-section side>
-              <q-btn color="negative" dense flat :icon="matDelete" round @click="remove(i)" />
+              <q-btn :icon="matDelete" aria-label="移除這位協作者" color="negative" dense flat round @click="remove(i)" />
             </q-item-section>
           </q-item>
         </q-list>
@@ -100,8 +100,8 @@
       </q-card-section>
 
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="dialogModel = false" />
-        <q-btn color="positive" flat label="儲存" @click="save" />
+        <q-btn flat label="取消" @click="dialogModel = false" />
+        <q-btn color="primary" label="儲存" unelevated @click="save" />
       </q-card-actions>
     </q-card>
   </q-dialog>

@@ -1,11 +1,11 @@
 <template>
   <div v-if="!doc">載入中...(或查無此公文)</div>
-  <div v-else>
-    <div class="text-h4 q-mt-none flex-center text-center" style="font-size: 32px">
+  <div v-else class="doc-body">
+    <div class="text-h4 q-mt-none flex-center text-center">
       <div>臺北市立建國中學班聯會</div>
       <div v-if="subheading">{{ subheading }}</div>
     </div>
-    <div class="text-right">{{ doc.getFullId() }}</div>
+    <div class="text-right doc-number">{{ doc.getFullId() }}</div>
     <DocumentSeparator />
     <SafeHtml :content="doc.content" />
     <DocumentSeparator />
