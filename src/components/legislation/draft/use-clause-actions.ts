@@ -1,13 +1,13 @@
 // What can be done to one item of a partial draft, shared by the two editors and the review table. Client-only.
-import { Dialog } from 'quasar';
 import { useDraftAmendmentStore } from 'stores/draft-amendment.ts';
 import type { DraftContent } from 'stores/draft-amendment.ts';
 import { ContentType } from 'src/ts/models.ts';
 import { suggestTitle } from 'src/ts/draft-changes.ts';
 import { trackChoice } from 'src/ts/analytics.ts';
+import { confirmAction } from 'src/ts/confirm.ts';
 
 export function confirm(title: string, message: string, ok: string, then: () => void) {
-  Dialog.create({ title, message, ok: { label: ok, flat: true }, cancel: { label: '取消', flat: true } }).onOk(then);
+  confirmAction({ title, message, ok, danger: true }, then);
 }
 
 export function useClauseActions() {

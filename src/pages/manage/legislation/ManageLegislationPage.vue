@@ -45,9 +45,10 @@ async function submit() {
       existing.docs.map((d) => d.id),
       target.category.idPrefix,
     );
-    target.createdAt = date.extractDate(target.createdAt, 'YYYY-MM-DD') as any;
     await setDoc(legislationDocument(id, db), {
       ...target,
+      // Not written back into target: after a failed write the dialog is still open, and its date field shows that text.
+      createdAt: date.extractDate(target.createdAt, 'YYYY-MM-DD'),
       history: [] as LegislationHistory[],
       content: [] as LegislationContent[],
       addendum: [] as Addendum[],

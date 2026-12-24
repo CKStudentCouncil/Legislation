@@ -93,6 +93,11 @@ export function lacksReason(item: DraftContent): boolean {
   return item.status !== 'unchanged' && !item.comment?.trim();
 }
 
+/** The articles a full-text amendment would leave in force: what its promulgation order and its line of legislative history count. */
+export function clauseCount(contents: LegislationContent[]): number {
+  return contents.filter((content) => isClause(content) && !content.deleted).length;
+}
+
 export const CHANGE_LABELS: Record<Exclude<DraftContent['status'], 'unchanged'>, string> = {
   modified: '修正',
   added: '新增',

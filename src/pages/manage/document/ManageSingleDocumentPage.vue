@@ -88,52 +88,38 @@
       </article>
     </template>
   </q-page>
-  <q-dialog v-model="editingContent" persistent>
-    <q-card class="dialog-lg">
-      <q-card-section>
-        <div class="text-h5 q-ma-none">編輯內文</div>
-      </q-card-section>
-      <q-card-section style="max-height: 80vh; overflow-y: auto">
-        <ProEditor v-model="content" />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="editingContent = false" />
-        <q-btn color="primary" label="儲存內文" unelevated @click="submitContent()" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-  <q-dialog v-model="editingPublishedAt" persistent>
-    <q-card>
-      <q-card-section>
-        <div class="text-h5 q-ma-none">編輯發布時間 (屆數將自動連動)</div>
-        <div class="row q-gutter-md q-ml-none">
-          <q-date v-model="publishedDate" class="col" mask="YYYY-MM-DD" />
-          <q-time v-model="publishedTime" class="col" format24h mask="HH:mm" />
-        </div>
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="editingPublishedAt = false" />
-        <q-btn color="primary" label="儲存時間" unelevated @click="submitPublishedAt()" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-  <q-dialog v-model="editingId">
-    <q-card class="dialog-md">
-      <q-card-section>
-        <div class="text-h5 q-ma-none">編輯公文字號</div>
-      </q-card-section>
-      <q-card-section>
-        <q-input v-model="editingIdPrefix" label="新公文字首 (例：建班主令字)" />
-        <q-input v-model="editingIdNumber" label="新公文字號 (例：07910000001)" />
-        <div>新公文字號預覽：</div>
-        <div class="text-h6">{{ editingIdPrefix }}第{{ editingIdNumber }}號</div>
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="editingId = false" />
-        <q-btn color="primary" label="變更字號" unelevated @click="submitId()" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+  <FormDialog v-model="editingContent" size="lg" submit-label="儲存內文" title="編輯內文" @submit="submitContent()">
+    <ProEditor v-model="content" />
+  </FormDialog>
+  <FormDialog
+    v-model="editingPublishedAt"
+    :submit-disable="!publishedDate || !publishedTime"
+    description="屆數會依照發布時間一起改。"
+    title="編輯發布時間"
+    @submit="submitPublishedAt()"
+  >
+    <div class="field-row">
+      <q-input v-model="publishedDate" label="發布日期" outlined stack-label type="date" />
+      <q-input v-model="publishedTime" label="發布時間" outlined stack-label type="time" />
+    </div>
+  </FormDialog>
+  <FormDialog
+    v-model="editingId"
+    :submit-disable="!editingIdPrefix.trim() || !editingIdNumber.trim()"
+    description="公文網址會跟著改變，舊網址將無法開啟。"
+    submit-label="變更字號"
+    title="編輯公文字號"
+    @submit="submitId()"
+  >
+    <div class="form-group">
+      <div class="field-row">
+        <q-input v-model="editingIdPrefix" hint="例：建班主令字" label="字首" outlined />
+        <q-input v-model="editingIdNumber" hint="例：07910000001" label="文號" outlined />
+      </div>
+      <p class="field-note">變更後的公文字號</p>
+      <p class="doc-new-id">{{ editingIdPrefix }}第{{ editingIdNumber }}號</p>
+    </div>
+  </FormDialog>
   <DocumentDialog v-model="editing" :action="action" :shareable="canManageCollaborators" @canceled="action = null" @submit="update" />
   <DocumentCollaboratorsDialog v-if="docu" v-model="managingCollaborators" :doc="docu" :docId="currentId()" :isOwner="canOwnDoc" />
   <DocumentHistoryDialog v-if="docu" v-model="showHistory" :docId="currentId()" :currentDoc="docu" :canRevert="canEdit" />
@@ -160,7 +146,9 @@ import { useRoute, useRouter } from 'vue-router';
 import type { Attachment } from 'src/ts/models.ts';
 import { documentsCollection } from 'src/ts/model-converters.ts';
 import { arrayRemove, arrayUnion, deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { date, Dialog, Loading, useQuasar } from 'quasar';
+import { date, Loading, useQuasar } from 'quasar';
+import { confirmAction } from 'src/ts/confirm.ts';
+import FormDialog from 'components/FormDialog.vue';
 import { celebrate } from 'src/ts/confetti.ts';
 import ProEditor from 'components/ProEditor.vue';
 import { computed, reactive, ref, watch } from 'vue';
@@ -215,7 +203,7 @@ watch(docu, (d) => {
   void router.replace({ query: { ...route.query, askShare: undefined } });
   if (!d.type?.judicialCommitteeOnly || !canManageCollaborators.value || (d.editorRoles ?? []).includes(JUDICIAL_COMMITTEE_SHARE_ROLE)) return;
   const target = doc(documentsCollection(), currentId());
-  Dialog.create({ title: '共用公文', message: '是否提供評議委員會共編權限？', cancel: true, persistent: true }).onOk(async () => {
+  confirmAction({ title: '共用公文', message: '要讓評議委員會也能編輯這份公文嗎？', ok: '提供共編權限' }, async () => {
     try {
       await updateDoc(target, { editorRoles: arrayUnion(JUDICIAL_COMMITTEE_SHARE_ROLE) });
       notifySuccess('已提供評議委員會共編權限');
@@ -305,21 +293,14 @@ async function publish() {
 }
 
 function confirmRetract() {
-  Dialog.create({
-    title: '撤回公文',
-    message: '撤回後公文回到草稿，公開頁面將無法檢視。確定撤回？',
-    cancel: { flat: true, label: '取消' },
-    ok: { color: 'negative', label: '撤回公文', unelevated: true },
-  }).onOk(() => void retract());
+  confirmAction(
+    { title: '撤回公文', message: '撤回後公文回到草稿，公開頁面將無法檢視。確定撤回？', ok: '撤回公文', danger: true },
+    () => void retract(),
+  );
 }
 
 function confirmRemove() {
-  Dialog.create({
-    title: '刪除公文',
-    message: '刪除後無法從這裡復原。確定刪除？',
-    cancel: { flat: true, label: '取消' },
-    ok: { color: 'negative', label: '刪除公文', unelevated: true },
-  }).onOk(() => void remove());
+  confirmAction({ title: '刪除公文', message: '刪除後無法從這裡復原。確定刪除？', ok: '刪除公文', danger: true }, () => void remove());
 }
 
 async function retract() {
@@ -370,7 +351,14 @@ async function replaceAttachment(index: number, attachment: Attachment) {
   attachmentEditor.value?.close();
 }
 
-async function removeAttachment(a: Attachment) {
+function removeAttachment(a: Attachment) {
+  confirmAction(
+    { title: '刪除附件', message: `確定要從這份公文移除「${a.description || '未命名附件'}」嗎？`, ok: '刪除附件', danger: true },
+    () => void deleteAttachment(a),
+  );
+}
+
+async function deleteAttachment(a: Attachment) {
   const removed = await withLoading(
     () =>
       updateDoc(doc(documentsCollection(), currentId()), {
@@ -468,5 +456,12 @@ async function submitId() {
 .publish-confirm {
   max-width: 340px;
   padding: 16px 18px;
+}
+
+.doc-new-id {
+  margin: -8px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 </style>

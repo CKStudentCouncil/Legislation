@@ -1,71 +1,149 @@
 <template>
-  <q-btn class="q-mb-md" color="primary" label="新增項目" @click="addItem" />
-  <q-list bordered>
-    <VueDraggable v-model="parentValue" style="cursor: move">
-      <q-item v-for="(item, index) in parentValue" :key="index as number" class="q-mb-sm">
-        <q-item-section>
-          {{ item }}
-        </q-item-section>
-        <q-item-section side>
-          <q-btn color="primary" :icon="matEdit" dense @click="editItem(index as number)" />
-          <q-btn color="negative" :icon="matDelete" dense @click="removeItem(index as number)" />
-        </q-item-section>
-      </q-item>
+  <div class="list-editor">
+    <VueDraggable v-if="rows.length" v-model="rows" class="list-editor__rows" handle=".list-editor__handle">
+      <div v-for="(item, index) in rows" :key="index" class="list-editor__row">
+        <q-icon :name="matDragIndicator" aria-hidden="true" class="list-editor__handle" size="20px" />
+        <q-input
+          :aria-label="`${itemLabel} ${index + 1}`"
+          :autogrow="multiline"
+          :model-value="item"
+          class="col"
+          dense
+          outlined
+          @blur="dropIfEmpty(index)"
+          @update:model-value="(value: string | number | null) => set(index, String(value ?? ''))"
+        />
+        <!-- mousedown is held back so that the field keeps the focus: a row emptied and then removed must not take the next one with it. -->
+        <q-btn :aria-label="`移除${itemLabel} ${index + 1}`" :icon="matClose" dense flat round @click="remove(index)" @mousedown.prevent />
+      </div>
     </VueDraggable>
-  </q-list>
+    <!-- What is typed here is in the list from the first character, so saving at any moment keeps it; Enter or the button moves it up into a
+         row of its own and clears the field for the next one. -->
+    <div class="list-editor__row list-editor__row--new">
+      <q-input
+        :autogrow="multiline"
+        :label="`新增${itemLabel}`"
+        :model-value="pending"
+        class="col"
+        dense
+        outlined
+        @keydown.enter="onEnter"
+        @update:model-value="type"
+      />
+      <q-btn :aria-label="`加入${itemLabel}`" :disable="!pending.trim()" :icon="matAdd" color="primary" dense flat round @click="add" />
+    </div>
+  </div>
 </template>
 
 <script lang="ts" setup>
-import { matDelete, matEdit } from '@quasar/extras/material-icons';
-import { Dialog, QBtn, QItem, QItemSection, QList } from 'quasar';
+// A short list of texts edited where it stands: the other recipients of a 公文, the items of a 附帶決議, the links of an attachment.
+import { matAdd, matClose, matDragIndicator } from '@quasar/extras/material-icons';
 import { VueDraggable } from 'vue-draggable-plus';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
-const emit = defineEmits(['update:modelValue']);
-const props = defineProps(['modelValue']);
-const parentValue = computed({
-  get() {
-    return props.modelValue ?? [];
-  },
-  set(val) {
-    emit('update:modelValue', val);
-  },
+const props = withDefaults(
+  defineProps<{
+    modelValue: string[] | undefined;
+    /** What one item is called, for the labels: 連結, 決議. */
+    itemLabel?: string;
+    /** For items that run to several lines, where Enter starts a new line. */
+    multiline?: boolean;
+  }>(),
+  { itemLabel: '項目', multiline: false },
+);
+const emit = defineEmits<{ 'update:modelValue': [items: string[]] }>();
+
+const list = computed(() => props.modelValue ?? []);
+const pending = ref('');
+const pendingAt = ref<number | null>(null);
+// Where in the list the entry still being typed is, if there is one. The comparison drops the claim when the list is replaced from outside.
+const typing = computed(() => (pendingAt.value !== null && list.value[pendingAt.value] === pending.value.trim() ? pendingAt.value : null));
+
+// The entries with rows of their own: all but the one being typed.
+const rows = computed({
+  get: () => list.value.filter((_, i) => i !== typing.value),
+  set: (value) => commit(value),
 });
 
-function addItem() {
-  Dialog.create({
-    title: '新增項目',
-    prompt: {
-      model: '',
-      label: '內容',
-    },
-    persistent: true,
-    ok: true,
-    cancel: true,
-  }).onOk((data) => {
-    parentValue.value = [...parentValue.value, data];
-  });
+/** Stores the rows, with what is being typed kept after them. */
+function commit(next: string[]) {
+  if (typing.value === null) {
+    emit('update:modelValue', next);
+  } else {
+    pendingAt.value = next.length;
+    emit('update:modelValue', [...next, pending.value.trim()]);
+  }
 }
 
-function editItem(index: number) {
-  Dialog.create({
-    title: '編輯項目',
-    prompt: {
-      model: parentValue.value[index],
-      label: '內容',
-      type: 'textarea',
-    },
-    persistent: true,
-    ok: true,
-    cancel: true,
-  }).onOk((data) => {
-    const newVal = [...parentValue.value];
-    newVal[index] = data;
-    parentValue.value[index] = data;
-  });
+function type(value: string | number | null) {
+  const at = typing.value;
+  pending.value = String(value ?? '');
+  const text = pending.value.trim();
+  const next = [...list.value];
+  if (at === null) {
+    if (!text) return;
+    pendingAt.value = next.push(text) - 1;
+  } else if (text) {
+    next[at] = text;
+  } else {
+    next.splice(at, 1);
+    pendingAt.value = null;
+  }
+  emit('update:modelValue', next);
 }
 
-function removeItem(index: number) {
-  parentValue.value = parentValue.value.filter((_: string, i: number) => i !== index);
+function set(index: number, value: string) {
+  commit(rows.value.map((item, i) => (i === index ? value : item)));
+}
+
+function remove(index: number) {
+  commit(rows.value.filter((_, i) => i !== index));
+}
+
+function dropIfEmpty(index: number) {
+  if (rows.value[index] !== undefined && !rows.value[index].trim()) remove(index);
+}
+
+/** The entry is already in the list; this only gives it its row and frees the field. */
+function add() {
+  pending.value = '';
+  pendingAt.value = null;
+}
+
+function onEnter(event: KeyboardEvent) {
+  // Enter also picks a word while Chinese is being typed; 229 is how Safari reports that one.
+  if (props.multiline || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  add();
 }
 </script>
+
+<style lang="scss">
+.list-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__row--new {
+    padding-left: 26px;
+  }
+
+  &__handle {
+    color: var(--label-2);
+    cursor: grab;
+    touch-action: none;
+  }
+}
+</style>

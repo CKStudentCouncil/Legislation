@@ -8,6 +8,23 @@
  */
 export const ROOT_ACCOUNT_UID = '5MK7Kr4O9GVg76lHCsy6ex45kP03';
 
+/**
+ * The role (a DocumentSpecificIdentity key) that reviews an amendment to a law of this category: the three orders that have their own head, and the
+ * Chairman, who promulgates everything else. The Functions enforce it and firestore.rules repeats it (isCategoryApprover); the pages say it.
+ */
+export function approverRoleForCategory(categoryId: string | undefined) {
+  switch (categoryId) {
+    case 'StudentCouncilOrder':
+      return 'Speaker';
+    case 'JudicialCommitteeOrder':
+      return 'JudicialCommitteeChairman';
+    case 'VotingCommitteeOrder':
+      return 'ElectoralCommitteeChairman';
+    default:
+      return 'Chairman';
+  }
+}
+
 export function randomChars(length: number) {
   let result = '';
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';

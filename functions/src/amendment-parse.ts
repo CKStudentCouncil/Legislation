@@ -3,27 +3,11 @@
 // untrusted data, rebuilt here from the only fields they may carry; the callable functions in ./amendments do the reading, writing and
 // mailing around it. Pure apart from the HttpsError it throws, so it can be imported (and tested) without initialising the Admin SDK.
 import { HttpsError } from 'firebase-functions/https';
-import { ContentType, DocumentSpecificIdentity } from '../../src/ts/models';
-import { hasOwn } from '../../src/ts/shared-utils';
+import { ContentType } from '../../src/ts/models';
+import { approverRoleForCategory, hasOwn } from '../../src/ts/shared-utils';
 
 export function getApproverRoleForCategory(categoryId: string): string {
-  // Mapping based on models.ts LegislationCategory and user requirements
-  switch (categoryId) {
-  case 'StudentCouncilOrder':
-    return DocumentSpecificIdentity.Speaker.firebase;
-  case 'JudicialCommitteeOrder':
-    return DocumentSpecificIdentity.JudicialCommitteeChairman.firebase;
-  case 'VotingCommitteeOrder':
-    return DocumentSpecificIdentity.ElectoralCommitteeChairman.firebase;
-  case 'Constitution':
-  case 'Chairman':
-  case 'ExecutiveDepartment':
-  case 'StudentCouncil':
-  case 'JudicialCommittee':
-  case 'ExecutiveOrder':
-  default:
-    return DocumentSpecificIdentity.Chairman.firebase;
-  }
+  return approverRoleForCategory(categoryId);
 }
 
 export function toFirebaseContent(c: any, index: number): any {

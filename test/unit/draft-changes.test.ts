@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DraftContent } from 'src/stores/draft-amendment.ts';
 import type { LegislationContent } from 'src/ts/models.ts';
 import { ContentType } from 'src/ts/models.ts';
-import { foldableRuns, matchesClause, refreshStatus, suggestTitle, tidyContent } from 'src/ts/draft-changes.ts';
+import { clauseCount, foldableRuns, matchesClause, refreshStatus, suggestTitle, tidyContent } from 'src/ts/draft-changes.ts';
 
 function clause(title: string, content = '內容'): LegislationContent {
   return { title, content, subtitle: '', deleted: false, index: 0, type: ContentType.Clause };
@@ -90,5 +90,13 @@ describe('matchesClause', () => {
     expect(matchesClause(clause('第 40 條', '投票所監察員'), '第40條')).toBe(true);
     expect(matchesClause(clause('第 40 條', '投票所監察員'), '監察')).toBe(true);
     expect(matchesClause(clause('第 40 條', '投票所監察員'), '罷免')).toBe(false);
+  });
+});
+
+describe('clauseCount', () => {
+  it('counts the articles that stay in force, not the headings or the deleted ones', () => {
+    const chapter = { ...clause('第一章', ''), type: ContentType.Chapter };
+    const special = { ...clause('第 2 條'), type: ContentType.SpecialClause };
+    expect(clauseCount([chapter, clause('第 1 條'), special, { ...clause('第 3 條'), deleted: true }])).toBe(2);
   });
 });

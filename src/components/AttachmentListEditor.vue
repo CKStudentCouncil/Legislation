@@ -22,26 +22,36 @@
           <q-tooltip>拖曳以重新排序</q-tooltip>
         </q-icon>
         <AttachmentDisplay :attachment="attachment" :order="index + 1" class="col" />
-        <q-btn flat :icon="matEdit" size="10px" @click="edit(index)" />
-        <q-btn color="negative" flat :icon="matDelete" size="10px" @click="emit('remove', attachment)" />
+        <q-btn :aria-label="`編輯附件 ${index + 1}`" :icon="matEdit" class="self-start no-print" dense flat round size="sm" @click="edit(index)" />
+        <q-btn
+          :aria-label="`刪除附件 ${index + 1}`"
+          :icon="matDelete"
+          class="self-start no-print"
+          color="negative"
+          dense
+          flat
+          round
+          size="sm"
+          @click="emit('remove', attachment)"
+        />
       </div>
     </VueDraggable>
-    <q-dialog :model-value="action !== null" persistent>
-      <q-card style="min-width: 30vw">
-        <q-card-section>
-          <div class="text-h5 q-ma-none">上傳附件</div>
-        </q-card-section>
-        <q-card-section>
-          <q-input v-model="draft.description" label="說明" type="textarea" />
-          <ListEditor v-model="draft.urls" />
-          <AttachmentUploader ref="uploader" :filename-prefix="filenamePrefix" @uploaded="(urls) => draft.urls.push(...urls)" />
-        </q-card-section>
-        <q-card-actions align="right">
-          <q-btn color="negative" flat label="取消" @click="close()" />
-          <q-btn color="positive" flat label="確定" @click="submit()" />
-        </q-card-actions>
-      </q-card>
-    </q-dialog>
+    <FormDialog
+      :model-value="action !== null"
+      :submit-label="action === 'edit' ? '儲存' : '加入附件'"
+      :title="action === 'edit' ? '編輯附件' : '新增附件'"
+      @cancel="close()"
+      @submit="submit()"
+    >
+      <div class="form-group">
+        <q-input v-model="draft.description" autogrow label="說明" outlined type="textarea" />
+      </div>
+      <div class="form-group">
+        <p class="attachment-form__heading">檔案與連結</p>
+        <AttachmentUploader ref="uploader" :filename-prefix="filenamePrefix" @uploaded="(urls) => draft.urls.push(...urls)" />
+        <ListEditor v-model="draft.urls" item-label="連結" />
+      </div>
+    </FormDialog>
   </div>
 </template>
 
@@ -59,6 +69,7 @@ import type { Attachment } from 'src/ts/models.ts';
 import AttachmentDisplay from 'components/AttachmentDisplay.vue';
 import AttachmentUploader from 'components/AttachmentUploader.vue';
 import ListEditor from 'components/ListEditor.vue';
+import FormDialog from 'components/FormDialog.vue';
 import { trackChoice } from 'src/ts/analytics.ts';
 
 const props = defineProps<{
@@ -120,3 +131,10 @@ function submit() {
 
 defineExpose({ add, close });
 </script>
+
+<style lang="scss">
+.attachment-form__heading {
+  margin: 0;
+  font-weight: 700;
+}
+</style>

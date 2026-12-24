@@ -1,123 +1,112 @@
 <template>
-  <q-page padding>
-    <div style="max-width: min(800px, 97vw); margin: 0 auto">
-      <h1 class="text-h4 q-mt-md flex-center text-center">送出修法草案</h1>
+  <q-page class="page-container">
+    <header class="page-head">
+      <h1 class="page-title">送出修法草案</h1>
+    </header>
 
-      <div v-if="!legislationData">載入法規中...</div>
-      <div v-else-if="!amendmentStore.activeDraftId" class="text-center q-pa-xl text-grey-7">
-        <q-icon :name="matWarning" size="48px" class="q-mb-md" />
-        <div class="text-h6">查無欲送出的草案記錄</div>
-        <p>您尚未選擇或編輯要送出的修法草案，請先建立草案。</p>
-        <q-btn color="primary" label="回到草案編輯區" outline :to="`/legislation/${route.params.id}/amendment`" />
-      </div>
-      <div v-else-if="!user" class="text-center q-pa-xl">
-        <q-icon :name="matAccountCircle" size="48px" class="text-negative q-mb-md" />
-        <div class="text-h6 text-negative">請先登入</div>
-        <p>為了確保草案提案為具名並可聯繫，請先點擊網頁右上角登入後再提交修正草案。</p>
-        <q-btn color="primary" label="回到上一步" outline :to="`/legislation/${route.params.id}/amendment`" />
-      </div>
-
-      <q-card v-else class="q-mt-xl">
-        <q-card-section class="bg-primary text-white row items-center">
-          <div class="text-h6">確認送出資訊</div>
-        </q-card-section>
-        <q-card-section class="q-pt-md">
-          <p>
-            您即將將修改後的草案
-            <strong>{{ amendmentStore.getActiveDraftName() }}</strong> 送出至主管機關進行審核公布。
-          </p>
-          <q-list bordered class="rounded-borders q-mb-md">
-            <q-item>
-              <q-item-section avatar>
-                <q-icon :name="matPerson" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>聯絡人姓名</q-item-label>
-                <q-item-label caption>{{ user.displayName || '未提供名稱' }}</q-item-label>
-              </q-item-section>
-            </q-item>
-            <q-item>
-              <q-item-section avatar>
-                <q-icon :name="matEmail" />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>聯絡信箱</q-item-label>
-                <q-item-label caption>{{ user.email || '未提供信箱' }}</q-item-label>
-              </q-item-section>
-            </q-item>
-          </q-list>
-
-          <q-expansion-item :icon="matPreview" label="預覽變更內容" dense-toggle>
-            <div class="q-pa-md">
-              <DraftAmendmentDiffPrint
-                :legislation="legislationData as unknown as import('src/ts/models').Legislation"
-                :amendment-type="amendmentStore.amendmentType!"
-                :partial-content="amendmentStore.partialContent"
-                :full-content="amendmentStore.fullContent"
-              />
-            </div>
-          </q-expansion-item>
-        </q-card-section>
-
-        <q-card-actions align="right" class="text-primary q-pb-md q-pr-md">
-          <q-btn flat label="上一步" :to="`/legislation/${route.params.id}/amendment`" />
-          <q-btn color="positive" :icon="matSend" label="確認送出" @click="submitAmendment" :loading="submitLoading" />
-        </q-card-actions>
-      </q-card>
+    <div v-if="!legislation || currentReader === undefined" class="empty-state" role="status">
+      <q-spinner aria-label="載入中" color="primary" size="40px" />
     </div>
+    <div v-else-if="!store.activeDraftId || !store.amendmentType" class="sheet empty-state">
+      <q-icon :name="matDrafts" size="40px" />
+      <h2>沒有要送出的草案</h2>
+      <p>重新整理頁面之後，要回草案列表把草案再開一次。草案仍存在這台裝置上。</p>
+      <q-btn :to="draftPath" class="q-mt-sm" color="primary" label="回到草案列表" no-caps unelevated />
+    </div>
+    <SignInPrompt v-else-if="!loggedInUser" reason="草案具名送出，審查結果會寄到您的信箱。" />
+    <template v-else>
+      <AmendmentSummary :legislation-id="legislationId" :name="legislation.name" :rows="rows">
+        <p>送出後會寄信通知{{ approver }}審查。核准或退回的結果會寄到上面的信箱。送出之後就不能自行修改或撤回。</p>
+      </AmendmentSummary>
+
+      <DraftAmendmentDiffPrint
+        :amendment-type="store.amendmentType"
+        :full-content="store.fullContent"
+        :legislation="legislation"
+        :partial-content="store.partialContent"
+      />
+
+      <footer class="action-bar surface">
+        <p>
+          <b>{{ scope }}</b>
+        </p>
+        <div>
+          <q-btn :to="draftPath" color="primary" flat label="回去修改" no-caps />
+          <q-btn :disable="!hasChanges" :icon="matSend" :loading="sending" color="primary" label="送出審查" no-caps unelevated @click="send" />
+        </div>
+      </footer>
+    </template>
   </q-page>
 </template>
 
 <script setup lang="ts">
-import { matAccountCircle, matCheck, matEmail, matError, matPerson, matPreview, matSend, matWarning } from '@quasar/extras/material-icons';
+import { matDrafts, matSend } from '@quasar/extras/material-icons';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useQuasar } from 'quasar';
 import { useDocument } from 'vuefire';
 import { legislationDocument } from 'src/ts/model-converters.ts';
-import { useDraftAmendmentStore } from 'src/stores/draft-amendment';
+import { useDraftAmendmentStore } from 'stores/draft-amendment.ts';
+import AmendmentSummary from 'components/legislation/AmendmentSummary.vue';
 import DraftAmendmentDiffPrint from 'components/legislation/DraftAmendmentDiffPrint.vue';
-import { loggedInUser as user } from 'src/ts/auth.ts';
-import { useFunctionAsync } from 'src/boot/vuefire';
+import SignInPrompt from 'components/SignInPrompt.vue';
+import { currentReader, loggedInUser } from 'src/ts/auth.ts';
+import { useFunctionAsync } from 'boot/vuefire.ts';
+import { notifyError, notifySuccess } from 'src/ts/utils.ts';
+import { explainFunctionError } from 'src/ts/firebase-errors.ts';
+import { approverRoleForCategory } from 'src/ts/shared-utils.ts';
+import { DocumentSpecificIdentity } from 'src/ts/models.ts';
+import { changedItems, clauseCount } from 'src/ts/draft-changes.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 
 const route = useRoute();
 const router = useRouter();
-const $q = useQuasar();
+const store = useDraftAmendmentStore();
 
-const legislationData = useDocument(computed(() => legislationDocument(route.params.id as string)));
-const amendmentStore = useDraftAmendmentStore();
+const legislationId = computed(() => route.params.id as string);
+const draftPath = computed(() => `/legislation/${legislationId.value}/amendment`);
+const legislation = useDocument(computed(() => legislationDocument(legislationId.value)));
 
-const submitLoading = ref(false);
+const approver = computed(() => DocumentSpecificIdentity.VALUES[approverRoleForCategory(legislation.value?.category?.firebase)]!.translation);
+const changed = computed(() => changedItems(store.partialContent));
+const hasChanges = computed(() => (store.amendmentType === 'full' ? store.fullContent.length > 0 : changed.value.length > 0));
+const scope = computed(() =>
+  store.amendmentType === 'full' ? `全文修正，共 ${clauseCount(store.fullContent)} 條` : `部分修正，${changed.value.length} 條`,
+);
+const rows = computed(() => [
+  { label: '草案名稱', value: store.getActiveDraftName() ?? '' },
+  { label: '修正方式', value: scope.value },
+  { label: '提案人', value: loggedInUser.value?.displayName || '（帳號沒有姓名）' },
+  { label: '聯絡信箱', value: loggedInUser.value?.email || '（帳號沒有信箱）' },
+]);
 
-async function submitAmendment() {
-  if (!user.value || !user.value.displayName) {
-    $q.notify({ color: 'warning', message: '無法取得登入身分或姓名。' });
+const sending = ref(false);
+
+async function send() {
+  trackChoice('draft_action', 'send');
+  if (!loggedInUser.value?.displayName) {
+    notifyError('這個帳號沒有姓名，無法具名送出');
     return;
   }
 
-  submitLoading.value = true;
+  sending.value = true;
   try {
     const submitAmendmentRequest = await useFunctionAsync('submitAmendmentRequest');
-
     await submitAmendmentRequest({
-      legislationId: route.params.id,
-      legislationName: legislationData.value?.name,
-      legislationCategory: legislationData.value?.category,
-      amendmentType: amendmentStore.amendmentType,
-      partialContent: amendmentStore.amendmentType === 'partial' ? amendmentStore.partialContent.filter((c) => c.status !== 'unchanged') : undefined,
-      fullContent: amendmentStore.amendmentType === 'full' ? amendmentStore.fullContent : undefined,
+      legislationId: legislationId.value,
+      legislationName: legislation.value?.name,
+      legislationCategory: legislation.value?.category,
+      amendmentType: store.amendmentType,
+      partialContent: store.amendmentType === 'partial' ? changed.value : undefined,
+      fullContent: store.amendmentType === 'full' ? store.fullContent : undefined,
     });
-
-    $q.notify({ color: 'positive', message: '修正草案已成功送出審查！', icon: matCheck });
-
-    // Clear draft tracking and navigate back to document read page
-    amendmentStore.quitDraft();
-    void router.push('/legislation/' + (route.params.id as string));
-  } catch (error: any) {
-    console.error('Submission failed', error);
-    $q.notify({ color: 'negative', message: '送出失敗: ' + error.message, icon: matError });
+    notifySuccess(`已送出審查，已通知${approver.value}`);
+    store.quitDraft();
+    void router.push(`/legislation/${legislationId.value}`);
+  } catch (e) {
+    const { message, report } = explainFunctionError(e, `送出失敗：${(e as Error).message}`);
+    notifyError(message, e, { report });
   } finally {
-    submitLoading.value = false;
+    sending.value = false;
   }
 }
 </script>

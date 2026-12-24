@@ -1,95 +1,86 @@
 <template>
-  <q-dialog v-model="dialogModel" :maximized="maximized">
-    <q-card :class="{ 'history-dialog': !maximized }">
-      <q-card-section class="row items-center q-pb-none">
-        <div class="text-h6 col">歷史版本</div>
-        <q-btn dense flat round :icon="maximized ? matFullscreenExit : matFullscreen" @click="maximized = !maximized">
+  <q-dialog v-model="dialogModel" :maximized="maximized || $q.screen.lt.sm">
+    <q-card :class="['form-dialog', 'history', { 'history--window': !maximized }]">
+      <header class="form-dialog__head history__head">
+        <h2>歷史版本</h2>
+        <q-btn
+          v-if="!$q.screen.lt.sm"
+          :aria-label="maximized ? '退出全螢幕' : '全螢幕'"
+          :icon="maximized ? matFullscreenExit : matFullscreen"
+          dense
+          flat
+          round
+          @click="toggleMaximized"
+        >
           <q-tooltip>{{ maximized ? '退出全螢幕' : '全螢幕' }}</q-tooltip>
         </q-btn>
-        <q-btn v-close-popup dense flat :icon="matClose" round />
-      </q-card-section>
-      <q-card-section class="row q-col-gutter-md">
-        <div class="col-12 col-md-4">
-          <div v-if="loading" class="flex flex-center q-pa-lg"><q-spinner color="primary" size="32px" /></div>
-          <div v-else-if="versions.length === 0" class="text-grey-7 q-pa-md">尚無歷史紀錄。</div>
-          <q-list v-else bordered separator :style="{ maxHeight: maximized ? '82vh' : '65vh', overflowY: 'auto' }">
-            <q-item
-              v-for="v in versions"
-              :key="v.versionId"
-              clickable
-              :active="selected?.versionId === v.versionId"
-              active-class="history-version--active"
-              @click="selected = v"
-            >
-              <q-item-section>
-                <q-item-label>{{ formatTime(v.editedAt) }}</q-item-label>
-                <q-item-label caption>{{ v.editedBy?.name || v.editedBy?.email || '未知編輯者' }}</q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-chip :color="changeColor(v.changeType)" dense text-color="white">{{ changeLabel(v.changeType) }}</q-chip>
-              </q-item-section>
-            </q-item>
-          </q-list>
+        <q-btn v-close-popup :icon="matClose" aria-label="關閉" dense flat round />
+      </header>
+      <div class="form-dialog__body history__body">
+        <nav aria-label="版本清單" class="history__list">
+          <div v-if="loading" class="flex flex-center q-pa-lg" role="status"><q-spinner aria-label="載入中" color="primary" size="32px" /></div>
+          <p v-else-if="versions.length === 0" class="field-note">尚無歷史紀錄。</p>
+          <ul v-else class="surface rows">
+            <li v-for="v in versions" :key="v.versionId">
+              <button :aria-current="selected?.versionId === v.versionId || undefined" type="button" @click="selected = v">
+                <span>
+                  <b>{{ formatTime(v.editedAt) }}</b>
+                  <small>{{ v.editedBy?.name || v.editedBy?.email || '未知編輯者' }}</small>
+                </span>
+                <span :class="['tag', { 'tag--accent': v.changeType === 'create', 'tag--warn': v.changeType === 'revert' }]">
+                  {{ changeLabel(v.changeType) }}
+                </span>
+              </button>
+            </li>
+          </ul>
           <div v-if="!loading && nextBefore !== null" class="text-center q-pt-sm">
-            <q-btn color="primary" dense :disable="loadingMore" flat label="載入更早的版本" :loading="loadingMore" no-caps @click="loadMore" />
+            <q-btn :disable="loadingMore" :loading="loadingMore" color="primary" flat label="載入更早的版本" no-caps @click="loadMore" />
           </div>
-        </div>
-        <div class="col-12 col-md-8">
-          <div class="row items-center q-mb-sm">
+        </nav>
+        <section class="history__view">
+          <div class="history__bar">
             <q-btn-toggle
               v-model="view"
               :options="[
                 { label: '預覽', value: 'preview' },
                 { label: '與目前版本比較', value: 'diff' },
               ]"
-              dense
+              aria-label="檢視方式"
+              class="segmented"
               no-caps
-              toggle-color="primary"
+              unelevated
               @update:model-value="(value) => trackChoice('manage_history_view', value)"
             />
             <q-space />
             <q-btn
               v-if="canRevert && selected"
-              color="brown"
-              dense
               :icon="matRestore"
+              class="btn-tinted"
               label="還原至此版本"
               no-caps
-              @click="confirmRevert = true"
+              unelevated
+              @click="confirmRevert"
             />
           </div>
-          <div v-if="!selected" class="text-grey-7 q-pa-md">請選擇左側的版本。</div>
-          <div v-else-if="view === 'preview' && selectedDoc" :style="{ maxHeight: maximized ? '80vh' : '60vh', overflowY: 'auto' }">
+          <p v-if="!selected" class="field-note">請選擇一個版本。</p>
+          <div v-else-if="view === 'preview' && selectedDoc" class="surface history__preview">
             <DocumentRenderer :doc="selectedDoc" />
           </div>
           <q-no-ssr v-else-if="view === 'diff'">
             <CodeDiff
               :context="5"
-              diff-style="word"
-              filename="此版本"
-              language="plaintext"
-              :max-height="maximized ? '80vh' : '60vh'"
-              new-filename="目前版本"
               :new-string="currentText"
               :old-string="selectedText"
               :output-format="$q.screen.lt.md ? 'line-by-line' : 'side-by-side'"
               :theme="Dark.isActive ? 'dark' : 'light'"
+              diff-style="word"
+              filename="此版本"
+              language="plaintext"
+              new-filename="目前版本"
             />
           </q-no-ssr>
-        </div>
-      </q-card-section>
-    </q-card>
-  </q-dialog>
-  <q-dialog v-model="confirmRevert">
-    <q-card>
-      <q-card-section>
-        確認還原至 {{ selected ? formatTime(selected.editedAt) : '' }} 的版本？<br />
-        此操作會建立一個新的版本（不會刪除任何歷史），且會保留目前的權限設定。
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="confirmRevert = false" />
-        <q-btn color="brown" flat label="確認還原" @click="revert" />
-      </q-card-actions>
+        </section>
+      </div>
     </q-card>
   </q-dialog>
 </template>
@@ -107,6 +98,7 @@ import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainFunctionError } from 'src/ts/firebase-errors.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
+import { confirmAction } from 'src/ts/confirm.ts';
 import { trackChoice } from 'src/ts/analytics.ts';
 
 interface HistoryVersion {
@@ -138,7 +130,6 @@ const selected = ref<HistoryVersion | null>(null);
 const loading = ref(false);
 const loadingMore = ref(false);
 const view = ref<'preview' | 'diff'>('preview');
-const confirmRevert = ref(false);
 const maximized = ref(false);
 
 // Counts the loads of the list from its first page, so that older versions requested for a list that has been
@@ -249,14 +240,25 @@ function formatTime(d: Date | null): string {
 function changeLabel(t: HistoryVersion['changeType']): string {
   return t === 'create' ? '建立' : t === 'revert' ? '還原' : '編輯';
 }
-function changeColor(t: HistoryVersion['changeType']): string {
-  return t === 'create' ? 'positive' : t === 'revert' ? 'brown' : 'primary';
+function toggleMaximized() {
+  maximized.value = !maximized.value;
+  trackChoice('manage_history_view', maximized.value ? 'maximize' : 'restore');
 }
 
-async function revert() {
-  if (!selected.value) return;
-  confirmRevert.value = false;
-  const versionId = selected.value.versionId;
+function confirmRevert() {
+  const version = selected.value;
+  if (!version) return;
+  confirmAction(
+    {
+      title: '還原版本',
+      message: `把公文還原成 ${formatTime(version.editedAt)} 的內容？目前的權限設定會保留，也不會刪掉任何歷史紀錄。`,
+      ok: '還原至此版本',
+    },
+    () => void revert(version.versionId),
+  );
+}
+
+async function revert(versionId: string) {
   const reverted = await withLoading(
     async () => {
       const fn = await useFunctionAsync('revertDocument');
@@ -271,18 +273,95 @@ async function revert() {
 }
 </script>
 
-<style scoped>
-.history-dialog {
-  width: min(1300px, 98vw);
-  max-width: 1300px;
+<style lang="scss">
+.history--window {
+  width: min(1300px, 96vw);
+  max-width: 96vw !important;
+  height: min(860px, calc(100dvh - 48px));
 }
 
-/* Selected-version highlight. Theme-aware: a light tint in light mode, a darker tint in dark mode,
-   so the default item text (dark in light mode, light in dark mode) stays readable on both. */
-.history-version--active {
-  background: #e3f2fd;
+.history__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  h2 {
+    flex: 1;
+  }
 }
-.body--dark .history-version--active {
-  background: rgba(59, 130, 246, 0.28);
+
+// The list and the version beside it, each scrolling on its own; one above the other on a narrow screen.
+.history__body {
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+
+  @media screen and (max-width: 1023px) {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.history__list {
+  overflow-y: auto;
+
+  @media screen and (max-width: 1023px) {
+    flex: none;
+    max-height: 30dvh;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    b,
+    small {
+      display: block;
+    }
+
+    small {
+      color: var(--label-2);
+      overflow-wrap: anywhere;
+    }
+
+    &[aria-current] {
+      background: var(--accent-tint);
+    }
+  }
+}
+
+.history__view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+
+  @media screen and (max-width: 1023px) {
+    overflow: visible;
+  }
+}
+
+.history__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.history__preview {
+  padding: 20px clamp(14px, 3vw, 32px);
 }
 </style>

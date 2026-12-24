@@ -11,6 +11,7 @@ Package manager is **Yarn** (CI uses `yarn install --frozen-lockfile`). There ar
 | Task                                   | Command                                                    |
 | -------------------------------------- | ---------------------------------------------------------- |
 | Dev server (SSR + HMR)                 | `yarn dev` (= `quasar dev -m ssr`)                         |
+| The whole site on local emulators      | `yarn sandbox` (JDK 21+; see `sandbox/README.md`)          |
 | Prod SSR build → `dist/ssr/`           | `yarn build` (= `quasar build -m ssr`)                     |
 | SPA build → `dist/spa/`                | `yarn spa-build` (= `quasar build`)                        |
 | Cloud Run build (SSR + nested install) | `yarn gcp-build`                                           |
@@ -21,6 +22,7 @@ Package manager is **Yarn** (CI uses `yarn install --frozen-lockfile`). There ar
 | Cloud Functions build/lint/test        | `cd functions && yarn build && yarn lint && yarn test`     |
 
 - **Dev mode is SSR, not SPA** — server-side code paths run locally; do not assume browser globals are present.
+- **Signed-in screens are tried in the sandbox, never against production.** `yarn sandbox` starts the Auth, Firestore and Functions emulators (project `demo-cksc-law`), seeds sample accounts and documents, and serves the site on port 9500; mail lands in `sandbox/out/mail/`. Two switches keep it apart from production and both must stay as they are: the browser connects to the emulators only under `import.meta.env.SANDBOX`, which `quasar.config.ts` sets for the dev server alone, and Functions code that would reach an outside service (mail, Drive, IndexNow, Sentry) checks `IN_EMULATOR` (`functions/src/emulator.ts`). A new outbound call needs that check.
 - **Tests are Vitest 5, with no globals** — import `describe`/`it`/`expect`/`vi` from `vitest`. Three suites, three configs:
   - `yarn test` runs `test/unit/**` in a node environment (put `// @vitest-environment jsdom` on a file that needs a DOM). `vitest.config.ts` is deliberately **not** `#q-app/testing`: it reuses the aliases from the generated `.quasar/tsconfig.json` (`resolve.tsconfigPaths`), points `#q-app` at Quasar's identity wrappers, and pins `TZ=Asia/Taipei` because `getReign` reads local date parts. Use `vi.stubEnv('QUASAR_SERVER', 'true')` to exercise an SSR branch and `vi.resetModules()` for module-level state (the search-state cache).
   - `yarn test:rules` runs `test/rules/**` against the Firestore emulator (`firebase emulators:exec`, port 8085, project `demo-cksc-law`; own `vitest.rules.config.ts`). It needs a JDK 21+. On Windows the emulator's Java process can outlive the run and keep port 8085 — kill it if the next run says the port is taken.
@@ -97,9 +99,17 @@ Gen-2 Functions (Node 24, **CommonJS**, own ESLint/tsconfig/`yarn install` — e
 
 A deploy from a machine that lacks them **still succeeds and still replaces the live functions**: nothing fails at deploy time or at module load. `GoogleAuth` reads the key lazily, so the first Drive call is what breaks — every `uploadAttachment` throws `ENOENT … /workspace/src/credential.json` (Sentry `LEGISLATION-P`) and the browser shows the 上傳失敗 toast over `FirebaseError: INTERNAL [500]` (`LEGISLATION-Q`). Without `.env`, mail fails with `Missing credentials for PLAIN` and Sentry stays silent. The remedy for a bad deploy is to dispatch the workflow again, not to patch the code.
 
+### Forms, dialogs and confirmations
+
+- **A dialog that asks for something is a `FormDialog.vue`** (title, fields, 取消 beside a button named for what it does; full screen on phones). It only emits `submit` / `cancel` — the page closes it, so a failed write keeps what was typed. Its title and `submitDisable` are evaluated while it is closed, unlike the slot, so they must cope with a record that has not loaded.
+- **A yes-or-no question is `confirmAction`** (`src/ts/confirm.ts`): the OK button carries the action's verb, and `danger` makes it red and focuses 取消.
+- Dates and times are native `<q-input type="date">` / `type="time"`. Assign a **new** `Date` to the model: one changed in place is not seen by Vue.
+- `ListEditor.vue` edits a short list of strings where it stands; what is typed in its empty row is already in the model, so no blur or add step stands between typing and saving. `LegalStatusFields.vue` is the frozen-by and resolutions block a law and an article share, `SignInPrompt.vue` what a page that needs an account shows a signed-out visitor, and `.action-bar` (`app.scss`) the sticky row of a page's main buttons.
+- A page that reads something its visitor may be refused shows the refusal and also catches VueFire's `promise` (see `AmendmentReviewPage.vue`), or the same refusal reaches Sentry as an unhandled rejection. Reads that need an account wait for `currentReader`.
+
 ### SSR-safety boundaries
 
-- `src/ts/shared-utils.ts` — **SSR-safe and Function-shared**: pure functions only (`getReign`, `getCurrentReign`, `randomChars`, …), no browser/Quasar/Firebase imports.
+- `src/ts/shared-utils.ts` — **SSR-safe and Function-shared**: pure functions only (`getReign`, `getCurrentReign`, `randomChars`, `approverRoleForCategory` — who reviews an amendment, used by the workflow and the review page — …), no browser/Quasar/Firebase imports.
 - `src/ts/text-utils.ts` — **SSR-safe**: the pure text helpers (`getMeta`, `stripHtml`, `translateNumber*`, `getReadableRecipient`), split out of `utils.ts` so server-rendered pages and `structured-data.ts` do not import Quasar's `Notify`, `vue-gtag`, `boot/vuefire` or `boot/sentry`. Put a new pure helper here, not in `utils.ts`.
 - `src/ts/utils.ts` — **client-only**: touches `window`/`navigator.clipboard`/Quasar `Notify`/`vue-gtag`; lazy-`import()`s `sanitize-html`/`html-to-text` to keep them out of the SSR bundle.
 - `src/ts/with-loading.ts` — client-only: `withLoading(task, failure, options)`, the show-spinner / do-the-work / toast-on-failure / always-hide-spinner flow the manage pages share. A task that returns `false` has stopped on purpose and already said why.

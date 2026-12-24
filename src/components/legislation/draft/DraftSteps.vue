@@ -1,6 +1,6 @@
 <template>
-  <ol aria-label="起草步驟" class="draft-steps">
-    <li v-for="(name, i) of STEPS" :key="name" :aria-current="i === current ? 'step' : undefined" :class="{ 'draft-steps--reached': i <= current }">
+  <ol :aria-label="label" class="draft-steps">
+    <li v-for="(name, i) of steps" :key="name" :aria-current="i === current ? 'step' : undefined" :class="{ 'draft-steps--reached': i <= current }">
       <button :disabled="i > reachable" type="button" @click="emit('pick', i)">
         <span aria-hidden="true" class="draft-steps__no">
           <q-icon v-if="i < current" :name="matCheck" size="14px" />
@@ -15,10 +15,12 @@
 <script setup lang="ts">
 import { matCheck } from '@quasar/extras/material-icons';
 
-// Where the guided way stands: choosing, editing, checking.
-defineProps<{ current: number; /** The furthest step that can be gone to. */ reachable: number }>();
+// Where a step-by-step task stands: the guided way through a draft (choosing, editing, checking), and the review of one.
+withDefaults(defineProps<{ current: number; /** The furthest step that can be gone to. */ reachable: number; steps?: string[]; label?: string }>(), {
+  steps: () => ['選條文', '逐條修改', '檢查送出'],
+  label: '起草步驟',
+});
 const emit = defineEmits<{ pick: [step: number] }>();
-const STEPS = ['選條文', '逐條修改', '檢查送出'];
 </script>
 
 <style lang="scss">
@@ -26,6 +28,11 @@ const STEPS = ['選條文', '逐條修改', '檢查送出'];
   display: flex;
   gap: 10px;
   margin: 0 0 16px;
+
+  @media screen and (max-width: 599px) {
+    gap: 6px;
+  }
+
   padding: 0;
   list-style: none;
 
@@ -56,6 +63,15 @@ const STEPS = ['選條文', '逐條修改', '檢查送出'];
 
     &:disabled {
       cursor: default;
+    }
+
+    // On a phone the name goes under its number, which leaves it the whole width of its column instead of breaking it in two.
+    @media screen and (max-width: 599px) {
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      line-height: 1.3;
+      text-align: center;
     }
   }
 

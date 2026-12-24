@@ -312,6 +312,38 @@ body.body--dark {
   }
 }
 
+// A long task's own actions, kept at the foot of the screen over what is being read.
+.action-bar {
+  position: sticky;
+  bottom: 8px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+
+  @media screen and (max-width: 599px) {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+  }
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+  }
+}
+
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -504,6 +536,108 @@ body.body--light .q-card:not(.q-card--flat) {
   max-height: calc(100dvh - 48px);
 }
 
+// The browser's own date and time pickers, and its scrollbars, follow the theme.
+body.body--dark {
+  color-scheme: dark;
+}
+
+// Every form dialog (FormDialog.vue, and the version history): the title and the actions stay put and only what is between them scrolls. On a
+// phone it takes the whole screen.
+.form-dialog {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+
+  &__head {
+    padding: 18px 20px 6px;
+
+    h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.5;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 4px 0 0;
+      color: var(--label-2);
+      font-size: 0.875rem;
+    }
+  }
+
+  &__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px 20px 16px;
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--separator);
+  }
+}
+
+// A card's own radius and width give way to the screen's when a dialog is maximized.
+.q-dialog__inner--maximized > .form-dialog {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border-radius: 0 !important;
+  padding-top: env(safe-area-inset-top);
+}
+
+// Fields that belong together in a form, under one heading.
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  > legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-weight: 700;
+  }
+
+  & + & {
+    margin-top: 24px;
+  }
+
+  .q-checkbox,
+  .q-toggle {
+    align-self: flex-start;
+  }
+}
+
+// Fields side by side while there is room.
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  > * {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+}
+
+.field-note {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 0.85rem;
+}
+
 .q-notification {
   border-radius: 12px;
 }
@@ -517,6 +651,50 @@ body.body--light .q-card:not(.q-card--flat) {
 
 .q-table th {
   color: var(--label-2);
+}
+
+// A short table of records with buttons on each row (帳號管理, 郵寄清單). On a phone it would have to be swiped sideways to reach them, so each
+// row becomes a block: its values stacked, the buttons (the last cell) beside them.
+@media (max-width: 599.98px) {
+  .stacked-on-phones {
+    table,
+    tbody {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      padding: 8px 0;
+      border-top: 1px solid var(--separator);
+    }
+
+    tbody td {
+      grid-column: 1;
+      height: auto !important;
+      padding: 2px 16px !important;
+      border: 0 !important;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    tbody td:last-child {
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      padding: 0 8px !important;
+      white-space: nowrap;
+    }
+
+    // the roles chips line up with the text above and below them
+    .q-chip {
+      margin-inline: 0 4px;
+    }
+  }
 }
 
 .q-stepper {

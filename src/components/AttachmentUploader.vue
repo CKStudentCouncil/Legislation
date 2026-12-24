@@ -1,27 +1,23 @@
 <template>
-  <div class="q-gutter-md row items-start">
+  <div class="column q-gutter-y-sm">
     <q-file
       v-model="files"
       :error="error"
       :max-file-size="MAX_FILE_BYTES"
-      error-message="請按下上傳按鈕再繼續！"
-      filled
-      label="選擇檔案 (或拖至此，可多選)"
+      error-message="選好的檔案還沒上傳，請先按「上傳」。"
+      hint="可多選或拖到這裡，單一檔案上限 20 MB"
+      label="選擇檔案"
       multiple
-      style="max-width: 300px"
+      outlined
+      use-chips
       @rejected="sizeLimitExceeded"
-      @input="check"
+      @update:model-value="error = false"
     >
       <template v-slot:prepend>
         <q-icon :name="matAttachFile" />
       </template>
     </q-file>
-    <q-btn class="row" color="primary" dense no-caps @click="upload">
-      <div>
-        <q-icon :name="matCloudUpload" />
-        <br />上傳並加入附件
-      </div>
-    </q-btn>
+    <q-btn v-if="files?.length" :icon="matCloudUpload" class="btn-tinted self-start" label="上傳" no-caps unelevated @click="upload" />
   </div>
 </template>
 
@@ -40,7 +36,8 @@ import { explainFunctionError } from 'src/ts/firebase-errors.ts';
 // encoded, so the old 25 MB promise could never be kept; 20 MiB leaves room for the JSON around
 // it. (uploadAttachment's own 25 MiB check stays as a backstop for callers other than this form.)
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const files = ref<File[]>([]);
+// null once the field has been cleared
+const files = ref<File[] | null>([]);
 const emits = defineEmits<{
   uploaded: [urls: string[]];
 }>();
@@ -94,17 +91,17 @@ async function upload() {
   const results = [] as string[];
   Loading.show();
   // Waits on the files themselves, so nothing is left running (and the spinner is always hidden) however the page is left meanwhile.
-  await Promise.all(files.value.map((file) => uploadFile(file, results)));
+  await Promise.all((files.value ?? []).map((file) => uploadFile(file, results)));
   Loading.hide();
   files.value = [];
   error.value = false;
   emits('uploaded', results);
 }
 
+/** False, with the field saying why, while files have been chosen and not uploaded. */
 function check() {
-  const r = files.value.length !== 0;
-  error.value = r;
-  return !r;
+  error.value = !!files.value?.length;
+  return !error.value;
 }
 
 function sizeLimitExceeded() {

@@ -68,6 +68,8 @@ function mountEditor(list: Attachment[] | undefined, extra: Record<string, unkno
   return mount(AttachmentListEditor, {
     props: { modelValue: list, filenamePrefix: 'x_附件_', defaultDraggable: true, ...extra },
     global: {
+      // The dialog shell asks the screen's size.
+      mocks: { $q: { screen: { lt: { sm: false } } } },
       components: {
         QBtn,
         QDialog,
@@ -117,7 +119,7 @@ describe('AttachmentListEditor', () => {
     await wrapper.find('textarea').setValue('新附件');
     wrapper.findComponent(ListEditorStub).vm.$emit('update:modelValue', ['https://b.example/'] as never);
     await nextTick();
-    await button(wrapper, '確定').trigger('click');
+    await button(wrapper, '加入附件').trigger('click');
 
     expect(wrapper.emitted('replace')).toBeUndefined();
     const added = wrapper.emitted('add')!;
@@ -134,7 +136,7 @@ describe('AttachmentListEditor', () => {
     await wrapper.find('textarea').setValue('改過的說明');
     expect(list[1]).toEqual({ description: '第二份', urls: ['https://a.example/2', 'https://a.example/3'] });
 
-    await button(wrapper, '確定').trigger('click');
+    await button(wrapper, '儲存').trigger('click');
     const replaced = wrapper.emitted('replace')!;
     expect(replaced).toHaveLength(1);
     const [index, attachment] = replaced[0] as [number, Attachment];
@@ -150,7 +152,7 @@ describe('AttachmentListEditor', () => {
     await button(wrapper, '取消').trigger('click');
     await button(wrapper, '新增附件').trigger('click');
     await wrapper.find('textarea').setValue('全新');
-    await button(wrapper, '確定').trigger('click');
+    await button(wrapper, '加入附件').trigger('click');
     expect(wrapper.emitted('add')![0]).toEqual([{ description: '全新', urls: [] }]);
   });
 
@@ -158,7 +160,7 @@ describe('AttachmentListEditor', () => {
     const wrapper = mountEditor(twoAttachments(), { addLabel: '新增附件' });
     await button(wrapper, '新增附件').trigger('click');
     await wrapper.find('textarea').setValue('草稿');
-    await button(wrapper, '確定').trigger('click');
+    await button(wrapper, '加入附件').trigger('click');
     expect(wrapper.find('.dialog').exists()).toBe(true);
     expect(wrapper.find('textarea').element.value).toBe('草稿');
 
@@ -180,7 +182,7 @@ describe('AttachmentListEditor', () => {
     const wrapper = mountEditor(twoAttachments(), { addLabel: '新增附件' });
     await button(wrapper, '新增附件').trigger('click');
     uploaderAccepts = false;
-    await button(wrapper, '確定').trigger('click');
+    await button(wrapper, '加入附件').trigger('click');
     expect(wrapper.emitted('add')).toBeUndefined();
     expect(wrapper.find('.dialog').exists()).toBe(true);
   });

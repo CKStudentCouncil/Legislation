@@ -54,9 +54,13 @@ export type UiChoice =
   | 'judicial_court'
   | 'judicial_step'
   | 'resolution_filters'
+  // reviewing an amendment
+  | 'review_step'
+  | 'review_decision'
   // management pages
   | 'manage_reorder'
-  | 'manage_history_view';
+  | 'manage_history_view'
+  | 'manage_collaborator_kind';
 
 export function trackChoice(choice: UiChoice, value: string | number | boolean): void {
   if (import.meta.env.QUASAR_SERVER) return;
