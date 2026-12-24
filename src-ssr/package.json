@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@sentry/node": "^11.27.0",
+    "@sentry/node": "^11.28.0",
     "compression": "^1.8.2",
     "express": "^5.3.0"
   },
