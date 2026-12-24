@@ -124,6 +124,7 @@ export const legislationConverter: FirestoreDataConverter<Legislation | null> = 
       addendum: legislation.addendum?.map((addendum) => ({ ...addendum, createdAt: Timestamp.fromDate(addendum.createdAt) as any })),
       attachments: legislation.attachments,
     };
+    if (legislation.preface) data.preface = legislation.preface;
     if (legislation.frozenBy) data.frozenBy = legislation.frozenBy;
     if (legislation.resolutionUrls?.length) {
       data.resolutionUrls = legislation.resolutionUrls;
