@@ -28,6 +28,9 @@ firestore-debug.log
 *.njsproj
 *.sln
 
+# What `yarn sandbox` writes: the mails the emulated functions "send", and the emulators' logs
+/sandbox/out/
+
 # local .env files
 .env
 .env.local*

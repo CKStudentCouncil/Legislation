@@ -17,8 +17,10 @@ import { captureException, flush, init, withScope } from '@sentry/node';
 import type { Scope } from '@sentry/node';
 import { HttpsError, onCall as baseOnCall, onRequest as baseOnRequest } from 'firebase-functions/https';
 import { onDocumentWritten as baseOnDocumentWritten } from 'firebase-functions/firestore';
+import { IN_EMULATOR } from './emulator';
 
-const dsn = process.env.SENTRY_DSN ?? '';
+// Errors from a local run are not the site's errors.
+const dsn = IN_EMULATOR ? '' : (process.env.SENTRY_DSN ?? '');
 const enabled = dsn !== '';
 
 if (enabled) {

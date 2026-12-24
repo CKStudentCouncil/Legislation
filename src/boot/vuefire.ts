@@ -4,17 +4,36 @@ import { createGtag } from 'vue-gtag';
 import type { HttpsCallable } from '@firebase/functions';
 import type { Auth } from 'firebase/auth';
 
-export const firebaseApp = initializeApp({
-  apiKey: 'AIzaSyAI6eGOld2TX1NkPUjvp-nqJNmzfE-Ti7U',
-  authDomain: 'cksc-legislation.firebaseapp.com',
-  projectId: 'cksc-legislation',
-  storageBucket: 'cksc-legislation.appspot.com',
-  messagingSenderId: '872443717491',
-  appId: '1:872443717491:web:7ea49ba1403de4928b0706',
-  measurementId: 'G-0ZLXJZG30T',
-});
+// In the sandbox (`yarn sandbox`) this is a `demo-` project, which no Google service answers for: only the local emulators do.
+export const firebaseApp = initializeApp(
+  import.meta.env.SANDBOX
+    ? { apiKey: 'sandbox', appId: 'sandbox', authDomain: 'demo-cksc-law.firebaseapp.com', projectId: 'demo-cksc-law' }
+    : {
+        apiKey: 'AIzaSyAI6eGOld2TX1NkPUjvp-nqJNmzfE-Ti7U',
+        authDomain: 'cksc-legislation.firebaseapp.com',
+        projectId: 'cksc-legislation',
+        storageBucket: 'cksc-legislation.appspot.com',
+        messagingSenderId: '872443717491',
+        appId: '1:872443717491:web:7ea49ba1403de4928b0706',
+        measurementId: 'G-0ZLXJZG30T',
+      },
+);
 
-export default defineBoot(({ app }) => {
+// The ports are the ones firebase.json gives the emulators.
+const EMULATOR_HOST = '127.0.0.1';
+let firestoreConnected = false;
+
+export default defineBoot(async ({ app }) => {
+  if (import.meta.env.SANDBOX) {
+    // Imported here and not at the top: the public pages must not carry the Firestore SDK (see below).
+    const { connectFirestoreEmulator, getFirestore } = await import('firebase/firestore');
+    // Once per process: the SSR server runs this for every request.
+    if (!firestoreConnected) {
+      firestoreConnected = true;
+      connectFirestoreEmulator(getFirestore(firebaseApp), EMULATOR_HOST, 8085);
+    }
+  }
+
   /**
    * Deliberately NOT `app.use(VueFire, { firebaseApp, modules: [] })`.
    *
@@ -38,7 +57,7 @@ export default defineBoot(({ app }) => {
    * working unchanged wherever they are used.
    */
 
-  if (!import.meta.env.QUASAR_SERVER) {
+  if (!import.meta.env.QUASAR_SERVER && !import.meta.env.SANDBOX) {
     // defer gtag to reduce TBT and initial load size
     setTimeout(() => {
       app.use(
@@ -57,9 +76,11 @@ export async function useFunctionAsync(name: string): Promise<HttpsCallable> {
   // created lazily (see useAuth), so a page that calls a function straight from setup on a
   // fresh load — ManageAccountsPage's user list — raced HeaderSidebar's init() and went out
   // anonymous, coming back 401 unauthenticated even for a signed-in admin (LEGISLATION-D).
-  const [{ getFunctions, httpsCallable }, auth] = await Promise.all([import('@firebase/functions'), useAuth()]);
+  const [{ connectFunctionsEmulator, getFunctions, httpsCallable }, auth] = await Promise.all([import('@firebase/functions'), useAuth()]);
   await auth.authStateReady();
-  return httpsCallable(getFunctions(firebaseApp, 'asia-east1'), name);
+  const functions = getFunctions(firebaseApp, 'asia-east1');
+  if (import.meta.env.SANDBOX) connectFunctionsEmulator(functions, EMULATOR_HOST, 5001);
+  return httpsCallable(functions, name);
 }
 
 let authPromise: Promise<Auth> | null = null;
@@ -77,11 +98,14 @@ export function useAuth(): Promise<Auth> {
   // The promise is cached because initializeAuth() throws `auth/already-initialized` if
   // it is called twice with options (getAuth() was idempotent; this is not).
   authPromise ??= import('firebase/auth')
-    .then(({ initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence }) =>
-      initializeAuth(firebaseApp, {
+    .then(({ initializeAuth, connectAuthEmulator, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence }) => {
+      const auth = initializeAuth(firebaseApp, {
         persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
-      }),
-    )
+      });
+      // Straight away, before the restored session is used for anything.
+      if (import.meta.env.SANDBOX) connectAuthEmulator(auth, `http://${EMULATOR_HOST}:9099`, { disableWarnings: true });
+      return auth;
+    })
     .catch((error: unknown) => {
       // Drop a rejection out of the cache. The memo lives as long as the page, so a chunk
       // request lost to a flaky connection would otherwise leave every later caller —

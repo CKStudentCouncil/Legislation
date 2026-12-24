@@ -11,6 +11,7 @@
     "format": "prettier --write \"**/*.{js,ts,vue,scss,html,md,json}\" --ignore-path .gitignore",
     "test": "vitest run",
     "test:watch": "vitest",
+    "sandbox": "yarn --cwd functions build && firebase emulators:exec --only auth,firestore,functions --project demo-cksc-law --ui \"node sandbox/dev.mjs\"",
     "test:rules": "firebase emulators:exec --only firestore --project demo-cksc-law \"vitest run -c vitest.rules.config.ts\"",
     "dev": "quasar dev -m ssr",
     "build": "quasar build -m ssr",
