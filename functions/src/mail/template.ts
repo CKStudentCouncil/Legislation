@@ -82,6 +82,8 @@ export function getMailTemplate(options: MailTemplateOptions) {
     (actionLink && actionText ? button(actionLink, actionText, true) : '') +
     (actionLink2 && actionText2 ? button(actionLink2, actionText2, false) : '');
 
+  // The name beside the crest is part of the logo, so it takes the ink colour and not the secondary grey. The crest's file has white corners,
+  // which the radius cuts off on a dark card.
   return `<!DOCTYPE html>
 <html lang="zh-Hant-TW" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -127,8 +129,8 @@ export function getMailTemplate(options: MailTemplateOptions) {
 <td class="mail-pad mail-rule" style="padding: 20px 32px 16px; border-bottom: 1px solid #dde0e4;">
 <table border="0" cellpadding="0" cellspacing="0" role="presentation">
 <tr>
-<td style="padding-right: 12px;"><img alt="建中班聯會會徽" height="40" src="${IMAGES}/_0.png" style="display: block; border: 0; width: 40px; height: 40px;" width="40"/></td>
-<td class="mail-ink-2" style="font-family: ${FONT}; font-size: 14px; line-height: 1.4; color: ${INK_2};">臺北市立建國高級中學<br/>班聯會法律與公文系統</td>
+<td style="padding-right: 12px;"><img alt="建中班聯會會徽" height="40" src="${IMAGES}/_0.png" style="display: block; border: 0; border-radius: 50%; width: 40px; height: 40px;" width="40"/></td>
+<td class="mail-ink" style="font-family: ${FONT}; font-size: 15px; font-weight: 700; line-height: 1.4; color: ${INK};">臺北市立建國高級中學<br/>班聯會法律與公文系統</td>
 </tr>
 </table>
 </td>
