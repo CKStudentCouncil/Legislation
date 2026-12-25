@@ -35,7 +35,7 @@
     "vue": "^3.5.48",
     "vue-draggable-plus": "^0.6.1",
     "vue-gtag": "~3.7.1",
-    "vue-instantsearch": "^4.33.1",
+    "vue-instantsearch": "^5.0.1",
     "vue-router": "^5.7.6",
     "vuefire": "^3.4.0"
   },
