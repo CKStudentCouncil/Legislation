@@ -55,7 +55,7 @@
         class="q-gutter-md"
         @update="rearrange"
       >
-        <div v-for="(content, position) of legislation.content" :id="content.index.toString()" :key="position" class="row">
+        <div v-for="(content, position) of legislation.content" :id="content.index.toString()" :key="position" class="row law-edit__clause">
           <q-icon v-if="draggable.content" class="col self-center q-mr-sm" :name="matDragIndicator" style="max-width: 10px">
             <q-tooltip>拖曳以重新排序</q-tooltip>
           </q-icon>
@@ -199,7 +199,7 @@ import { date } from 'quasar';
 import { arrayRemove, arrayUnion, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { VueDraggable } from 'vue-draggable-plus';
 import type { Ref } from 'vue';
-import { reactive, ref, computed } from 'vue';
+import { reactive, ref, computed, nextTick, onMounted } from 'vue';
 import FormDialog from 'components/FormDialog.vue';
 import LegalStatusFields from 'components/legislation/LegalStatusFields.vue';
 import ListEditor from 'components/ListEditor.vue';
@@ -224,7 +224,7 @@ interface EditingLegislationHistory extends LegislationHistory {
 const route = useRoute();
 const router = useRouter();
 
-const { data: legislation, pending: legislationPending } = useLegislation(route.params.id! as string);
+const { data: legislation, pending: legislationPending, promise: legislationRead } = useLegislation(route.params.id! as string);
 const targetContent = reactive({} as EditingLegislationContent);
 const targetAddendum = reactive({} as { content: string[]; createdAt: string; index: number });
 const targetHistory = reactive({} as EditingLegislationHistory);
@@ -259,6 +259,16 @@ const latestHistoryIndex = computed(() => {
   return latestIndex;
 });
 const recordCurrentDisabled = computed(() => historyAction.value === 'edit' && targetHistory.index !== latestHistoryIndex.value);
+
+// A clause found by the search on the editing list links here with `?c=`, as the public list does to the public page.
+onMounted(async () => {
+  const clause = route.query.c;
+  if (typeof clause !== 'string') return;
+  // A failed read is already reported by VueFire; there is just nothing to scroll to.
+  await legislationRead.value.catch(() => null);
+  await nextTick();
+  document.getElementById(clause)?.scrollIntoView();
+});
 
 /** Add content after the item at `after`, or at the end. */
 function addContent(after?: number) {
@@ -570,6 +580,11 @@ th {
   font-weight: normal;
   text-align: left;
   vertical-align: top;
+}
+
+/* Where a clause linked to with ?c= comes to rest: below the fixed header. */
+.law-edit__clause {
+  scroll-margin-top: 72px;
 }
 
 .law-edit__title {

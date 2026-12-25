@@ -70,7 +70,7 @@
               <div class="law-row__main">
                 <router-link
                   :title="item.name"
-                  :to="`/legislation/${item.objectID}`"
+                  :to="lawPath(item.objectID)"
                   class="law-row__title row-link"
                   @click="sendEvent('view', item, 'Legislation viewed')"
                 >
@@ -221,9 +221,14 @@ function toggleMatches(id: string) {
   trackChoice('law_search_matches', openMatches.has(id) ? 'all' : 'some');
 }
 
+// The editing list (`manage`) opens a law to edit it; the public list opens it to read.
+function lawPath(id: string) {
+  return `${props.manage ? '/manage' : ''}/legislation/${id}`;
+}
+
 function clauseLink(item: any, i: string) {
   const index = item.content[i]?.index;
-  return { path: `/legislation/${item.objectID}`, query: index === undefined ? {} : { c: String(index) } };
+  return { path: lawPath(item.objectID), query: index === undefined ? {} : { c: String(index) } };
 }
 
 // Tells an empty result from one that has not arrived, which the hits widget reports the same way.
@@ -277,7 +282,7 @@ const searchParameters = computed(() =>
     : { attributesToSnippet: [] },
 );
 
-defineProps({
+const props = defineProps({
   manage: {
     type: Boolean,
     default: false,
