@@ -77,11 +77,6 @@
     "@algolia/requester-fetch" "5.68.0"
     "@algolia/requester-node-http" "5.68.0"
 
-"@algolia/events@^4.0.1":
-  version "4.0.1"
-  resolved "https://registry.yarnpkg.com/@algolia/events/-/events-4.0.1.tgz#fd39e7477e7bc703d7f893b556f676c032af3950"
-  integrity sha512-FQzvOCgoFXAbf5Y6mYozw2aj5KCJoA3m4heImceldzPSMbdyS4atVjJzXKMsfX3wnZTFYwkkt8/z8UesLHlSBQ==
-
 "@algolia/ingestion@1.68.0":
   version "1.68.0"
   resolved "https://registry.yarnpkg.com/@algolia/ingestion/-/ingestion-1.68.0.tgz#3bbdbb42201920a1fb3ea43b6d016b5766be2577"
@@ -2108,11 +2103,6 @@
   resolved "https://registry.yarnpkg.com/@types/har-format/-/har-format-1.2.15.tgz#f352493638c2f89d706438a19a9eb300b493b506"
   integrity sha512-RpQH4rXLuvTXKR0zqHq3go0RVXYv/YVqv4TnPH95VbwUxZdQlK1EtcMvQvMpDngHbt13Csh9Z4qT9AbkiQH5BA==
 
-"@types/hogan.js@^3.0.0":
-  version "3.0.5"
-  resolved "https://registry.yarnpkg.com/@types/hogan.js/-/hogan.js-3.0.5.tgz#09f5b916ad88e1975b093ab7a25a37ffc0418be5"
-  integrity sha512-/uRaY3HGPWyLqOyhgvW9Aa43BNnLZrNeQxl2p8wqId4UHMfPKolSB+U7BlZyO1ng7MkLnyEAItsBzCG0SDhqrA==
-
 "@types/html-to-text@^9.0.4":
   version "9.0.4"
   resolved "https://registry.yarnpkg.com/@types/html-to-text/-/html-to-text-9.0.4.tgz#4a83dd8ae8bfa91457d0b1ffc26f4d0537eff58c"
@@ -2129,11 +2119,6 @@
   integrity sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==
   dependencies:
     undici-types "~8.9.0"
-
-"@types/qs@^6.5.3":
-  version "6.9.16"
-  resolved "https://registry.yarnpkg.com/@types/qs/-/qs-6.9.16.tgz#52bba125a07c0482d26747d5d4947a64daf8f794"
-  integrity sha512-7i+zxXdPD0T4cKDuxCUXJ4wHcsJLwENa6Z3dCu8cfCK743OGy5Nu1RmAGqDPsoTDINVEcdXKRvR/zre+P2Ku1A==
 
 "@types/sanitize-html@^2.16.2":
   version "2.16.2"
@@ -2483,11 +2468,6 @@
     js-beautify "^2.0.0"
     vue-component-type-helpers "^3.0.0"
 
-abbrev@1:
-  version "1.1.1"
-  resolved "https://registry.yarnpkg.com/abbrev/-/abbrev-1.1.1.tgz#f8f2c887ad10bf67f634f005b6987fed3179aac8"
-  integrity sha512-nne9/IiQ/hzIhY6pdDnbBtz7DjPTKrY00P/zvPSm5pOFkl6xuGrGnXn/VtTNNfNtAfZ9/1RtehkszU9qcTii0Q==
-
 abbrev@^5.0.0:
   version "5.0.0"
   resolved "https://registry.yarnpkg.com/abbrev/-/abbrev-5.0.0.tgz#bab70805adca6637a33eeecdb8b7b5474d6d6425"
@@ -2577,12 +2557,10 @@ ajv@^8.0.0, ajv@^8.17.1, ajv@^8.3.0:
     json-schema-traverse "^1.0.0"
     require-from-string "^2.0.2"
 
-algoliasearch-helper@3.30.3:
-  version "3.30.3"
-  resolved "https://registry.yarnpkg.com/algoliasearch-helper/-/algoliasearch-helper-3.30.3.tgz#97f15c3dac4c19d88b5f93e7a20ad6ec048dfe87"
-  integrity sha512-gMl/BG+1200HGAB40jr0pa29hoc1RgQ3LnPrj2RkxmXDF1XdsYS+xO6pOZwqY0y75FMWSxornuqIq3A106uhug==
-  dependencies:
-    "@algolia/events" "^4.0.1"
+algoliasearch-helper@4.0.1:
+  version "4.0.1"
+  resolved "https://registry.yarnpkg.com/algoliasearch-helper/-/algoliasearch-helper-4.0.1.tgz#fca9e8ee1136fa108346c9cfad1777825aef56c3"
+  integrity sha512-MsXkBx94ov1Opp+Nu7P/TKkiAPSE5rWZUoM5Erfkk3gvz7LMVvY80WrdTLYfkcQhpYb01k15kHn27tzpvfEK1A==
 
 algoliasearch@^5.68.0:
   version "5.68.0"
@@ -4840,14 +4818,6 @@ highlight.js@^11.12.0:
   resolved "https://registry.yarnpkg.com/highlight.js/-/highlight.js-11.12.0.tgz#470d918fd556a76debc40fe5e4b540b6b9cb9890"
   integrity sha512-nbfWpyRMcMrPMmDwJB+dhX/eiaPKtc2RB+0QZskqJ3WjRA/FDS0e9hZrx8EC/lbEv8gXy98FcDbNa/dspAaJMg==
 
-hogan.js@^3.0.2:
-  version "3.0.2"
-  resolved "https://registry.yarnpkg.com/hogan.js/-/hogan.js-3.0.2.tgz#4cd9e1abd4294146e7679e41d7898732b02c7bfd"
-  integrity sha512-RqGs4wavGYJWE07t35JQccByczmNUXQT0E12ZYV1VKYu5UiAU9lsos/yBAcf840+zrUQQxgVduCR5/B8nNtibg==
-  dependencies:
-    mkdirp "0.3.0"
-    nopt "1.0.10"
-
 hono@^4.11.4:
   version "4.13.28"
   resolved "https://registry.yarnpkg.com/hono/-/hono-4.13.28.tgz#674b855523ad28e4ca7131e1840df4ee96b6a49d"
@@ -5061,30 +5031,37 @@ install-artifact-from-github@^1.7.0:
   resolved "https://registry.yarnpkg.com/install-artifact-from-github/-/install-artifact-from-github-1.7.0.tgz#986a8c404dc67bf62315517c993322a31f25ad4a"
   integrity sha512-qAb91yAKVF9rFY4rVP21ZtYUyCScxAFt9udwzVWNLBE1pQcdQeB2gd1HlNPcQNYCzCDvJ/QJQPuWQ6aTmSlU8g==
 
-instantsearch-ui-components@0.46.1:
-  version "0.46.1"
-  resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-0.46.1.tgz#bcbd28d9a39a7dfba2881c47358beba84e823557"
-  integrity sha512-C2htYrsgz/zTZigJ+SN4FxMXiyBRcNX/NqmoCqQ+58sIPK+Msns6EnJBXBP4a0uwiVjGhMfIQMQCnKVAKUYswg==
+instantsearch-core@1.0.1:
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/instantsearch-core/-/instantsearch-core-1.0.1.tgz#8c7bea83dd675a2f3b306fe002b3f79cbf7a21ef"
+  integrity sha512-PO8sPxsnOwf8mVYJfBGq62hllvCJ/QuMN6k83dXzxZm2k8LHRzBmH6FBthlKqqgtIEoK9m3ekifzZrJ//Iugrw==
   dependencies:
     "@swc/helpers" "0.5.18"
+    "@types/dom-speech-recognition" "^0.0.1"
+    algoliasearch-helper "4.0.1"
+    search-insights "^2.17.2"
 
-instantsearch.js@4.123.1, instantsearch.js@^4.123.1:
-  version "4.123.1"
-  resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-4.123.1.tgz#1e238db0c2dcfcb8ff3944dc7e2bcb0a3dc8396a"
-  integrity sha512-+Bgjd15AmF/EcX8XM2RDZJoOP76jEDfbV3ajcJdT+1B9pEIiUdGTCstFO7jCr5X1xbrivAtYvt8HTnrp5kDOAg==
+instantsearch-ui-components@1.0.1:
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-1.0.1.tgz#d088c3221540218b16717f831dd30a34684c3a50"
+  integrity sha512-53k6e/7mN8daIFuG1vuvDyTmvTnJOcbJoh19npRepdznuGH5zd0qYYvJGl/eaL/L6MqM3xearQn238Fc9yB7Ug==
   dependencies:
-    "@algolia/events" "^4.0.1"
+    "@swc/helpers" "0.5.18"
+    instantsearch-core "1.0.1"
+
+instantsearch.js@^5.0.0:
+  version "5.0.1"
+  resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-5.0.1.tgz#22022b727f9fc6612938b5d7fb0bb907cdc72a0e"
+  integrity sha512-YgkOuRd6VT+qml3WoMzytEG26oB/rrQZ7XUgHAiMHenD4Qk7rXzv+xD7gMk5dKu6zlVsWGsTW3A0UJvBndDmWw==
+  dependencies:
     "@swc/helpers" "0.5.18"
     "@types/dom-speech-recognition" "^0.0.1"
     "@types/google.maps" "^3.55.12"
-    "@types/hogan.js" "^3.0.0"
-    "@types/qs" "^6.5.3"
-    algoliasearch-helper "3.30.3"
-    hogan.js "^3.0.2"
+    algoliasearch-helper "4.0.1"
     htm "^3.0.0"
-    instantsearch-ui-components "0.46.1"
+    instantsearch-core "1.0.1"
+    instantsearch-ui-components "1.0.1"
     preact "^10.10.0"
-    qs "^6.5.1"
     react ">= 0.14.0"
     search-insights "^2.17.2"
 
@@ -5960,11 +5937,6 @@ mitt@^3.0.1:
   resolved "https://registry.yarnpkg.com/mitt/-/mitt-3.0.1.tgz#ea36cf0cc30403601ae074c8f77b7092cdab36d1"
   integrity sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw==
 
-mkdirp@0.3.0:
-  version "0.3.0"
-  resolved "https://registry.yarnpkg.com/mkdirp/-/mkdirp-0.3.0.tgz#1bbf5ab1ba827af23575143490426455f481fe1e"
-  integrity sha512-OHsdUcVAQ6pOtg5JYWpCBo9W/GySVuwvP9hueRMW7UqshC0tbfzLv8wjySTPm3tfUZ/21CE9E1pJagOA91Pxew==
-
 mlly@^1.7.4, mlly@^1.8.2:
   version "1.8.2"
   resolved "https://registry.yarnpkg.com/mlly/-/mlly-1.8.2.tgz#e7f7919a82d13b174405613117249a3f449d78bb"
@@ -6134,13 +6106,6 @@ node-releases@^2.0.64:
   version "2.0.67"
   resolved "https://registry.yarnpkg.com/node-releases/-/node-releases-2.0.67.tgz#4bbbc6e43763cc180da7c4ad76437dc8222f639c"
   integrity sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg==
-
-nopt@1.0.10:
-  version "1.0.10"
-  resolved "https://registry.yarnpkg.com/nopt/-/nopt-1.0.10.tgz#6ddd21bd2a31417b92727dd585f8a6f37608ebee"
-  integrity sha512-NWmpvLSqUrgrAC9HCuxEvb+PSloHpqVu+FqcO4eeF2h5qYRhA7ev6KvelyQAKtegUbC6RypJnlEOhd8vloNKYg==
-  dependencies:
-    abbrev "1"
 
 nopt@^10.0.0, nopt@^10.0.1:
   version "10.0.1"
@@ -6795,13 +6760,6 @@ qs@^6.14.1:
   version "6.15.0"
   resolved "https://registry.yarnpkg.com/qs/-/qs-6.15.0.tgz#db8fd5d1b1d2d6b5b33adaf87429805f1909e7b3"
   integrity sha512-mAZTtNCeetKMH+pSjrb76NAM8V9a05I9aBZOHztWy/UqcJdQYNsf59vrRKWnojAT9Y+GbIvoTBC++CPHqpDBhQ==
-  dependencies:
-    side-channel "^1.1.0"
-
-qs@^6.5.1:
-  version "6.14.1"
-  resolved "https://registry.yarnpkg.com/qs/-/qs-6.14.1.tgz#a41d85b9d3902f31d27861790506294881871159"
-  integrity sha512-4EK3+xJl8Ts67nLYNwqw/dsFVnCf+qR7RgXSK9jEEm9unao3njwMDdmsdvoKBKHzxd7tCYz5e5M+SnMjdtXGQQ==
   dependencies:
     side-channel "^1.1.0"
 
@@ -8296,14 +8254,14 @@ vue-gtag@~3.7.1:
   resolved "https://registry.yarnpkg.com/vue-gtag/-/vue-gtag-3.7.1.tgz#ab1edbc676a700027933a045013e3122d70ad029"
   integrity sha512-V4S+ks1p/VdfTrxZrgrAjwdcBp3rGjuR4Ts/9KmNOeGlcATOsLZRjIxkrIDWW6oHy7HM4zcviYDEb2QOR9+AKQ==
 
-vue-instantsearch@^4.33.1:
-  version "4.33.1"
-  resolved "https://registry.yarnpkg.com/vue-instantsearch/-/vue-instantsearch-4.33.1.tgz#4ea94fd62f98a1be04877dd1d4e6c33474d70dad"
-  integrity sha512-iedkTiF603qaR2qHWkWMVt/rX5zZNC6TnOCQjkDjFJlZ97VUEIBTA+7jgiyYBs7wzuRrnlIPogCDb6leZFJ+dA==
+vue-instantsearch@^5.0.1:
+  version "5.0.1"
+  resolved "https://registry.yarnpkg.com/vue-instantsearch/-/vue-instantsearch-5.0.1.tgz#2a5104bc289291c109aa25e2e2a8403b3925bde4"
+  integrity sha512-EL1jD2Rg3QgfkMP2r5eLpVTQR7ey6dBDUsYmm/pJRzFBx1+20sclUiHFunLPgSB2ly8m2KAH6t6FSM2WxvnesA==
   dependencies:
     "@swc/helpers" "0.5.18"
-    instantsearch-ui-components "0.46.1"
-    instantsearch.js "4.123.1"
+    instantsearch-core "1.0.1"
+    instantsearch-ui-components "1.0.1"
     mitt "^2.1.0"
 
 vue-router@^5.7.6:
