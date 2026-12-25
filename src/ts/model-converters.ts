@@ -1,6 +1,6 @@
 import { firestoreDefaultConverter, useDocument, useFirestore } from 'vuefire';
 import type { Firestore, FirestoreDataConverter } from 'firebase/firestore';
-import { collection, doc, Timestamp } from 'firebase/firestore';
+import { collection, disableNetwork, doc, enableNetwork, getFirestore, Timestamp } from 'firebase/firestore';
 import type { Document, Legislation, MailingList } from './models.ts';
 import {
   convertContentFromFirebase,
@@ -14,6 +14,13 @@ import {
   LegislationType,
 } from './models.ts';
 import { hasOwn } from './shared-utils.ts';
+import { offerHeldConnection } from './held-connection.ts';
+
+// Everything that reads Firestore in the browser comes through this module, so this is where its connection is offered to printing.
+offerHeldConnection({
+  drop: () => disableNetwork(getFirestore()),
+  restore: () => enableNetwork(getFirestore()),
+});
 
 // A stored document is whatever its author wrote — firestore.rules do not constrain its shape — so fromFirestore must not assume it. A throw
 // here escapes DocumentSnapshot.data() and fails every list built from it, so one bad record would take down the whole page (and the SSR
