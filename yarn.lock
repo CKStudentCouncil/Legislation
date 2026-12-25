@@ -2584,6 +2584,11 @@ algoliasearch-helper@3.30.3:
   dependencies:
     "@algolia/events" "^4.0.1"
 
+algoliasearch-helper@4.0.1:
+  version "4.0.1"
+  resolved "https://registry.yarnpkg.com/algoliasearch-helper/-/algoliasearch-helper-4.0.1.tgz#fca9e8ee1136fa108346c9cfad1777825aef56c3"
+  integrity sha512-MsXkBx94ov1Opp+Nu7P/TKkiAPSE5rWZUoM5Erfkk3gvz7LMVvY80WrdTLYfkcQhpYb01k15kHn27tzpvfEK1A==
+
 algoliasearch@^5.68.0:
   version "5.68.0"
   resolved "https://registry.yarnpkg.com/algoliasearch/-/algoliasearch-5.68.0.tgz#061f98aa32a11e1ed08757679b7b3701c1b0b26b"
@@ -5061,6 +5066,16 @@ install-artifact-from-github@^1.7.0:
   resolved "https://registry.yarnpkg.com/install-artifact-from-github/-/install-artifact-from-github-1.7.0.tgz#986a8c404dc67bf62315517c993322a31f25ad4a"
   integrity sha512-qAb91yAKVF9rFY4rVP21ZtYUyCScxAFt9udwzVWNLBE1pQcdQeB2gd1HlNPcQNYCzCDvJ/QJQPuWQ6aTmSlU8g==
 
+instantsearch-core@1.0.1:
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/instantsearch-core/-/instantsearch-core-1.0.1.tgz#8c7bea83dd675a2f3b306fe002b3f79cbf7a21ef"
+  integrity sha512-PO8sPxsnOwf8mVYJfBGq62hllvCJ/QuMN6k83dXzxZm2k8LHRzBmH6FBthlKqqgtIEoK9m3ekifzZrJ//Iugrw==
+  dependencies:
+    "@swc/helpers" "0.5.18"
+    "@types/dom-speech-recognition" "^0.0.1"
+    algoliasearch-helper "4.0.1"
+    search-insights "^2.17.2"
+
 instantsearch-ui-components@0.46.1:
   version "0.46.1"
   resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-0.46.1.tgz#bcbd28d9a39a7dfba2881c47358beba84e823557"
@@ -5068,7 +5083,15 @@ instantsearch-ui-components@0.46.1:
   dependencies:
     "@swc/helpers" "0.5.18"
 
-instantsearch.js@4.123.1, instantsearch.js@^4.123.1:
+instantsearch-ui-components@1.0.1:
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/instantsearch-ui-components/-/instantsearch-ui-components-1.0.1.tgz#d088c3221540218b16717f831dd30a34684c3a50"
+  integrity sha512-53k6e/7mN8daIFuG1vuvDyTmvTnJOcbJoh19npRepdznuGH5zd0qYYvJGl/eaL/L6MqM3xearQn238Fc9yB7Ug==
+  dependencies:
+    "@swc/helpers" "0.5.18"
+    instantsearch-core "1.0.1"
+
+instantsearch.js@4.123.1:
   version "4.123.1"
   resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-4.123.1.tgz#1e238db0c2dcfcb8ff3944dc7e2bcb0a3dc8396a"
   integrity sha512-+Bgjd15AmF/EcX8XM2RDZJoOP76jEDfbV3ajcJdT+1B9pEIiUdGTCstFO7jCr5X1xbrivAtYvt8HTnrp5kDOAg==
@@ -5085,6 +5108,22 @@ instantsearch.js@4.123.1, instantsearch.js@^4.123.1:
     instantsearch-ui-components "0.46.1"
     preact "^10.10.0"
     qs "^6.5.1"
+    react ">= 0.14.0"
+    search-insights "^2.17.2"
+
+instantsearch.js@^5.0.1:
+  version "5.0.1"
+  resolved "https://registry.yarnpkg.com/instantsearch.js/-/instantsearch.js-5.0.1.tgz#22022b727f9fc6612938b5d7fb0bb907cdc72a0e"
+  integrity sha512-YgkOuRd6VT+qml3WoMzytEG26oB/rrQZ7XUgHAiMHenD4Qk7rXzv+xD7gMk5dKu6zlVsWGsTW3A0UJvBndDmWw==
+  dependencies:
+    "@swc/helpers" "0.5.18"
+    "@types/dom-speech-recognition" "^0.0.1"
+    "@types/google.maps" "^3.55.12"
+    algoliasearch-helper "4.0.1"
+    htm "^3.0.0"
+    instantsearch-core "1.0.1"
+    instantsearch-ui-components "1.0.1"
+    preact "^10.10.0"
     react ">= 0.14.0"
     search-insights "^2.17.2"
 
@@ -6784,26 +6823,13 @@ qified@^0.10.1:
   dependencies:
     hookified "^2.1.1"
 
-qs@^6.14.0, qs@^6.6.0, qs@^6.7.0:
-  version "6.14.0"
-  resolved "https://registry.yarnpkg.com/qs/-/qs-6.14.0.tgz#c63fa40680d2c5c941412a0e899c89af60c0a930"
-  integrity sha512-YWWTjgABSKcvs/nWBi9PycY/JiPJqOD4JA6o9Sej2AtvSGarXxKC3OQSk4pAarbdQlKAh5D4FCQkJNkW+GAn3w==
+qs@^6.14.0, qs@^6.14.1, qs@^6.5.1, qs@^6.6.0, qs@^6.7.0, qs@~6.16.0:
+  version "6.16.2"
+  resolved "https://registry.yarnpkg.com/qs/-/qs-6.16.2.tgz#f7f5a606730f013f4f4ea62a8025f37be0f8c09c"
+  integrity sha512-VYdnB5S7/0IeXzBacUtwNAaM6d7Y/PgYnNC7bJCI6meqA/OgnsQbZMtVW8Dt2D1PHgbHGtYmhSoEIgvt7xZ2ZA==
   dependencies:
-    side-channel "^1.1.0"
-
-qs@^6.14.1:
-  version "6.15.0"
-  resolved "https://registry.yarnpkg.com/qs/-/qs-6.15.0.tgz#db8fd5d1b1d2d6b5b33adaf87429805f1909e7b3"
-  integrity sha512-mAZTtNCeetKMH+pSjrb76NAM8V9a05I9aBZOHztWy/UqcJdQYNsf59vrRKWnojAT9Y+GbIvoTBC++CPHqpDBhQ==
-  dependencies:
-    side-channel "^1.1.0"
-
-qs@^6.5.1:
-  version "6.14.1"
-  resolved "https://registry.yarnpkg.com/qs/-/qs-6.14.1.tgz#a41d85b9d3902f31d27861790506294881871159"
-  integrity sha512-4EK3+xJl8Ts67nLYNwqw/dsFVnCf+qR7RgXSK9jEEm9unao3njwMDdmsdvoKBKHzxd7tCYz5e5M+SnMjdtXGQQ==
-  dependencies:
-    side-channel "^1.1.0"
+    es-define-property "^1.0.1"
+    side-channel "^1.1.1"
 
 qs@~6.14.0:
   version "6.14.2"
@@ -6811,14 +6837,6 @@ qs@~6.14.0:
   integrity sha512-V/yCWTTF7VJ9hIh18Ugr2zhJMP01MY7c5kh4J870L7imm6/DIzBsNLTXzMwUA3yZ5b/KBqLx8Kp3uRvd7xSe3Q==
   dependencies:
     side-channel "^1.1.0"
-
-qs@~6.16.0:
-  version "6.16.2"
-  resolved "https://registry.yarnpkg.com/qs/-/qs-6.16.2.tgz#f7f5a606730f013f4f4ea62a8025f37be0f8c09c"
-  integrity sha512-VYdnB5S7/0IeXzBacUtwNAaM6d7Y/PgYnNC7bJCI6meqA/OgnsQbZMtVW8Dt2D1PHgbHGtYmhSoEIgvt7xZ2ZA==
-  dependencies:
-    es-define-property "^1.0.1"
-    side-channel "^1.1.1"
 
 quansync@^0.2.11:
   version "0.2.11"
