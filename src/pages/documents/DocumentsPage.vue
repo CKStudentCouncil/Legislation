@@ -21,8 +21,18 @@
           debounce="500"
           hide-bottom-space
           outlined
+          @update:model-value="(value) => trackFilter('reign', value ? 'set' : 'cleared')"
         />
-        <q-select v-if="manage" v-model="manageScope" :options="manageScopes" class="doc-search__scope" label="公文範圍" options-dense outlined />
+        <q-select
+          v-if="manage"
+          v-model="manageScope"
+          :options="manageScopes"
+          class="doc-search__scope"
+          label="公文範圍"
+          options-dense
+          outlined
+          @update:model-value="(value) => trackFilter('scope', value)"
+        />
         <q-btn
           :aria-expanded="filtersOpen"
           :class="['doc-search__toggle', filtersOpen ? 'btn-open' : 'btn-tinted']"
@@ -30,7 +40,7 @@
           aria-controls="document-filters"
           label="篩選"
           unelevated
-          @click="filtersOpen = !filtersOpen"
+          @click="toggleFilters"
         >
           <q-badge v-if="activeFilters.length" class="doc-search__badge" color="primary" floating rounded>{{ activeFilters.length }}</q-badge>
         </q-btn>
@@ -48,8 +58,17 @@
               clearable
               label="公文類型"
               outlined
+              @update:model-value="(value) => trackFilter('type', value)"
             />
-            <q-select v-model="fromGeneric" :option-label="(i) => i.translation" :options="filterableGenerics" clearable label="發文部門" outlined />
+            <q-select
+              v-model="fromGeneric"
+              :option-label="(i) => i.translation"
+              :options="filterableGenerics"
+              clearable
+              label="發文部門"
+              outlined
+              @update:model-value="(value) => trackFilter('fromGeneric', value)"
+            />
             <q-select
               v-model="fromSpecific"
               :option-label="(i) => i.translation"
@@ -58,8 +77,17 @@
               multiple
               outlined
               use-chips
+              @update:model-value="(value) => trackFilter('from', value)"
             />
-            <q-select v-model="toGeneric" :option-label="(i) => i.translation" :options="filterableGenerics" clearable label="受文部門" outlined />
+            <q-select
+              v-model="toGeneric"
+              :option-label="(i) => i.translation"
+              :options="filterableGenerics"
+              clearable
+              label="受文部門"
+              outlined
+              @update:model-value="(value) => trackFilter('toGeneric', value)"
+            />
             <q-select
               v-model="toSpecific"
               :option-label="(i) => i.translation"
@@ -68,6 +96,7 @@
               multiple
               outlined
               use-chips
+              @update:model-value="(value) => trackFilter('to', value)"
             />
             <q-input
               v-model="after"
@@ -77,11 +106,12 @@
               label="發文日期晚於"
               mask="date"
               outlined
+              @update:model-value="(value) => trackFilter('after', value ? 'set' : 'cleared')"
             >
               <template v-slot:append>
                 <q-btn :icon="matEvent" aria-label="選擇日期" dense flat round>
                   <q-popup-proxy cover transition-hide="scale" transition-show="scale">
-                    <q-date v-model="after">
+                    <q-date v-model="after" @update:model-value="(value) => trackFilter('after', value ? 'set' : 'cleared')">
                       <div class="row items-center justify-end">
                         <q-btn v-close-popup color="primary" flat label="完成" />
                       </div>
@@ -98,11 +128,12 @@
               label="發文日期早於"
               mask="date"
               outlined
+              @update:model-value="(value) => trackFilter('before', value ? 'set' : 'cleared')"
             >
               <template v-slot:append>
                 <q-btn :icon="matEvent" aria-label="選擇日期" dense flat round>
                   <q-popup-proxy cover transition-hide="scale" transition-show="scale">
-                    <q-date v-model="before">
+                    <q-date v-model="before" @update:model-value="(value) => trackFilter('before', value ? 'set' : 'cleared')">
                       <div class="row items-center justify-end">
                         <q-btn v-close-popup color="primary" flat label="完成" />
                       </div>
@@ -132,11 +163,11 @@
           class="doc-chips__chip"
           clickable
           :icon-right="matClose"
-          @click="chip.clear"
+          @click="removeFilter(chip)"
         >
           {{ chip.label }}
         </q-chip>
-        <q-btn color="primary" dense flat label="清除篩選" @click="clearFilters" />
+        <q-btn color="primary" dense flat label="清除篩選" @click="chooseClear(false)" />
       </div>
     </q-no-ssr>
 
@@ -159,7 +190,7 @@
           </div>
           <div class="doc-row__actions row-actions">
             <q-btn v-if="manage" :to="`/manage/document/${doc.getFullId()}`" class="btn-tinted" label="編輯" unelevated />
-            <q-btn :aria-label="`複製連結：${doc.getFullId()}`" :icon="matLink" flat round @click="copyDocLink(doc.getFullId())">
+            <q-btn :aria-label="`複製連結：${doc.getFullId()}`" :icon="matLink" flat round @click="copyFromList(doc.getFullId())">
               <q-tooltip>複製連結</q-tooltip>
             </q-btn>
           </div>
@@ -175,7 +206,7 @@
         <h2>沒有符合條件的公文</h2>
         <p>{{ emptyHint }}</p>
         <q-no-ssr v-if="filters && (activeFilters.length || reign || docIdInput)">
-          <q-btn class="btn-tinted q-mt-sm" label="清除篩選與屆次" unelevated @click="clearAll" />
+          <q-btn class="btn-tinted q-mt-sm" label="清除篩選與屆次" unelevated @click="chooseClear(true)" />
         </q-no-ssr>
       </div>
       <div v-else aria-label="載入中" class="surface doc-skeleton" role="status">
@@ -213,6 +244,7 @@ import { QPage, useMeta } from 'quasar';
 import { loggedInUser, useCurrentClaims } from 'src/ts/auth.ts';
 import { buildDocumentQuery, filterableGenerics, MANAGE_SCOPES, specificIdentitiesOf } from 'src/ts/document-query.ts';
 import { useDocumentFilters } from 'src/ts/use-document-filters.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 
 const props = defineProps({
   manage: {
@@ -273,6 +305,30 @@ const activeFilters = computed(() => {
   return chips;
 });
 const filtersOpen = ref(false);
+
+// Which filter the reader set, and to which of the fixed choices; a date or a term is only noted as set, never what was typed. Counted from
+// the controls, not from the values, so that a filter arriving in the URL is not taken for a choice.
+function trackFilter(filter: string, value: unknown) {
+  const keyOf = (v: unknown) => (typeof v === 'object' && v !== null && 'firebase' in v ? String(v.firebase) : String(v));
+  const chosen = Array.isArray(value) ? value.map(keyOf).join(',') : value === null ? 'cleared' : keyOf(value);
+  trackChoice('doc_filter', `${filter}:${chosen || 'cleared'}`);
+}
+
+function toggleFilters() {
+  filtersOpen.value = !filtersOpen.value;
+  trackChoice('doc_filter_panel', filtersOpen.value ? 'open' : 'closed');
+}
+
+function removeFilter(chip: { key: string; clear: () => void }) {
+  trackFilter('remove', chip.key);
+  chip.clear();
+}
+
+function chooseClear(everything: boolean) {
+  trackFilter('clear', everything ? 'all_and_term' : 'all');
+  if (everything) clearAll();
+  else clearFilters();
+}
 const emptyHint = computed(() => {
   if (docIdInput.value) return props.filters ? '請確認公文字號；屆次和篩選條件也會一起限制結果。' : '請確認公文字號。';
   return props.filters ? '試著換一個屆次，或移除部分篩選條件。' : '試著換一種文書類型。';
@@ -282,6 +338,11 @@ function clearFilters() {
   for (const chip of activeFilters.value) chip.clear();
   fromSpecific.value = [];
   toSpecific.value = [];
+}
+
+function copyFromList(id: string) {
+  trackChoice('doc_action', 'copy_link');
+  copyDocLink(id);
 }
 
 function clearAll() {
@@ -424,6 +485,7 @@ async function loadMore(i: number, done: (stop?: boolean) => void) {
 }
 
 function choosePublished() {
+  trackFilter('published', published.value);
   if (published.value === false) {
     before.value = null;
     after.value = null;

@@ -10,10 +10,11 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
-    // No SSR for draft amendment page
+    // No SSR for the draft amendment and version comparison pages
     path: '/legislation',
     component: () => import('layouts/MainLayout.vue'),
     children: [
+      { path: ':id/compare', component: () => import('pages/legislation/LegislationComparePage.vue'), meta: { keepScroll: true } },
       { path: ':id/amendment', component: () => import('pages/legislation/DraftAmendmentPage.vue') },
       { path: ':id/amendment/submit', component: () => import('pages/legislation/SubmitAmendmentPage.vue') },
     ],

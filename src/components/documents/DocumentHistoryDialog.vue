@@ -45,6 +45,7 @@
               dense
               no-caps
               toggle-color="primary"
+              @update:model-value="(value) => trackChoice('manage_history_view', value)"
             />
             <q-space />
             <q-btn
@@ -106,6 +107,7 @@ import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainFunctionError } from 'src/ts/firebase-errors.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 
 interface HistoryVersion {
   versionId: string;

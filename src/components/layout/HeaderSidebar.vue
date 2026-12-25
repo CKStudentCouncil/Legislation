@@ -135,6 +135,7 @@ import { captureError } from 'boot/sentry.ts';
 import { Dark, LocalStorage } from 'quasar';
 import { DocumentSpecificIdentity } from 'src/ts/models.ts';
 import { ROOT_ACCOUNT_UID } from 'src/ts/shared-utils.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
 
 type Endpoint = {
   name: string;
@@ -224,10 +225,12 @@ function isActive(url: string) {
 
 function toggleLeftDrawer() {
   leftDrawerOpen.value = !leftDrawerOpen.value;
+  trackChoice('sidebar', leftDrawerOpen.value ? 'open' : 'closed');
 }
 
 function toggleDark() {
   Dark.toggle();
+  trackChoice('theme', Dark.isActive ? 'dark' : 'light');
   LocalStorage.set('dark', Dark.isActive);
   if (!Dark.isActive) {
     document.querySelector('#mainframe')?.classList.remove('auto-dark');
@@ -249,6 +252,7 @@ function endpointLinkProps(endpoint: { url: string; external?: boolean }) {
 }
 
 function toggleFullscreen() {
+  trackChoice('fullscreen', document.fullscreenElement ? 'off' : 'on');
   if (document.fullscreenElement) {
     void document.exitFullscreen();
   } else {

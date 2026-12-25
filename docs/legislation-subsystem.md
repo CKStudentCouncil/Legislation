@@ -12,6 +12,8 @@ src/
 │   ├── models.ts              # TypeScript interfaces and enums for all legislation types
 │   ├── model-converters.ts    # Firestore converters, collection helpers, and VueFire composables
 │   ├── utils.ts               # Shared utilities incl. generateHistoryContentId()
+│   ├── legislation-compare.ts # Pure comparison of two saved versions of a law
+│   ├── draft-changes.ts       # Pure helpers of the drafter (status, numbering, folding)
 │   └── checks.ts              # Validation helpers (e.g. isUrl)
 ├── stores/
 │   └── legislation.ts         # Pinia store for SSR-safe legislation caching
@@ -23,13 +25,15 @@ src/
 │   ├── LegislationContentGeneric.vue   # Renders Volume / Chapter / Section / Subsection headings
 │   ├── LegislationAddendum.vue         # Renders (and optionally edits) an Addendum block
 │   ├── LegislationDialog.vue           # Dialog for creating/editing legislation metadata
-│   ├── LegislationHistoryDiffDialog.vue # Diff viewer for history snapshots
+│   ├── compare/                        # 版本比較: 對照表, 紅線本, 條文年表
+│   ├── draft/                          # 起草修正: the two editors, the full-text editor, the review table
 │   ├── InlineDiffRenderer.vue          # Character-level text diff renderer
 │   └── DraftAmendmentDiffPrint.vue     # Print-only layout for draft comparison
 └── pages/
     ├── legislation/
     │   ├── LegislationPage.vue          # Public list with Algolia full-text search
     │   ├── SingleLegislationPage.vue    # Public full-text view with ToC and history table
+    │   ├── LegislationComparePage.vue   # Public comparison of two versions of a law
     │   └── DraftAmendmentPage.vue       # Public offline draft editor (Partial/Full)
     └── manage/legislation/
         ├── ManageLegislationPage.vue    # Admin: list all laws + "New legislation" action
@@ -45,6 +49,7 @@ src/
 | `/`                                 | `SSRLayout`  | `LegislationPage`             | Public                                |
 | `/legislation`                      | `SSRLayout`  | `LegislationPage`             | Public                                |
 | `/legislation/:id`                  | `SSRLayout`  | `SingleLegislationPage`       | Public                                |
+| `/legislation/:id/compare`          | `MainLayout` | `LegislationComparePage`      | Public                                |
 | `/legislation/:id/amendment`        | `MainLayout` | `DraftAmendmentPage`          | Public                                |
 | `/legislation/:id/amendment/submit` | `MainLayout` | `SubmitAmendmentPage`         | Public page; submitting needs sign-in |
 | `/manage/legislation`               | `MainLayout` | `ManageLegislationPage`       | Authenticated                         |
@@ -217,28 +222,30 @@ A new legislation document ID is generated as `{idPrefix}` + zero-padded counter
 - Fetches the legislation document via `useLegislationStore().loadLegislation(id)` on `onMounted`.
 - Renders `LegislationContent` for each `content` item in index order.
 - Right drawer: table of contents (clickable, scrolls to named anchor via `id = content.index`).
-- Top history table: for each `LegislationHistory` with `contentId`, shows:
-  - `compare_arrows` button → opens `LegislationHistoryDiffDialog` in `previous` mode (diff against the prior snapshot)
-  - `merge_type` button → opens dialog in `current` mode (diff against live content)
-  - `open_in_new` button → opens `history.link` (link to publishing document) if present
+- Top history table: for each `LegislationHistory` with `contentId`, two links to the comparison page (what that amendment changed; that version against the law in force), and `open_in_new` for `history.link` (the publishing document). The toolbar's 版本比較 opens the same page.
 - Print support via `usePrint` (`src/ts/print.ts`), which isolates the element in the live document rather than cloning it into an iframe.
 - Hash/query navigation: scrolls to a specific clause on load if `#index` or `?c=index` is present.
 
-**Key function:**
+### `LegislationComparePage.vue` — Version Comparison
 
-```ts
-function openHistoryDiff(history: LegislationHistory, compareTarget: 'previous' | 'current' = 'previous');
-```
+The whole comparison is in the URL, so it can be linked: `view=table|redline|history`, `from=` and `to=` (a history `contentId`, or `current`), and `article=` in the timeline. Without `view` a phone gets the 紅線本 and a wider screen the 對照表. `versionsOf` / `chooseVersions` (`src/ts/legislation-compare.ts`) keep `from` older than `to`. Snapshots are read from `historyContent` as they are needed; a version whose snapshot is missing is skipped and said so.
 
-Sets `selectedHistory`, `diffCompareTarget`, and opens the diff dialog.
+- `CompareTable` — 修正後 beside 修正前, as a printed 對照表 sets them out.
+- `CompareRedline` — the law read through, with what was struck and added marked in place (or only the new, or only the old).
+- `CompareTimeline` — one article across every saved version (`articleHistories`). Where its two panels stand beside the text (from 1024px), each folds to a narrow rail, and both rails share one column. The folding is animated by hand (`slide`): the grid jumps to its new shape and each box is drawn from where it was.
+
+The line between two sides can be dragged, by pointer or arrow keys, and double-click or Enter resets it: in the 對照表, the timeline's 並排, a rewritten clause's two boxes, and the drafter's review table. `compare/split.ts` holds one share for each of those four kinds, kept in `localStorage`; `SplitPane` lays out two sides with `SplitHandle` between them, and a table puts `SplitHandle` over its column line (`.split-host`). Below the width where the sides stack there is no line, and print uses equal columns.
+
+Additions are underlined and removals struck through, so neither is told by colour alone. A rewritten clause (`isRewrite`) is shown as the new text and the old one, not as a mesh of marks. The route has `meta.keepScroll`, so changing the query does not send the reader to the top.
 
 ### `DraftAmendmentPage.vue` — Draft Preview / Editor
 
-- Read-only base view of real legislation, augmented with a LocalStorage-backed draft editor.
-- Implements a progressive stepper UI for selecting Amendment Type (Partial vs. Full), Editing, and Exporting.
-- **Partial Editor**: Overlays inline edits on a per-clause basis. Allows tracking modifications, additions, and deletions with justification comments.
-- **Full Editor**: Utilises `VueDraggable` to let users rewrite the entire hierarchical structure.
-- **Exporting**: Users can export slimline JSON payloads of just their changes, or native Browser PDFs mapping the 'Before vs After' text layouts.
+The page only arranges: the list of drafts kept on this device, the editor of the chosen one, and the review before it is exported, printed or submitted. The store (`draft-amendment.ts`) and the `.ckla` file are what they were; every edit is saved as it is made.
+
+- A **partial** amendment has two editors over the same data, offered when the draft is made and switchable afterwards (remembered per draft, `draft/editor-choice.ts`): `DraftPartialEditor` edits in place in the law itself, with unchanged stretches folded; `DraftGuidedEditor` goes 選條文 → 逐條修改 → 檢查送出.
+- A **full** amendment uses `DraftFullEditor`.
+- `DraftReview` is the 對照表 with an editable 說明 column.
+- A clause added by the drafter may sit anywhere in the draft, but approval (`functions/src/amendments.ts`) appends added clauses to the end of the law; the page says so.
 
 ### `ManageLegislationPage.vue` — Admin Law List
 
@@ -355,60 +362,9 @@ Reusable dialog for creating or editing a legislation's top-level metadata:
 
 Uses `v-model` for the metadata object and emits `submit` / `canceled`. `validate()` method is exposed via `defineExpose` for parent to call before saving.
 
-### `LegislationHistoryDiffDialog.vue` — Diff Viewer
-
-Shows a line-by-line or side-by-side diff between two legislation content snapshots.
-
-**Props:**
-
-| Prop              | Type                         | Description                                                   |
-| ----------------- | ---------------------------- | ------------------------------------------------------------- |
-| `modelValue`      | `boolean`                    | Dialog open state                                             |
-| `selectedHistory` | `LegislationHistory \| null` | The history entry being inspected                             |
-| `compareTarget`   | `'previous' \| 'current'`    | Whether to diff against prior snapshot or live content        |
-| `sortedHistory`   | `LegislationHistory[]`       | Chronological history array for finding the previous snapshot |
-| `currentContent`  | `LegislationContent[]`       | Live law content for `'current'` mode baseline                |
-| `legislationId`   | `string`                     | Used to build the Firestore path for subcollection reads      |
-
-**Lazy loading:**
-
-Content snapshots are fetched on-demand when the dialog opens (via `watch` on `[modelValue, selectedHistory, compareTarget]`). Results are cached in `contentCache: Record<string, LegislationContent[]>` keyed by `contentId`. A spinner is shown while loading.
-
-```
-loadHistoryContent(contentId) → getDoc(legislation/{id}/historyContent/{contentId})
-                               → maps each item through convertContentFromFirebase
-```
-
-**Baseline selection:**
-
-- `'previous'` mode: walks backwards through `sortedHistory` from `selectedHistory`'s index to find the nearest entry with a `contentId`. If none found, baseline is empty (diff shows everything as added).
-- `'current'` mode: baseline is `currentContent` (the live law).
-
-**Text rendering (`formatSnapshot`):**
-
-Each `LegislationContent` item is serialised to plain text lines:
-
-```
-第N條 【subtitle】
-狀態：已刪除          (if deleted)
-凍結依據：{url}       (if frozenBy)
-
-{content body}
-
-相關決議：
-  Title: URL         (for each resolutionUrl)
-```
-
-**Responsive layout:**
-
-- Mobile (`$q.screen.lt.md`): `line-by-line` (inline diff)
-- Desktop: `side-by-side`
-
-Uses `v-code-diff`'s `CodeDiff` component with `diff-style="char"` and `force-inline-comparison`.
-
 ### `InlineDiffRenderer.vue`
 
-Computes and renders granular character-level text diffs natively. Used by `DraftAmendmentPage` and `DraftAmendmentDiffPrint` to highlight additions in red underline and deletions in red strikethrough visually without large third-party widget overheads. Uses the `diff` library under the hood. By default both are shown inline; `side="old"` shows only the old text with its deletions struck through, `side="new"` only the new text with its additions underlined.
+Computes and renders granular character-level text diffs natively. Used by `DraftAmendmentDiffPrint` to highlight additions in red underline and deletions in red strikethrough visually without large third-party widget overheads. Uses the `diff` library under the hood. By default both are shown inline; `side="old"` shows only the old text with its deletions struck through, `side="new"` only the new text with its additions underlined.
 
 ### `DraftAmendmentDiffPrint.vue`
 
@@ -448,15 +404,12 @@ User clicks "新增立法沿革"
 ## Key Data Flow: Viewing a Diff
 
 ```
-User clicks compare_arrows on a history row in SingleLegislationPage
-  → openHistoryDiff(history, 'previous')
-    → historyDiffDialog = true
-      → LegislationHistoryDiffDialog watches modelValue change
-        → loadHistoryContent(selectedHistory.contentId)
-        → loadHistoryContent(previousHistory.contentId)  [if exists]
-          → getDoc(legislation/{id}/historyContent/{contentId})
-          → stored in contentCache
-        → CodeDiff renders formatted plain-text snapshots
+Reader follows 修正差異 on a history row (or 版本比較) in SingleLegislationPage
+  → /legislation/{id}/compare?to={contentId}
+    → LegislationComparePage: versionsOf(history) → chooseVersions(from, to)
+      → getDoc(legislation/{id}/historyContent/{contentId}) for each side ('current' is the law as loaded)
+        → compareContent(before, after) → CompareTable / CompareRedline
+        (the timeline loads every saved version and builds articleHistories)
 ```
 
 ---
@@ -475,6 +428,6 @@ From `firestore.rules`:
 
 ## Extension Points
 
-- **New `ContentType`:** Add to `ContentType.VALUES` in `models.ts`, add a rendering branch in `LegislationContent.vue`, and handle it in `formatSnapshotContent` in `LegislationHistoryDiffDialog.vue`.
+- **New `ContentType`:** Add to `ContentType.VALUES` in `models.ts`, add a rendering branch in `LegislationContent.vue`, and check what `isClause` / `headingOf` make of it in `src/ts/legislation-compare.ts`.
 - **New `LegislationCategory`:** Add to `LegislationCategory.VALUES` in `models.ts`. The manage page auto-generates IDs from `idPrefix` — ensure the prefix is unique.
 - **History snapshot cleanup:** `removeHistory()` uses `arrayRemove` but does **not** delete the corresponding `historyContent/{contentId}` subcollection document. If storage cleanup is needed, add `deleteDoc(historyContentDocument(id, history.contentId))` inside `removeHistory()` when `history.contentId` is present.
