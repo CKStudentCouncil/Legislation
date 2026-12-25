@@ -1,26 +1,45 @@
 <template>
-  <q-page class="row items-center justify-evenly" padding>
-    <div v-if="!doc">載入中...(或查無此公文)</div>
-    <div v-else ref="content" class="official-font-when-printing" style="max-width: min(1170px, 97vw)">
-      <h1 class="sr-only">{{ doc.subject }}</h1>
-      <div>
-        <q-no-ssr>
-          <q-btn class="no-print" dense flat :icon="matPrint" size="20px" @click="handlePrint">
-            <q-tooltip>列印</q-tooltip>
-          </q-btn>
-          <q-btn class="no-print" dense flat :icon="matShare" size="20px" @click="share">
-            <q-tooltip>分享</q-tooltip>
-          </q-btn>
-          <q-btn class="no-print" dense flat :icon="matZoomIn" size="20px" @click="size += 10">
-            <q-tooltip>放大</q-tooltip>
-          </q-btn>
-          <q-btn class="no-print" dense flat :icon="matZoomOut" size="20px" @click="size -= 10">
-            <q-tooltip>縮小</q-tooltip>
-          </q-btn>
-          <q-btn v-if="lawsuitLink" class="no-print" dense flat :icon="matGavel" size="20px" :to="lawsuitLink" aria-label="歷審裁判">
-            <q-tooltip>歷審裁判</q-tooltip>
-          </q-btn>
-        </q-no-ssr>
+  <q-page class="page-container">
+    <template v-if="!doc">
+      <div v-if="loadState === 'missing'" class="sheet empty-state" role="status">
+        <q-icon :name="matSearchOff" size="40px" />
+        <h2>查無此公文</h2>
+        <p>這份公文不存在，或尚未公開。若您有檢視權限，請登入後重新整理頁面。</p>
+        <q-btn class="q-mt-sm" color="primary" label="查詢公文" to="/document" unelevated />
+      </div>
+      <div v-else aria-label="載入中" class="sheet" role="status">
+        <q-skeleton class="q-mx-auto" type="text" width="60%" />
+        <q-skeleton class="q-mx-auto q-mb-lg" type="text" width="35%" />
+        <q-skeleton v-for="n of 8" :key="n" :width="n % 3 === 0 ? '60%' : '100%'" type="text" />
+      </div>
+    </template>
+    <template v-else>
+      <q-no-ssr>
+        <div class="sheet-actions no-print">
+          <!-- On a phone 列印 and 分享 are their icons alone, so that the row holds with 歷審裁判 in it. -->
+          <q-btn
+            :icon="matPrint"
+            :label="$q.screen.gt.xs ? '列印' : undefined"
+            aria-label="列印"
+            class="btn-tinted"
+            unelevated
+            @click="handlePrint"
+          />
+          <q-btn :icon="matShare" :label="$q.screen.gt.xs ? '分享' : undefined" aria-label="分享" class="btn-tinted" unelevated @click="share" />
+          <q-btn v-if="lawsuitLink" :icon="$q.screen.gt.xs ? matGavel : undefined" :to="lawsuitLink" class="btn-tinted" label="歷審裁判" unelevated />
+          <q-space />
+          <div aria-label="文字縮放" class="zoom" role="group">
+            <q-btn :disable="size <= MIN_SIZE" :icon="matZoomOut" aria-label="縮小" dense flat round @click="zoom(-10)" />
+            <q-btn :aria-label="`目前 ${size}%，回到原始大小`" :label="`${size}%`" class="zoom__value" dense flat @click="size = 100">
+              <q-tooltip>回到原始大小</q-tooltip>
+            </q-btn>
+            <q-btn :disable="size >= MAX_SIZE" :icon="matZoomIn" aria-label="放大" dense flat round @click="zoom(10)" />
+          </div>
+        </div>
+        <template v-slot:placeholder><div aria-hidden="true" class="sheet-actions sheet-actions--placeholder"></div></template>
+      </q-no-ssr>
+      <article ref="content" class="sheet official-font-when-printing">
+        <h1 class="sr-only">{{ doc.subject }}</h1>
         <DocumentRenderer :doc="doc" :style="`zoom: ${size}%`" />
         <DocumentSeparator v-if="doc.attachments.length > 0" />
         <AttachmentDisplay
@@ -31,13 +50,13 @@
           :order="Number(index) + 1"
         />
         <!--        hide attachments by default when >= 3, to prevent crashing-->
-      </div>
-    </div>
+      </article>
+    </template>
   </q-page>
 </template>
 
 <script lang="ts" setup>
-import { matGavel, matPrint, matShare, matZoomIn, matZoomOut } from '@quasar/extras/material-icons';
+import { matGavel, matPrint, matSearchOff, matShare, matZoomIn, matZoomOut } from '@quasar/extras/material-icons';
 import { useRoute } from 'vue-router';
 import { usePrint } from 'src/ts/print.ts';
 import { computed, onMounted, onServerPrefetch, ref, useSSRContext } from 'vue';
@@ -56,9 +75,17 @@ import { convertToChineseDay, isLawsuitKey } from 'src/ts/shared-utils.ts';
 
 const route = useRoute();
 const ssrContext = import.meta.env.QUASAR_SERVER ? useSSRContext() : null;
-const doc = ref();
+// From the store as the page is set up, so that the first client render is the server's (which had the document) and hydration keeps it.
+const doc = ref(useDocumentStore().getDocument(route.params.id as string));
+// The server leaves this at 'loading' even when it found nothing (it answers 404 itself), so that the two first renders match.
+const loadState = ref<'loading' | 'missing'>('loading');
 const content = ref();
+const MIN_SIZE = 70;
+const MAX_SIZE = 200;
 const size = ref(100); // %
+function zoom(step: number) {
+  size.value = Math.min(MAX_SIZE, Math.max(MIN_SIZE, size.value + step));
+}
 const embed = ref(true);
 
 // The case this document belongs to, opened on this document. `d` is its Firestore key (the route's id), which is what the lawsuit page
@@ -81,8 +108,15 @@ onMounted(() => {
   // In window switches do not trigger SSR
   useDocumentStore()
     .loadDocument(route.params.id as string)
-    .then((d) => (doc.value = d))
-    .catch((e) => console.error(e));
+    .then((d) => {
+      doc.value = d;
+      if (!d) loadState.value = 'missing';
+    })
+    .catch((e) => {
+      // Refused reads land here too: an unpublished or confidential document reads the same as one that is not there.
+      loadState.value = 'missing';
+      console.error(e);
+    });
   event('view_document', {
     id: route.params.id!,
     subject: doc.value?.subject,
@@ -183,3 +217,45 @@ async function share() {
   }
 }
 </script>
+
+<style scoped>
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--fill);
+}
+
+/* Holds the toolbar's height until it is there. */
+.sheet-actions--placeholder {
+  height: 36px;
+}
+
+.zoom__value {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 599px) {
+  .sheet-actions--placeholder {
+    height: 44px;
+  }
+
+  .sheet-actions .q-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .sheet-actions .zoom__value {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+
+/* At 320px only − and + fit; the percentage comes back on anything wider. */
+@media (max-width: 359px) {
+  .zoom .zoom__value {
+    display: none;
+  }
+}
+</style>

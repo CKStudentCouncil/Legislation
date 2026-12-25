@@ -1,18 +1,19 @@
 <template>
   <div>
-    <p class="text-h6 text-bold">附件{{ translateNumberToChinese(props.order) }}</p>
+    <p class="text-h6 text-bold q-mt-md">附件{{ translateNumberToChinese(props.order) }}</p>
     <p>{{ props.attachment.description }}</p>
     <div v-for="url of props.attachment.urls" :key="url">
       <iframe
         v-if="!noEmbed && getGoogleFileEmbed(url)"
         :src="getGoogleFileEmbed(url)"
         allow="autoplay"
-        class="no-print"
+        class="no-print attachment-preview"
         height="600"
+        loading="lazy"
         width="100%"
         title="Google 雲端附件預覽"
       ></iframe>
-      <div v-else>
+      <div v-else class="attachment-link">
         <a v-if="isUrl(url)" :href="url" target="_blank" style="word-wrap: break-word">{{ url }}</a>
         <p v-else>{{ url }}</p>
       </div>
@@ -70,3 +71,17 @@ function getGoogleFileEmbed(input: string) {
   }
 }
 </script>
+
+<style scoped>
+.attachment-preview {
+  display: block;
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  height: min(600px, 75vh);
+  background: var(--fill);
+}
+
+.attachment-link {
+  overflow-wrap: anywhere;
+}
+</style>

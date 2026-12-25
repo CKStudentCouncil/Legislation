@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { DocumentSpecificIdentity } from 'src/ts/models.ts';
-import { getMeta, getReadableRecipient, htmlToText, stripHtml, translateNumber, translateNumberToChinese } from 'src/ts/text-utils.ts';
+import {
+  formatDate,
+  formatDateTime,
+  getMeta,
+  getReadableRecipient,
+  htmlToText,
+  stripHtml,
+  toRocDate,
+  translateNumber,
+  translateNumberToChinese,
+} from 'src/ts/text-utils.ts';
 
 describe('translateNumber (Chinese numerals → number)', () => {
   it.each([
@@ -146,5 +156,29 @@ describe('htmlToText', () => {
     const text = await htmlToText('word '.repeat(40));
     expect(text.split('\n')).toHaveLength(2);
     expect(Math.max(...text.split('\n').map((line) => line.length))).toBeLessThanOrEqual(130);
+  });
+});
+
+describe('dates, as the pages print them', () => {
+  // Midnight in Taipei is 16:00 the day before in UTC, which is what the SSR server runs in.
+  const midnight = new Date('2014-04-29T16:00:00Z');
+
+  it('are Taiwan dates whatever zone the runtime is in', () => {
+    expect(formatDate(midnight)).toBe('2014/04/30');
+    expect(formatDateTime(midnight)).toBe('2014/04/30 00:00');
+    expect(toRocDate(midnight)).toEqual({ year: 103, month: 4, day: 30 });
+  });
+
+  it('separate the date and the time with a plain space, so that the server and every browser write the same text', () => {
+    expect(formatDateTime(new Date('2026-12-24T04:10:00Z'))).toBe('2026/12/24 12:10');
+  });
+
+  it('take the string a date is serialized as', () => {
+    expect(formatDate(midnight.toISOString())).toBe('2014/04/30');
+  });
+
+  it.each([null, undefined, 'not a date'])('are empty for %s', (value) => {
+    expect(formatDate(value)).toBe('');
+    expect(formatDateTime(value)).toBe('');
   });
 });

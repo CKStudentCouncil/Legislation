@@ -1,6 +1,9 @@
 <template>
-  <q-btn class="q-ma-md" color="positive" :icon="matAdd" label="新增法令" @click="add" />
-  <LegislationPage manage />
+  <LegislationPage manage>
+    <template v-slot:actions>
+      <q-btn :icon="matAdd" color="primary" label="新增法令" unelevated @click="add" />
+    </template>
+  </LegislationPage>
   <LegislationDialog v-model="target" :action="action" @canceled="action = null" @submit="submit" />
 </template>
 

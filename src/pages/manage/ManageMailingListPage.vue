@@ -1,25 +1,29 @@
 <template>
-  <q-page>
-    <q-tabs align="left">
-      <q-route-tab label="帳戶" to="/manage/accounts" />
-      <q-route-tab label="郵寄清單" to="/manage/accounts/mailing_list" />
-    </q-tabs>
+  <q-page class="page-container">
+    <header class="page-head">
+      <h1 class="page-title">郵寄清單管理</h1>
+      <q-tabs class="segmented-nav" dense no-caps>
+        <q-route-tab exact label="帳戶" to="/manage/accounts" />
+        <q-route-tab label="郵寄清單" to="/manage/accounts/mailing_list" />
+      </q-tabs>
+    </header>
     <q-table
       v-if="mailingList"
       :columns="columns"
       :filter="filter"
       :loading="!mailingList"
       :rows="mailingList?.main"
-      class="rounded-borders shadow-2 q-ma-md"
+      bordered
+      class="surface"
+      flat
       color="primary"
       row-key="email"
-      title="郵寄清單管理"
     >
       <template v-slot:top-right>
         <div class="row justify-end q-gutter-sm">
-          <q-btn :icon="matAddToPhotos" @click="bulkAdd">批次新增郵寄標的</q-btn>
-          <q-btn :icon="matPlaylistRemove" @click="bulkRemoveUser">批次刪除郵寄標的</q-btn>
-          <q-btn :icon="matAdd" @click="add">新增郵寄標的</q-btn>
+          <q-btn :icon="matAddToPhotos" class="btn-tinted" label="批次新增" unelevated @click="bulkAdd" />
+          <q-btn :icon="matPlaylistRemove" class="btn-tinted" label="批次刪除" unelevated @click="bulkRemoveUser" />
+          <q-btn :icon="matAdd" color="primary" label="新增郵寄標的" unelevated @click="add" />
           <q-input v-model="filter" dense label="搜尋">
             <template v-slot:append>
               <q-icon :name="matSearch" />
@@ -36,10 +40,10 @@
             </div>
           </q-td>
           <q-td key="actions" style="text-align: right">
-            <q-btn class="text-yellow-9 q-ml-sm q-mr-sm" :icon="matEdit" round @click="edit(props.row)">
+            <q-btn :aria-label="`編輯 ${props.row.email}`" :icon="matEdit" flat round @click="edit(props.row)">
               <q-tooltip>編輯</q-tooltip>
             </q-btn>
-            <q-btn class="text-red q-ml-sm q-mr-sm" :icon="matDelete" round @click="del(props.row)">
+            <q-btn :aria-label="`刪除 ${props.row.email}`" :icon="matDelete" color="negative" flat round @click="del(props.row)">
               <q-tooltip>刪除</q-tooltip>
             </q-btn>
           </q-td>
@@ -48,7 +52,7 @@
     </q-table>
   </q-page>
   <q-dialog v-model="dialog">
-    <q-card>
+    <q-card class="dialog-md">
       <q-card-section>
         <h6 class="q-ma-none">編輯郵寄標的</h6>
       </q-card-section>
@@ -57,13 +61,13 @@
         <RoleSelect v-model="target.roles" :firebase="false" />
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="action = ''" />
+        <q-btn flat label="取消" @click="action = ''" />
         <q-btn color="primary" flat label="儲存" @click="submit()" />
       </q-card-actions>
     </q-card>
   </q-dialog>
   <q-dialog v-model="bulkAction">
-    <q-card>
+    <q-card class="dialog-md">
       <q-card-section>
         <h6 class="q-ma-none">批次新增郵寄標的</h6>
       </q-card-section>
@@ -72,7 +76,7 @@
         <RoleSelect v-model="bulkRole" />
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="bulkAction = false" />
+        <q-btn flat label="取消" @click="bulkAction = false" />
         <q-btn color="primary" flat label="儲存" @click="bulkSubmit()" />
       </q-card-actions>
     </q-card>

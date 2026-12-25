@@ -94,6 +94,7 @@
 </template>
 
 <script lang="ts" setup>
+import { formatDateTime } from 'src/ts/text-utils.ts';
 import { matClose, matFullscreen, matFullscreenExit, matRestore } from '@quasar/extras/material-icons';
 import { computed, ref, watch } from 'vue';
 import { Dark } from 'quasar';
@@ -241,7 +242,7 @@ const selectedText = computed(() => (selected.value ? docText(selected.value.sna
 const currentText = computed(() => docText(props.currentDoc.subject, props.currentDoc.content));
 
 function formatTime(d: Date | null): string {
-  return d ? d.toLocaleString() : '未知時間';
+  return d ? formatDateTime(d) : '未知時間';
 }
 function changeLabel(t: HistoryVersion['changeType']): string {
   return t === 'create' ? '建立' : t === 'revert' ? '還原' : '編輯';

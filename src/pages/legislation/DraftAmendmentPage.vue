@@ -43,7 +43,7 @@
                   <q-item-label class="text-h6">{{ draft.name }}</q-item-label>
                   <q-item-label caption>
                     類型：{{ draft.amendmentType === 'partial' ? '部分修正' : '全文修正' }} | 最後修改：{{
-                      new Date(draft.updatedAt).toLocaleString()
+                      formatDateTime(draft.updatedAt)
                     }}
                   </q-item-label>
                 </q-item-section>
@@ -221,7 +221,7 @@
 
   <!-- Dialog for structured content editing -->
   <q-dialog :model-value="contentAction != null" persistent>
-    <q-card style="min-width: 80vw">
+    <q-card class="dialog-lg">
       <q-card-section>
         <q-select
           v-model="targetContent.type"
@@ -244,14 +244,15 @@
         <q-checkbox v-model="targetContent.deleted" label="刪除" />
       </q-card-section>
       <q-card-actions align="right">
-        <q-btn color="negative" flat label="取消" @click="contentAction = null" />
-        <q-btn color="positive" flat label="確定" @click="submitContent" />
+        <q-btn flat label="取消" @click="contentAction = null" />
+        <q-btn color="primary" label="確定" unelevated @click="submitContent" />
       </q-card-actions>
     </q-card>
   </q-dialog>
 </template>
 
 <script setup lang="ts">
+import { formatDateTime } from 'src/ts/text-utils.ts';
 import { matAdd, matBorderColor, matDelete, matDescription, matDownload, matDownloading, matDragIndicator, matEdit, matLink, matList, matPrint, matRestore, matSend, matUpload } from '@quasar/extras/material-icons';
 import { computed, ref, reactive, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

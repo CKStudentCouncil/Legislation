@@ -1,64 +1,59 @@
 <template>
-  <q-tabs align="left">
-    <q-route-tab label="文書查詢" to="/document/judicial" />
-    <q-route-tab label="訴訟查詢" to="/document/judicial/lawsuit" />
-    <q-route-tab label="決議文" to="/document/judicial/resolution" />
-  </q-tabs>
+  <q-page class="page-container-narrow">
+    <JudicialNav />
 
-  <q-page padding>
-    <q-stepper ref="stepper" v-model="step" animated header-nav>
-      <q-step :done="!!findBy" :name="0" class="justify-center row" :icon="matList" title="選擇檢索模式">
-        <q-btn class="row text-h6 q-mb-md" :icon="matMenu" label="依屆次列出所有啟字公文選擇" @click="chooseFindBy('select')" />
-        <q-btn class="row text-h6" :icon="matSearch" label="依訴訟案件號查詢" @click="chooseFindBy('id')" />
-      </q-step>
+    <section aria-labelledby="lawsuit-by-number" class="surface lawsuit-panel">
+      <h2 id="lawsuit-by-number" class="lawsuit-panel__title">依案件號查詢</h2>
+      <q-form class="lawsuit-form" @submit="searchById">
+        <q-option-group v-model="courtType" :options="courtTypeOptions" aria-label="法庭類型" class="lawsuit-form__wide" inline type="radio" />
+        <q-select v-if="courtType === '一般法庭'" v-model="generalCaseType" :options="generalCaseTypeOptions" label="訴訟案件類型" outlined />
+        <q-select v-if="courtType === '憲章法庭'" v-model="idPrefix" :options="constitutionalPrefixOptions" label="案件號字首" outlined />
+        <q-select
+          v-else
+          v-model="idPrefix"
+          :disable="!generalCaseType"
+          :hint="generalCaseType ? undefined : '請先選擇案件類型'"
+          :options="generalPrefixOptions"
+          label="案件號字首"
+          outlined
+        />
+        <q-input v-model="idNumber" label="案件號" outlined />
+        <div class="lawsuit-form__wide lawsuit-form__submit">
+          <q-btn :icon="matSearch" :loading="searching" color="primary" label="查詢案件" type="submit" unelevated />
+          <span aria-live="polite" class="text-label-2">{{ casePreview ? `查詢 ${casePreview}` : '' }}</span>
+        </div>
+      </q-form>
+    </section>
 
-      <q-step v-if="findBy === 'select'" :done="step === 2" :error="!reignValid" :name="1" :icon="matMenu" title="輸入屆次">
-        <q-input ref="reignInput" v-model="reign" :label="`屆次 (例：${getCurrentReign()})`" :rules="[isReign]" autofocus @keyup.enter="next" />
-      </q-step>
+    <section aria-labelledby="lawsuit-by-reign" class="surface lawsuit-panel">
+      <h2 id="lawsuit-by-reign" class="lawsuit-panel__title">依屆次瀏覽啟字公文</h2>
+      <q-form class="lawsuit-reign" @submit="loadOptions">
+        <q-input v-model="reign" :label="`屆次 (例：${getCurrentReign()})`" :rules="[isReign]" class="col" hide-bottom-space outlined />
+        <q-btn class="btn-tinted lawsuit-reign__button" label="列出案件" type="submit" unelevated />
+      </q-form>
 
-      <q-step v-if="findBy === 'select'" :header-nav="false" :name="2" class="text-center" :icon="matChecklist" title="選擇啟字公文">
-        <q-spinner v-if="!q" color="primary" size="40px" />
-        <q-list v-else bordered separator>
-          <q-item v-for="doc of sortedOptions" :key="doc.id" v-ripple :to="lawsuitLink(doc)" clickable>
+      <div v-if="q" aria-live="polite" class="q-mt-md">
+        <div v-if="pending" class="text-center q-pa-md"><q-spinner color="primary" size="32px" /></div>
+        <p v-else-if="error" class="text-label-2 q-mb-none">無法讀取啟字公文，請稍後再試。</p>
+        <p v-else-if="sortedOptions.length === 0" class="text-label-2 q-mb-none">查無啟字公文，請確認屆期正確。</p>
+        <q-list v-else separator>
+          <q-item v-for="doc of sortedOptions" :key="doc.id" v-ripple :to="lawsuitLink(doc)" class="lawsuit-option" clickable>
             <q-item-section>
-              <q-item-label class="text-h6" overline>{{ doc.getFullId() }}</q-item-label>
-              <q-item-label class="text-h6">{{ doc.subject }}</q-item-label>
-              <q-item-label caption
-                >{{ stripHtml(doc.content).slice(0, 100) }}<span v-if="stripHtml(doc.content).length > 100">...</span>
-              </q-item-label>
+              <q-item-label class="lawsuit-option__subject">{{ doc.subject }}</q-item-label>
+              <q-item-label caption>{{ doc.getFullId() }}</q-item-label>
+              <q-item-label :lines="2" caption>{{ stripHtml(doc.content).slice(0, 100) }}</q-item-label>
             </q-item-section>
+            <q-item-section side><q-icon :name="matChevronRight" /></q-item-section>
           </q-item>
-          <div v-if="sortedOptions.length === 0">查無啟字公文，請確認屆期正確</div>
         </q-list>
-      </q-step>
-
-      <q-step v-if="findBy === 'id'" :name="3" :icon="matSearch" title="輸入案件號">
-        <q-select v-model="courtType" :options="courtTypeOptions" label="法庭類型" />
-
-        <q-select v-if="courtType === '憲章法庭'" v-model="idPrefix" :options="constitutionalPrefixOptions" label="案件號字首" class="q-mt-md" />
-
-        <template v-if="courtType === '一般法庭'">
-          <q-select v-model="generalCaseType" :options="generalCaseTypeOptions" label="訴訟案件類型" class="q-mt-md" />
-          <q-select v-if="generalCaseType" v-model="idPrefix" :options="generalPrefixOptions" label="案件號字首" class="q-mt-md" />
-        </template>
-
-        <q-input v-model="idNumber" label="案件號" class="q-mt-md" />
-
-        <div class="text-h6 q-mt-sm">{{ idPrefix }}第{{ idNumber }}號</div>
-      </q-step>
-
-      <template v-slot:navigation>
-        <q-stepper-navigation v-if="step > 0" align="right">
-          <q-btn v-if="step !== 2" color="primary" :label="step === 3 ? '查詢' : '下一步'" :loading="searching" @click="next" />
-          <q-btn class="q-ml-sm" color="primary" flat label="返回" @click="previous" />
-        </q-stepper-navigation>
-      </template>
-    </q-stepper>
+      </div>
+    </section>
   </q-page>
 </template>
 
 <script lang="ts" setup>
-import { matChecklist, matList, matMenu, matSearch } from '@quasar/extras/material-icons';
+import { matChevronRight, matSearch } from '@quasar/extras/material-icons';
+import JudicialNav from 'components/documents/JudicialNav.vue';
 import { computed, ref, watch } from 'vue';
 import { notifyError } from 'src/ts/utils.ts';
 import { getMeta, stripHtml } from 'src/ts/text-utils.ts';
@@ -78,20 +73,18 @@ import { currentReader } from 'src/ts/auth.ts';
 import { isLawsuitKey } from 'src/ts/shared-utils.ts';
 
 const store = useDocumentStore();
-const step = ref(0);
-const stepper = ref();
 const searching = ref(false);
-const findBy = ref<null | 'select' | 'id'>(null);
-const reign = ref<null | string>(null);
-const reignInput = ref();
-const reignValid = computed(() => reignInput.value?.hasError === false || step.value === 2);
+const reign = ref(getCurrentReign());
 const q = ref<any>(null);
 // Once per search: a live listener on a reign's 啟字 list would stay open, and be re-read whole when its stream resumed, for as long as the
 // reader stays on this page.
-const options = useCollection(q, { once: true });
-const sortedOptions = computed(() => sortBy(options.value, (option) => option.idNumber));
+const { data: options, pending, error } = useCollection(q, { once: true });
+const sortedOptions = computed(() => sortBy(options.value, (option: any) => option.idNumber));
 
-const courtTypeOptions = ['憲章法庭', '一般法庭'];
+const courtTypeOptions = [
+  { label: '一般法庭', value: '一般法庭' },
+  { label: '憲章法庭', value: '憲章法庭' },
+];
 const constitutionalPrefixOptions = ['憲字', '憲更字', '憲大字', '審大字', '憲大更字', '審大更字'];
 const generalCaseTypeOptions = ['行政訴訟案件', '職務訴訟案件', '賠償訴訟案件', '確認訴訟案件', '選舉無效訴訟案件', '其他訴訟案件'];
 
@@ -104,11 +97,17 @@ const generalCasePrefixMap: Record<string, string[]> = {
   其他訴訟案件: ['訴字', '訴更字', '訴上字', '訴大字', '訴大更字'],
 };
 
-const courtType = ref<'憲章法庭' | '一般法庭' | null>(null);
+const courtType = ref<'憲章法庭' | '一般法庭'>('一般法庭');
 const generalCaseType = ref<string | null>(null);
 const idPrefix = ref('');
 const idNumber = ref<string | number>('');
 const router = useRouter();
+
+// What the form will look for, shown beside the button once there is enough to say it.
+const casePreview = computed(() => {
+  const caseNumber = String(idNumber.value).trim();
+  return idPrefix.value && caseNumber ? formatDocumentId(idPrefix.value, caseNumber) : '';
+});
 
 const generalPrefixOptions = computed(() => {
   if (!generalCaseType.value) return [];
@@ -133,55 +132,35 @@ watch(generalCaseType, (newValue) => {
 
 useMeta({ title: '訴訟檢索', meta: getMeta('訴訟檢索') });
 
-function chooseFindBy(type: 'select' | 'id') {
-  findBy.value = type;
-  step.value = type === 'select' ? 1 : 3;
-}
-
-async function next() {
-  switch (step.value) {
-    case 1:
-      if (!reignInput.value) return;
-      reignInput.value.validate();
-      if (reignInput.value.hasError) return;
-      loadOptions();
-      break;
-    case 3: {
-      // An empty 案件號 still built an ID out of nothing and pushed to it — the reader who filed
-      // LEGISLATION-B was sent to /document/judicial/lawsuit/政啟字第號, which can never exist.
-      const caseNumber = String(idNumber.value).trim();
-      if (!idPrefix.value || !caseNumber) {
-        notifyError('請先選擇法庭類型並輸入案件號');
-        return;
-      }
-      // The lookup is a Firestore round-trip on a phone; without a loading state the button
-      // invites a second tap, and that second call is the one that lands after the first has
-      // navigated away.
-      if (searching.value) return;
-      searching.value = true;
-      const primaryId = formatDocumentId(idPrefix.value, caseNumber);
-      try {
-        // As the reader the lawsuit page will read for, so it can reuse this thread instead of reading it again.
-        const docs = await store.loadLawsuit(primaryId, currentReader.value);
-        if (docs.length > 0) {
-          void router.push(`/document/judicial/lawsuit/${primaryId}`);
-        } else {
-          const prefix = courtType.value === '一般法庭' ? '政' : '憲';
-          void router.push(`/document/judicial/lawsuit/${formatDocumentId(`${prefix}啟字`, caseNumber)}`);
-        }
-      } catch (e) {
-        const { message, report } = explainQueryError(e, '無法查詢此案件號');
-        notifyError(message, e, { report });
-      } finally {
-        searching.value = false;
-      }
-      // Step 3 is the last one and the push above is already taking the reader off this page, so
-      // there is nothing to advance to. Falling through to stepper.value.next() raced that
-      // navigation instead and reached a template ref the teardown had nulled (LEGISLATION-B).
-      return;
-    }
+async function searchById() {
+  // An empty 案件號 still built an ID out of nothing and pushed to it — the reader who filed
+  // LEGISLATION-B was sent to /document/judicial/lawsuit/政啟字第號, which can never exist.
+  const caseNumber = String(idNumber.value).trim();
+  if (!idPrefix.value || !caseNumber) {
+    notifyError('請先選擇字首並輸入案件號');
+    return;
   }
-  stepper.value?.next();
+  // The lookup is a Firestore round-trip on a phone; without a loading state the button
+  // invites a second tap, and that second call is the one that lands after the first has
+  // navigated away.
+  if (searching.value) return;
+  searching.value = true;
+  const primaryId = formatDocumentId(idPrefix.value, caseNumber);
+  try {
+    // As the reader the lawsuit page will read for, so it can reuse this thread instead of reading it again.
+    const docs = await store.loadLawsuit(primaryId, currentReader.value);
+    if (docs.length > 0) {
+      void router.push(`/document/judicial/lawsuit/${primaryId}`);
+    } else {
+      const prefix = courtType.value === '一般法庭' ? '政' : '憲';
+      void router.push(`/document/judicial/lawsuit/${formatDocumentId(`${prefix}啟字`, caseNumber)}`);
+    }
+  } catch (e) {
+    const { message, report } = explainQueryError(e, '無法查詢此案件號');
+    notifyError(message, e, { report });
+  } finally {
+    searching.value = false;
+  }
 }
 
 // A 啟字 links to the key its thread is filed under (its case number, or its own ID when nothing comes before it), which the lawsuit page
@@ -192,16 +171,8 @@ function lawsuitLink(doc: models.Document & { id: string }): string {
   return `/document/judicial/lawsuit/${encodeURIComponent(key)}`;
 }
 
-function previous() {
-  q.value = null;
-  stepper.value?.previous();
-}
-
+// The form has already checked that 屆次 reads as one.
 function loadOptions() {
-  if (!reign.value) {
-    previous();
-    return;
-  }
   q.value = query(
     documentsCollection(),
     where('reign', '==', reign.value),
@@ -211,3 +182,60 @@ function loadOptions() {
   );
 }
 </script>
+
+<style scoped>
+.lawsuit-panel {
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.lawsuit-panel__title {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.lawsuit-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.lawsuit-form__wide {
+  grid-column: 1 / -1;
+}
+
+.lawsuit-form__submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.lawsuit-reign {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.lawsuit-reign__button {
+  min-height: 56px;
+}
+
+.lawsuit-option {
+  padding: 10px 4px;
+}
+
+.lawsuit-option__subject {
+  font-weight: 600;
+}
+
+@media (max-width: 599px) {
+  .lawsuit-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

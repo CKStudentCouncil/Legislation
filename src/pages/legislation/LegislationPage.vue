@@ -1,5 +1,9 @@
 <template>
-  <q-page padding>
+  <q-page class="page-container">
+    <header class="page-head">
+      <h1 class="page-title">{{ $props.manage ? '編輯法令' : '法令' }}</h1>
+      <slot name="actions" />
+    </header>
     <ais-instant-search-ssr :insights="true" :search-client="searchClient" index-name="legislation">
       <ais-configure v-bind="searchParameters" />
       <q-no-ssr>
@@ -7,6 +11,12 @@
           <template v-slot="{ isSearchStalled, refine }">
             <q-input
               :model-value="typed"
+              aria-label="以關鍵字搜尋法律"
+              autocomplete="off"
+              class="law-search"
+              enterkeyhint="search"
+              :loading="isSearchStalled"
+              outlined
               placeholder="以關鍵字搜尋法律"
               type="search"
               @update:model-value="
@@ -18,8 +28,13 @@
                 <q-icon :name="matSearch" />
               </template>
               <template v-slot:append>
-                <q-icon
-                  :name="matClose"
+                <q-btn
+                  v-if="typed"
+                  :icon="matClose"
+                  aria-label="清除搜尋文字"
+                  dense
+                  flat
+                  round
                   @click="
                     typed = '';
                     refine('');
@@ -27,112 +42,135 @@
                 />
               </template>
             </q-input>
-            <span :hidden="!isSearchStalled">請稍候...</span>
           </template>
         </ais-search-box>
+        <!-- The same field, inert: it holds the box's place until the widgets are up. -->
+        <template v-slot:placeholder>
+          <q-input class="law-search" model-value="" outlined placeholder="以關鍵字搜尋法律" readonly tabindex="-1">
+            <template v-slot:prepend>
+              <q-icon :name="matSearch" />
+            </template>
+          </q-input>
+        </template>
       </q-no-ssr>
-      <div class="row">
-        <q-no-ssr class="col-2" style="min-width: 250px">
-          <ais-menu attribute="category">
-            <template v-slot="{ refine }">
-              <div class="q-pt-md">
-                點擊以按類別篩選：(再次點擊可取消)
-                <q-list bordered class="rounded-borders q-mr-md q-mt-md" padding>
-                  <q-item
-                    v-for="category of Object.values(LegislationCategory.VALUES)"
-                    :key="category.idPrefix"
-                    :active="selected == category.firebase"
-                    clickable
-                    @click="
-                      selected = selected == category.firebase ? '' : category.firebase;
-                      refine(selected);
-                    "
-                  >
-                    <q-item-section avatar>
-                      <q-icon :name="icon(category.icon)" />
-                    </q-item-section>
-                    <q-item-section>
-                      <q-item-label>
-                        {{ category.translation }}
-                      </q-item-label>
-                    </q-item-section>
-                  </q-item>
-                </q-list>
-              </div>
-            </template>
-          </ais-menu>
-        </q-no-ssr>
-        <div class="col" style="min-width: 350px">
-          <ais-hits class="q-pa-none">
-            <template v-slot:item="{ item, sendEvent }">
-              <q-card class="q-mb-md">
-                <q-card-section>
-                  <ais-panel>
-                    <template #default>
-                      <ais-highlight :class-names="{ 'ais-Highlight': 'text-h6' }" :hit="item" attribute="name" highlightedTagName="mark" />
-                    </template>
-                  </ais-panel>
-                </q-card-section>
-                <q-separator />
-                <q-card-section class="row">
-                  <div v-for="i in Object.keys(item.content ?? {})" :key="i">
-                    <!-- prettier-ignore -->
-                    <div v-if="(item._highlightResult?.content?.[i]?.content?.matchedWords?.length ?? 0) > 0 ||
-                        (item._highlightResult?.content?.[i]?.subtitle?.matchedWords?.length ?? 0) > 0">
-                      <span>{{ `${item.content[i].title}` }}<span v-if="(item._highlightResult.content[i].subtitle?.value?.length ?? 0) > 0">
-                        【<ais-highlight :attribute="`content.${i}.subtitle`" :hit="item" highlightedTagName="mark" />】</span>：</span>
+      <q-no-ssr class="law-filters">
+        <ais-menu attribute="category">
+          <template v-slot="{ items, refine }">
+            <LegislationCategoryChips :counts="items" :selected="selected" @select="selectCategory($event, refine)" />
+          </template>
+        </ais-menu>
+        <template v-slot:placeholder>
+          <LegislationCategoryChips selected="" />
+        </template>
+      </q-no-ssr>
+      <ais-hits>
+        <template v-slot="{ items, sendEvent }">
+          <transition-group v-if="items.length" class="rows surface" name="list" tag="ol">
+            <li v-for="item of items" :key="item.objectID" class="law-row hover-row">
+              <div class="law-row__main">
+                <router-link
+                  :title="item.name"
+                  :to="`/legislation/${item.objectID}`"
+                  class="law-row__title row-link"
+                  @click="sendEvent('view', item, 'Legislation viewed')"
+                >
+                  <ais-highlight :hit="item" attribute="name" highlightedTagName="mark" />
+                </router-link>
+                <span v-if="categoryOf(item)" class="tag">{{ categoryOf(item)!.translation }}</span>
+                <!-- The clauses the search words were found in; each link lands on its clause. -->
+                <ul v-if="matchedClauses(item).length" class="law-row__matches row-actions">
+                  <li v-for="i of visibleMatches(item)" :key="i">
+                    <router-link :to="clauseLink(item, i)" class="law-match">
+                      <span class="law-match__title"
+                        >{{ item.content[i].title
+                        }}<span v-if="(item._highlightResult.content[i].subtitle?.value?.length ?? 0) > 0">
+                          【<ais-highlight :attribute="`content.${i}.subtitle`" :hit="item" highlightedTagName="mark" />】</span
+                        ></span
+                      >
                       <ais-highlight :attribute="`content.${i}.content`" :hit="item" highlightedTagName="mark" />
-                    </div>
-                  </div>
-                  <q-btn v-if="$props.manage" :to="`/manage/legislation/${item.objectID}`" color="secondary" flat label="編輯" :icon="matEdit" />
-                  <q-btn
-                    :to="`/legislation/${item.objectID}`"
-                    color="primary"
-                    flat
-                    :icon="matVisibility"
-                    label="檢視全文"
-                    role="link"
-                    :title="item.name"
-                    @click="sendEvent('view', item, 'Legislation viewed')"
-                  />
-                  <q-no-ssr>
-                    <q-btn
-                      color="primary"
-                      flat
-                      :icon="matLink"
-                      label="複製連結"
-                      @click="
-                        sendEvent('click', item, 'Legislation link copied');
-                        copyLawLink(item.objectID);
-                      "
-                    />
-                    <q-btn
-                      color="primary"
-                      flat
-                      :icon="matDraw"
-                      label="起草修正"
-                      :to="`/legislation/${item.objectID}/amendment`"
-                      @click="sendEvent('click', item, 'Legislation amendment clicked')"
-                    />
-                  </q-no-ssr>
-                </q-card-section>
-              </q-card>
-            </template>
-          </ais-hits>
-        </div>
-      </div>
+                    </router-link>
+                  </li>
+                </ul>
+                <q-btn
+                  v-if="matchedClauses(item).length > MATCH_LIMIT"
+                  :label="openMatches.has(item.objectID) ? '收合' : `顯示其餘 ${matchedClauses(item).length - MATCH_LIMIT} 條符合的條文`"
+                  class="row-actions law-row__more"
+                  color="primary"
+                  dense
+                  flat
+                  @click="toggleMatches(item.objectID)"
+                />
+              </div>
+              <div class="law-row__actions row-actions">
+                <q-btn v-if="$props.manage" :icon="matEdit" :to="`/manage/legislation/${item.objectID}`" class="btn-tinted" label="編輯" unelevated />
+                <q-no-ssr>
+                  <q-btn :aria-label="`更多操作：${item.name}`" :icon="matMoreHoriz" class="law-row__menu" flat round>
+                    <q-menu anchor="bottom right" self="top right">
+                      <q-list style="min-width: 180px">
+                        <q-item
+                          v-close-popup
+                          clickable
+                          @click="
+                            sendEvent('click', item, 'Legislation link copied');
+                            copyLawLink(item.objectID);
+                          "
+                        >
+                          <q-item-section avatar><q-icon :name="matLink" /></q-item-section>
+                          <q-item-section>複製連結</q-item-section>
+                        </q-item>
+                        <q-item
+                          v-close-popup
+                          :to="`/legislation/${item.objectID}/amendment`"
+                          clickable
+                          @click="sendEvent('click', item, 'Legislation amendment clicked')"
+                        >
+                          <q-item-section avatar><q-icon :name="matDraw" /></q-item-section>
+                          <q-item-section>起草修正</q-item-section>
+                        </q-item>
+                      </q-list>
+                    </q-menu>
+                  </q-btn>
+                </q-no-ssr>
+              </div>
+            </li>
+          </transition-group>
+          <div v-else-if="searched" class="surface empty-state" role="status">
+            <q-icon :name="matSearchOff" size="40px" />
+            <h2>找不到符合的法令</h2>
+            <p>換一個關鍵字，或選擇「全部」類別再試一次。</p>
+          </div>
+          <div v-else aria-label="載入中" class="surface law-skeleton" role="status">
+            <div v-for="n of 6" :key="n" class="law-skeleton__row">
+              <q-skeleton type="text" width="60%" />
+              <q-skeleton type="text" width="20%" />
+            </div>
+          </div>
+        </template>
+      </ais-hits>
     </ais-instant-search-ssr>
   </q-page>
 </template>
 
 <script lang="ts" setup>
-import { matClose, matDraw, matEdit, matLink, matSearch, matVisibility } from '@quasar/extras/material-icons';
-import { icon } from 'src/ts/icons.ts';
+import { matClose, matDraw, matEdit, matLink, matMoreHoriz, matSearch, matSearchOff } from '@quasar/extras/material-icons';
+import LegislationCategoryChips from 'components/legislation/LegislationCategoryChips.vue';
 import { LegislationCategory } from 'src/ts/models.ts';
 import { rememberSearchState } from 'src/ts/search-state-cache.ts';
 import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'src/ts/algolia.ts';
 import { AisConfigure, AisHighlight, AisHits, AisInstantSearchSsr, AisMenu, AisPanel, AisSearchBox } from 'vue-instantsearch/vue3/es';
-import { computed, getCurrentInstance, inject, onBeforeMount, onBeforeUnmount, onServerPrefetch, onUnmounted, provide, ref, useSSRContext } from 'vue';
+import {
+  computed,
+  getCurrentInstance,
+  inject,
+  onBeforeMount,
+  onBeforeUnmount,
+  onServerPrefetch,
+  onUnmounted,
+  provide,
+  reactive,
+  ref,
+  useSSRContext,
+} from 'vue';
 import { copyLawLink, notifyError } from 'src/ts/utils.ts';
 import { getMeta } from 'src/ts/text-utils.ts';
 import { explainSearchError } from 'src/ts/firebase-errors.ts';
@@ -142,6 +180,47 @@ import { useRoute } from 'vue-router';
 import { useAlgoliaStore } from 'stores/algolia.ts';
 
 const selected = ref('');
+
+// Choosing the chosen category again, or "全部", clears the filter. ais-menu's refine() toggles, so it is only called on a change.
+function selectCategory(category: string, refine: (value: string) => void) {
+  const next = selected.value === category ? '' : category;
+  if (next === selected.value) return;
+  selected.value = next;
+  refine(next);
+}
+
+function categoryOf(item: { category?: string }) {
+  return (LegislationCategory.VALUES as Record<string, LegislationCategory>)[item.category ?? ''];
+}
+
+// How many matching clauses a result lists before asking.
+const MATCH_LIMIT = 3;
+const openMatches = reactive(new Set<string>());
+
+function matchedClauses(item: any): string[] {
+  return Object.keys(item.content ?? {}).filter(
+    (i) =>
+      (item._highlightResult?.content?.[i]?.content?.matchedWords?.length ?? 0) > 0 ||
+      (item._highlightResult?.content?.[i]?.subtitle?.matchedWords?.length ?? 0) > 0,
+  );
+}
+
+function visibleMatches(item: any) {
+  const matches = matchedClauses(item);
+  return openMatches.has(item.objectID) ? matches : matches.slice(0, MATCH_LIMIT);
+}
+
+function toggleMatches(id: string) {
+  if (!openMatches.delete(id)) openMatches.add(id);
+}
+
+function clauseLink(item: any, i: string) {
+  const index = item.content[i]?.index;
+  return { path: `/legislation/${item.objectID}`, query: index === undefined ? {} : { c: String(index) } };
+}
+
+// Tells an empty result from one that has not arrived, which the hits widget reports the same way.
+const searched = ref(false);
 
 // The text last SEARCHED for. Always '' during SSR — the search box lives inside
 // <q-no-ssr>, and this page reads nothing from the URL query — so the server render always
@@ -209,6 +288,10 @@ const instantsearch = inheritedInstantSearch ?? (createAisRootMixin() as any).da
 provide(AIS_SSR_INSTANCE_KEY, instantsearch);
 
 if (!import.meta.env.QUASAR_SERVER) {
+  instantsearch.on('render', () => {
+    if (instantsearch.mainIndex?.getResults()) searched.value = true;
+  });
+
   // InstantSearch and its helper are event emitters that *throw* an 'error' event nobody is
   // listening for, and nothing listened: a failed search, or the analytics script it pulls in failing
   // to load, surfaced as an uncaught exception instead of anything the reader could see.
@@ -289,11 +372,89 @@ if (useRoute().path !== '/') {
 }
 </script>
 
-<style>
-/* The search results are an <ol> (instantsearch's ais-Hits-list) that should look like a plain stack of cards. Not a bare `ol` rule: this stylesheet is
-   global, and once this page's chunk had loaded it stripped the numbering from every ordered list a law or a document is written with. */
-.ais-Hits-list {
-  list-style-type: none !important;
-  padding-left: 0;
+<style scoped lang="scss">
+.law-search {
+  margin-bottom: 12px;
+  font-size: 1.0625rem;
+
+  :deep(input[type='search']::-webkit-search-cancel-button) {
+    display: none;
+  }
+}
+
+.law-filters {
+  margin-bottom: 16px;
+}
+
+.law-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 10px 14px 16px;
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  &__title {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &__matches {
+    align-self: stretch;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    border-left: 3px solid var(--fill-strong);
+  }
+
+  &__more {
+    margin-left: 4px;
+  }
+}
+
+.law-match {
+  display: block;
+  padding: 4px 10px;
+  border-radius: 0 8px 8px 0;
+  color: var(--label-2);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  text-decoration: none;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--fill);
+    }
+  }
+
+  &__title {
+    color: var(--label);
+    font-weight: 600;
+    margin-right: 8px;
+  }
+}
+
+.law-skeleton {
+  padding: 4px 16px;
+
+  &__row {
+    padding: 14px 0;
+  }
 }
 </style>

@@ -2,7 +2,16 @@
   <component :is="headingTag">
     {{ $props.content.title }} {{ $props.content.subtitle }}
     <q-no-ssr>
-      <q-btn aria-label="複製連結" class="no-print" dense flat :icon="matLink" size="12px" @click="copyLink($props.content.index)" />
+      <q-btn
+        :aria-label="`複製${$props.content.title}的連結`"
+        :icon="matLink"
+        class="no-print heading-link"
+        dense
+        flat
+        round
+        size="sm"
+        @click="copyLink($props.content.index)"
+      />
     </q-no-ssr>
   </component>
 </template>
@@ -35,5 +44,18 @@ h4,
 h5,
 h6 {
   margin: 0;
+}
+
+@media screen and (hover: hover) {
+  .heading-link {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6, div):hover > .heading-link,
+  :is(h1, h2, h3, h4, h5, h6, div):hover > div > .heading-link,
+  .heading-link:focus-visible {
+    opacity: 1;
+  }
 }
 </style>

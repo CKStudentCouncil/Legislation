@@ -43,6 +43,7 @@
 </template>
 
 <script lang="ts" setup>
+import { formatDate } from 'src/ts/text-utils.ts';
 import { matClose } from '@quasar/extras/material-icons';
 import { computed, ref, watch } from 'vue';
 import { Dark } from 'quasar';
@@ -160,7 +161,7 @@ const baselineSnapshotExists = computed(() => {
 });
 
 function formatHistoryLabel(history: LegislationHistory) {
-  return `${new Date(history.amendedAt).toLocaleDateString()} ${history.brief}`;
+  return `${formatDate(history.amendedAt)} ${history.brief}`;
 }
 
 function formatSnapshot(snapshot: LegislationContentModel[]) {

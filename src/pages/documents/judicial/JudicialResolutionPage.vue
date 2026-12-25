@@ -1,90 +1,88 @@
 <template>
-  <q-tabs align="left">
-    <q-route-tab label="文書查詢" to="/document/judicial" />
-    <q-route-tab label="訴訟查詢" to="/document/judicial/lawsuit" />
-    <q-route-tab label="決議文" to="/document/judicial/resolution" />
-  </q-tabs>
+  <q-page class="page-container-narrow">
+    <JudicialNav />
 
-  <q-page padding>
-    <div class="text-h5 q-mb-md">決議文檢索</div>
+    <div class="res-search" role="search">
+      <q-input v-model="keyword" aria-label="以關鍵字查詢決議文" class="col" clearable outlined placeholder="搜尋主旨與內文">
+        <template v-slot:prepend>
+          <q-icon :name="matSearch" />
+        </template>
+      </q-input>
+      <q-btn
+        :aria-expanded="moreOpen"
+        :icon="matTune"
+        aria-controls="resolution-filters"
+        :class="moreOpen ? 'btn-open' : 'btn-tinted'"
+        label="篩選"
+        unelevated
+        @click="moreOpen = !moreOpen"
+      >
+        <q-badge v-if="moreCount" color="primary" floating>{{ moreCount }}</q-badge>
+      </q-btn>
+    </div>
 
-    <div class="row q-col-gutter-md q-mb-md">
-      <div class="col-12 col-md-3">
-        <q-input v-model="idNumber" label="編號（例：1150308）" clearable @keyup.enter="applyFilters" />
-      </div>
-
-      <div class="col-12 col-md-3">
-        <q-input v-model="subject" label="主旨" clearable @keyup.enter="applyFilters" />
-      </div>
-
-      <div class="col-12 col-md-3">
-        <q-input v-model="keyword" label="關鍵字" clearable @keyup.enter="applyFilters" />
-      </div>
-
-      <div class="col-12 col-md-3">
-        <q-input v-model="reign" label="屆次（例：80-2）" clearable @keyup.enter="applyFilters" />
+    <div id="resolution-filters" :class="['expander', { 'expander--open': moreOpen }]">
+      <div>
+        <div class="surface res-filters">
+          <q-input v-model="idNumber" clearable label="編號（例：1150308）" outlined />
+          <q-input v-model="subject" clearable label="主旨" outlined />
+          <q-input v-model="reign" clearable label="屆次（例：80-2）" outlined />
+        </div>
       </div>
     </div>
 
-    <div class="q-mb-lg">
-      <q-btn color="primary" :icon="matSearch" label="搜尋" @click="applyFilters" />
-      <q-btn class="q-ml-sm" flat color="primary" :icon="matClear" label="清除條件" @click="resetFilters" />
+    <div class="res-status">
+      <span aria-live="polite" class="text-label-2">{{ loading ? '讀取中' : `共 ${filteredDocs.length} 筆決議文` }}</span>
+      <q-btn v-if="anyFilter" class="btn-tinted" dense label="清除條件" unelevated @click="resetFilters" />
     </div>
 
-    <div class="text-subtitle2 q-mb-md">共 {{ filteredDocs.length }} 筆決議文</div>
+    <div v-if="loading" class="surface q-pa-lg">
+      <q-skeleton type="text" width="40%" />
+      <q-skeleton type="text" width="70%" />
+      <q-skeleton type="text" />
+    </div>
 
-    <q-spinner v-if="loading" color="primary" size="40px" />
+    <div v-else-if="filteredDocs.length === 0" class="surface empty-state">
+      <q-icon :name="matSearchOff" size="40px" />
+      <h2>查無符合條件的決議文</h2>
+      <p>試著換一個關鍵字，或清除部分條件。</p>
+    </div>
 
-    <div v-else-if="filteredDocs.length === 0" class="text-grey-7">查無符合條件的決議文</div>
-
-    <div v-else class="column q-gutter-md">
-      <q-card v-for="doc of filteredDocs" :key="doc.getFullId()" bordered flat>
-        <q-card-section>
-          <div class="text-overline">{{ doc.getFullId() }}</div>
-          <div class="text-h6">{{ doc.subject }}</div>
-          <div class="text-caption text-grey-7 q-mt-xs">屆次：{{ doc.reign || '—' }}</div>
-        </q-card-section>
-
-        <q-separator />
-
-        <q-card-section>
-          <div class="text-body2">
-            <template v-for="plain in [stripHtml(doc.content)]" :key="plain">
-              {{ plain.slice(0, 120) }}
-              <span v-if="plain.length > 120">...</span>
-            </template>
+    <ol v-else class="res-list">
+      <li v-for="doc of filteredDocs" :key="doc.getFullId()" class="surface res-item">
+        <div class="res-item__body">
+          <h2 class="res-item__subject">{{ doc.subject }}</h2>
+          <div class="res-item__meta">
+            <span>{{ doc.getFullId() }}</span>
+            <span class="tag">{{ doc.reign || '—' }}</span>
           </div>
-        </q-card-section>
-
-        <q-expansion-item :icon="matPreview" label="預覽內容" expand-separator>
-          <q-card flat>
-            <q-card-section>
-              <DocumentRenderer :doc="doc" />
-            </q-card-section>
-          </q-card>
+          <p class="res-item__excerpt">{{ stripHtml(doc.content).slice(0, 120) }}{{ stripHtml(doc.content).length > 120 ? '…' : '' }}</p>
+          <div class="res-item__actions">
+            <q-btn
+              :alt="`${doc.getFullId()}：${doc.subject}`"
+              :icon="matOpenInNew"
+              :to="`/document/${doc.getFullId()}`"
+              color="primary"
+              flat
+              label="檢視原文"
+              rel="link"
+            />
+            <q-btn :icon="matLink" color="primary" flat label="複製連結" @click="copyDocLink(doc.getFullId())" />
+          </div>
+        </div>
+        <q-expansion-item :icon="matPreview" class="res-item__preview" label="預覽內容">
+          <div class="q-pa-md">
+            <DocumentRenderer :doc="doc" />
+          </div>
         </q-expansion-item>
-
-        <q-separator />
-
-        <q-card-actions align="right">
-          <q-btn flat color="primary" :icon="matLink" label="複製連結" @click="copyDocLink(doc.getFullId())" />
-          <q-btn
-            flat
-            color="primary"
-            :icon="matOpenInNew"
-            label="檢視原文"
-            :to="`/document/${doc.getFullId()}`"
-            rel="link"
-            :alt="`${doc.getFullId()}：${doc.subject}`"
-          />
-        </q-card-actions>
-      </q-card>
-    </div>
+      </li>
+    </ol>
   </q-page>
 </template>
 
 <script lang="ts" setup>
-import { matClear, matLink, matOpenInNew, matPreview, matSearch } from '@quasar/extras/material-icons';
+import { matLink, matOpenInNew, matPreview, matSearch, matSearchOff, matTune } from '@quasar/extras/material-icons';
+import JudicialNav from 'components/documents/JudicialNav.vue';
 import { computed, ref } from 'vue';
 import { query, where } from 'firebase/firestore';
 import { useCollection } from 'vuefire';
@@ -100,11 +98,12 @@ const idNumber = ref('');
 const subject = ref('');
 const keyword = ref('');
 const reign = ref('');
+const moreOpen = ref(false);
 
-const appliedIdNumber = ref('');
-const appliedSubject = ref('');
-const appliedKeyword = ref('');
-const appliedReign = ref('');
+// A cleared q-input holds null, so each filter is read through this.
+const term = (value: string | null) => (value ?? '').trim().toLowerCase();
+const moreCount = computed(() => [idNumber.value, subject.value, reign.value].filter(term).length);
+const anyFilter = computed(() => moreCount.value > 0 || !!term(keyword.value));
 
 useMeta({ title: '決議文檢索', meta: getMeta('決議文檢索') });
 
@@ -119,71 +118,136 @@ const q = query(
 // listener re-reads the whole collection each time its stream is dropped and resumed after a while (a backgrounded phone tab, say). The server
 // render already reads once the same way (vuefire forces it there). The browser still needs the documents itself to filter them and to hydrate
 // the list the server rendered; sending them in the page state too would add roughly what the page's HTML already weighs.
-const docs = useCollection(q, { once: true });
-
-const loading = computed(() => docs.value === undefined);
+// `pending` and not `docs === undefined`: the browser starts with an empty list, which would read as "nothing matches" while it is fetched.
+const { data: docs, pending: loading } = useCollection(q, { once: true });
 
 const sortedDocs = computed<any[]>(() => sortBy(docs.value, (doc) => doc?.idNumber, 'desc'));
 
+// Stripping the markup once per document, not once per keystroke.
+const searchable = computed(
+  () =>
+    new Map(sortedDocs.value.map((doc: any) => [doc, `${String(doc.subject || '')} ${stripHtml(String(doc.content || ''))}`.toLowerCase()] as const)),
+);
+
+// The list narrows as the reader types; the documents are already here, so there is nothing to wait for and no button to press.
 const filteredDocs = computed<any[]>(() => {
-  let result = sortedDocs.value;
-
-  if (appliedIdNumber.value.trim()) {
-    const target = appliedIdNumber.value.trim().toLowerCase();
-    result = result.filter((doc: any) => {
-      const fullId = String(doc.getFullId?.() || '').toLowerCase();
-      const rawIdNumber = String(doc.idNumber || '').toLowerCase();
-      return fullId.includes(target) || rawIdNumber.includes(target);
-    });
-  }
-
-  if (appliedSubject.value.trim()) {
-    const target = appliedSubject.value.trim().toLowerCase();
-    result = result.filter((doc: any) =>
-      String(doc.subject || '')
+  const byId = term(idNumber.value);
+  const bySubject = term(subject.value);
+  const byKeyword = term(keyword.value);
+  const byReign = term(reign.value);
+  return sortedDocs.value.filter((doc: any) => {
+    if (
+      byId &&
+      !String(doc.getFullId?.() || '')
         .toLowerCase()
-        .includes(target),
-    );
-  }
-
-  if (appliedKeyword.value.trim()) {
-    const target = appliedKeyword.value.trim().toLowerCase();
-    result = result.filter((doc: any) => {
-      const text = stripHtml(String(doc.content || '')).toLowerCase();
-      const sub = String(doc.subject || '').toLowerCase();
-      return text.includes(target) || sub.includes(target);
-    });
-  }
-
-  if (appliedReign.value.trim()) {
-    const target = appliedReign.value.trim().toLowerCase();
-    result = result.filter((doc: any) =>
+        .includes(byId) &&
+      !String(doc.idNumber || '')
+        .toLowerCase()
+        .includes(byId)
+    )
+      return false;
+    if (
+      bySubject &&
+      !String(doc.subject || '')
+        .toLowerCase()
+        .includes(bySubject)
+    )
+      return false;
+    if (byKeyword && !searchable.value.get(doc)?.includes(byKeyword)) return false;
+    return (
+      !byReign ||
       String(doc.reign || '')
         .toLowerCase()
-        .includes(target),
+        .includes(byReign)
     );
-  }
-
-  return result;
+  });
 });
-
-function applyFilters() {
-  appliedIdNumber.value = idNumber.value;
-  appliedSubject.value = subject.value;
-  appliedKeyword.value = keyword.value;
-  appliedReign.value = reign.value;
-}
 
 function resetFilters() {
   idNumber.value = '';
   subject.value = '';
   keyword.value = '';
   reign.value = '';
+}
+</script>
 
-  appliedIdNumber.value = '';
-  appliedSubject.value = '';
-  appliedKeyword.value = '';
-  appliedReign.value = '';
+<style scoped>
+.res-search {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
 }
 
-</script>
+.res-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+  padding: 14px;
+}
+
+.res-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  margin: 10px 4px 8px;
+}
+
+.res-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.res-item {
+  overflow: hidden;
+}
+
+.res-item__body {
+  padding: 16px 18px 8px;
+}
+
+.res-item__subject {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 650;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.res-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 2px;
+  color: var(--label-2);
+  font-size: 0.9rem;
+}
+
+.res-item__excerpt {
+  margin: 8px 0;
+}
+
+.res-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: -12px;
+}
+
+.res-item__preview {
+  border-top: 1px solid var(--separator);
+}
+
+@media (max-width: 599px) {
+  .res-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

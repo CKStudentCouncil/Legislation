@@ -1,19 +1,19 @@
 <template>
   <div v-if="!doc">載入中...(或查無此公文)</div>
-  <div v-else>
-    <div class="text-h4 q-mt-none flex-center text-center" style="font-size: 32px">臺北市立建國中學班聯會 {{ title }} 開會通知單</div>
-    <div class="text-right">{{ doc.getFullId() }}</div>
+  <div v-else class="doc-body">
+    <div class="text-h4 q-mt-none flex-center text-center">臺北市立建國中學班聯會 {{ title }} 開會通知單</div>
+    <div class="text-right doc-number">{{ doc.getFullId() }}</div>
     <div class="text-h6">
-      <div>發文日期：{{ doc.publishedAt ? doc.publishedAt.toLocaleDateString() : '尚未發布' }}</div>
+      <div>發文日期：{{ doc.publishedAt ? formatDate(doc.publishedAt) : '尚未發布' }}</div>
       <div>
         密等：{{ doc.confidentiality.translation }}<span v-if="readableViewers"> (限 {{ readableViewers }} 閱覽)</span
-        ><span v-if="doc.declassifyAt"> (解密時間：{{ doc.declassifyAt.toLocaleString() }})</span>
+        ><span v-if="doc.declassifyAt"> (解密時間：{{ formatDateTime(doc.declassifyAt) }})</span>
       </div>
       <DocumentSeparator />
       <div>出席人：{{ readableTo }}</div>
       <div v-if="doc.ccSpecific.length > 0">列席人：{{ readableCC }}</div>
       <div>會議名稱：{{ doc.subject }}</div>
-      <div v-if="doc.meetingTime">會議時間：{{ doc.meetingTime.toLocaleString() }}</div>
+      <div v-if="doc.meetingTime">會議時間：{{ formatDateTime(doc.meetingTime) }}</div>
       <div v-if="doc.location">會議地點：{{ doc.location }}</div>
       <div v-if="doc.fromName">
         會議主席：{{ doc.fromSpecific.signatureTitle ?? doc.fromSpecific.translation }}
@@ -30,7 +30,7 @@
 import { computed } from 'vue';
 import type * as models from 'src/ts/models.ts';
 import { DocumentGeneralIdentity, DocumentSpecificIdentity } from 'src/ts/models.ts';
-import { getReadableRecipient } from 'src/ts/text-utils.ts';
+import { formatDate, formatDateTime, getReadableRecipient } from 'src/ts/text-utils.ts';
 import SafeHtml from 'components/SafeHtml.vue';
 import DocumentSeparator from 'components/DocumentSeparator.vue';
 

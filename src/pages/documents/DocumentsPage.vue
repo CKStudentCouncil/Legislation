@@ -1,117 +1,188 @@
 <template>
-  <q-page padding>
-    <q-input v-model="docIdInput" class="col q-pr-sm" clearable label="以公文字號查詢" />
-    <q-no-ssr v-if="filters" :class="$q.screen.gt.xs ? 'row' : ''">
-      <q-input v-model="reign" :label="`屆次 (例：${getCurrentReign()})`" :rules="[isReign]" class="col q-pr-sm" clearable debounce="500" />
-      <q-input
-        v-model="after"
-        :disabled="published === false"
-        :rules="[optionalDate]"
-        class="col q-pr-sm"
-        label="發文日期晚於"
-        mask="date"
-        shadow-text="可按右旁按鈕選擇"
-      >
-        <template v-slot:append>
-          <q-icon class="cursor-pointer" :name="matEvent">
-            <q-popup-proxy cover transition-hide="scale" transition-show="scale">
-              <q-date v-model="after">
-                <div class="row items-center justify-end">
-                  <q-btn v-close-popup color="primary" flat label="Close" />
-                </div>
-              </q-date>
-            </q-popup-proxy>
-          </q-icon>
+  <component :is="embedded ? 'div' : QPage" :class="embedded ? '' : 'page-container'">
+    <header v-if="!embedded" class="page-head">
+      <h1 class="page-title">{{ $props.manage ? '編輯公文' : '公文' }}</h1>
+      <slot name="actions" />
+    </header>
+
+    <div class="doc-search">
+      <q-input v-model="docIdInput" aria-label="以公文字號查詢" class="doc-search__id" clearable outlined placeholder="以公文字號查詢">
+        <template v-slot:prepend>
+          <q-icon :name="matSearch" />
         </template>
       </q-input>
-      <q-input
-        v-model="before"
-        :disabled="published === false"
-        :rules="[optionalDate]"
-        class="col q-pr-sm"
-        label="發文日期早於"
-        mask="date"
-        shadow-text="可按右旁按鈕選擇"
-      >
-        <template v-slot:append>
-          <q-icon class="cursor-pointer" :name="matEvent">
-            <q-popup-proxy cover transition-hide="scale" transition-show="scale">
-              <q-date v-model="before">
-                <div class="row items-center justify-end">
-                  <q-btn v-close-popup color="primary" flat label="Close" />
-                </div>
-              </q-date>
-            </q-popup-proxy>
-          </q-icon>
-        </template>
-      </q-input>
-      <q-select
-        v-model="type"
-        :option-label="(i) => i.translation"
-        :options="Object.values(DocumentType.VALUES)"
-        class="col q-pr-sm"
-        clearable
-        label="公文類型"
-      />
-      <q-select
-        v-model="fromGeneric"
-        :option-label="(i) => i.translation"
-        :options="filterableGenerics"
-        class="col q-pr-sm"
-        clearable
-        label="發文部門"
-      />
-      <q-select
-        v-model="fromSpecific"
-        :option-label="(i) => i.translation"
-        :options="fromGeneric ? specificIdentitiesOf(fromGeneric) : Object.values(DocumentSpecificIdentity.VALUES)"
-        class="col q-pr-sm"
-        label="發文者"
-        multiple
-        use-chips
-      />
-      <q-select
-        v-model="toGeneric"
-        :option-label="(i) => i.translation"
-        :options="filterableGenerics"
-        class="col q-pr-sm"
-        clearable
-        label="受文部門"
-      />
-      <q-select
-        v-model="toSpecific"
-        :option-label="(i) => i.translation"
-        :options="toGeneric ? specificIdentitiesOf(toGeneric) : Object.values(DocumentSpecificIdentity.VALUES)"
-        class="col q-pr-sm"
-        label="受文者"
-        multiple
-        use-chips
-      />
-      <q-select v-if="manage" v-model="manageScope" :options="manageScopes" class="col q-pr-sm" label="公文範圍" />
-      <q-checkbox v-if="manage" v-model="published" class="col q-pr-sm" label="已發布" @update:model-value="choosePublished" />
-    </q-no-ssr>
-    <div class="text-grey-6">共 {{ totalDocs }} 件公文符合查詢條件</div>
-    <q-infinite-scroll ref="scroll" :class="$q.screen.gt.sm ? 'row' : ''" @load="loadMore">
-      <div v-for="(doc, id) of allDocs" :key="id" :class="'q-mb-md q-pr-md ' + ($q.screen.gt.sm && dense ? 'col-6' : '')">
-        <q-card :class="doc.published ? '' : 'bg-highlight'">
-          <div v-if="!!doc">
-            <q-card-section>
-              <div>{{ doc.getFullId() }}</div>
-              <div v-if="!doc.published" class="text-amber-9">
-                <q-icon class="q-pr-sm" :name="matWarning" />
-                未發布
-              </div>
-              <div>{{ doc.publishedAt?.toLocaleDateString() }}</div>
-              <div class="text-h6">{{ doc.subject }}</div>
-            </q-card-section>
-            <q-separator />
-            <q-card-actions>
-              <q-btn v-if="manage" :to="`/manage/document/${doc.getFullId()}`" color="secondary" flat label="編輯" />
-              <q-btn :title="doc.subject" :to="`/document/${doc.getFullId()}`" color="primary" flat :icon="matVisibility" label="檢視" role="link" />
-              <q-btn color="primary" flat :icon="matLink" label="複製連結" @click="copyDocLink(doc.getFullId())" />
-            </q-card-actions>
+      <q-no-ssr v-if="filters" class="doc-search__tools">
+        <q-input
+          v-model="reign"
+          :label="`屆次 (例：${getCurrentReign()})`"
+          :rules="[isReign]"
+          class="doc-search__reign"
+          clearable
+          debounce="500"
+          hide-bottom-space
+          outlined
+        />
+        <q-select v-if="manage" v-model="manageScope" :options="manageScopes" class="doc-search__scope" label="公文範圍" options-dense outlined />
+        <q-btn
+          :aria-expanded="filtersOpen"
+          :class="['doc-search__toggle', filtersOpen ? 'btn-open' : 'btn-tinted']"
+          :icon="matTune"
+          aria-controls="document-filters"
+          label="篩選"
+          unelevated
+          @click="filtersOpen = !filtersOpen"
+        >
+          <q-badge v-if="activeFilters.length" class="doc-search__badge" color="primary" floating rounded>{{ activeFilters.length }}</q-badge>
+        </q-btn>
+      </q-no-ssr>
+    </div>
+
+    <q-no-ssr v-if="filters">
+      <div id="document-filters" :class="['expander', { 'expander--open': filtersOpen }]">
+        <div>
+          <div class="surface doc-filters">
+            <q-select
+              v-model="type"
+              :option-label="(i) => i.translation"
+              :options="Object.values(DocumentType.VALUES)"
+              clearable
+              label="公文類型"
+              outlined
+            />
+            <q-select v-model="fromGeneric" :option-label="(i) => i.translation" :options="filterableGenerics" clearable label="發文部門" outlined />
+            <q-select
+              v-model="fromSpecific"
+              :option-label="(i) => i.translation"
+              :options="fromGeneric ? specificIdentitiesOf(fromGeneric) : Object.values(DocumentSpecificIdentity.VALUES)"
+              label="發文者"
+              multiple
+              outlined
+              use-chips
+            />
+            <q-select v-model="toGeneric" :option-label="(i) => i.translation" :options="filterableGenerics" clearable label="受文部門" outlined />
+            <q-select
+              v-model="toSpecific"
+              :option-label="(i) => i.translation"
+              :options="toGeneric ? specificIdentitiesOf(toGeneric) : Object.values(DocumentSpecificIdentity.VALUES)"
+              label="受文者"
+              multiple
+              outlined
+              use-chips
+            />
+            <q-input
+              v-model="after"
+              :disable="published === false"
+              :rules="[optionalDate]"
+              hide-bottom-space
+              label="發文日期晚於"
+              mask="date"
+              outlined
+            >
+              <template v-slot:append>
+                <q-btn :icon="matEvent" aria-label="選擇日期" dense flat round>
+                  <q-popup-proxy cover transition-hide="scale" transition-show="scale">
+                    <q-date v-model="after">
+                      <div class="row items-center justify-end">
+                        <q-btn v-close-popup color="primary" flat label="完成" />
+                      </div>
+                    </q-date>
+                  </q-popup-proxy>
+                </q-btn>
+              </template>
+            </q-input>
+            <q-input
+              v-model="before"
+              :disable="published === false"
+              :rules="[optionalDate]"
+              hide-bottom-space
+              label="發文日期早於"
+              mask="date"
+              outlined
+            >
+              <template v-slot:append>
+                <q-btn :icon="matEvent" aria-label="選擇日期" dense flat round>
+                  <q-popup-proxy cover transition-hide="scale" transition-show="scale">
+                    <q-date v-model="before">
+                      <div class="row items-center justify-end">
+                        <q-btn v-close-popup color="primary" flat label="完成" />
+                      </div>
+                    </q-date>
+                  </q-popup-proxy>
+                </q-btn>
+              </template>
+            </q-input>
+            <q-select
+              v-if="manage"
+              v-model="published"
+              :options="publishedOptions"
+              emit-value
+              label="發布狀態"
+              map-options
+              outlined
+              @update:model-value="choosePublished"
+            />
           </div>
-        </q-card>
+        </div>
+      </div>
+      <div v-if="activeFilters.length" class="doc-chips">
+        <q-chip
+          v-for="chip of activeFilters"
+          :key="chip.key"
+          :aria-label="`移除篩選：${chip.label}`"
+          class="doc-chips__chip"
+          clickable
+          :icon-right="matClose"
+          @click="chip.clear"
+        >
+          {{ chip.label }}
+        </q-chip>
+        <q-btn color="primary" dense flat label="清除篩選" @click="clearFilters" />
+      </div>
+    </q-no-ssr>
+
+    <p aria-live="polite" class="doc-count">共 {{ totalDocs }} 件公文符合查詢條件</p>
+
+    <q-infinite-scroll ref="scroll" @load="loadMore">
+      <transition-group v-if="hasDocs" class="rows surface" name="list" tag="ol">
+        <li v-for="(doc, id) of allDocs" :key="id" class="doc-row hover-row">
+          <div class="doc-row__main">
+            <router-link :title="doc.subject" :to="`/document/${doc.getFullId()}`" class="doc-row__subject row-link">
+              {{ doc.subject }}
+            </router-link>
+            <div class="doc-row__meta">
+              <span v-if="!doc.published" class="tag tag--warn"><q-icon :name="matEditNote" size="16px" />未發布</span>
+              <span v-if="doc.type" class="tag">{{ doc.type.translation }}</span>
+              <span class="doc-row__id">{{ doc.getFullId() }}</span>
+              <span v-if="doc.publishedAt">{{ formatDate(doc.publishedAt) }}</span>
+              <span v-if="doc.fromSpecific">{{ doc.fromSpecific.translation }}</span>
+            </div>
+          </div>
+          <div class="doc-row__actions row-actions">
+            <q-btn v-if="manage" :to="`/manage/document/${doc.getFullId()}`" class="btn-tinted" label="編輯" unelevated />
+            <q-btn :aria-label="`複製連結：${doc.getFullId()}`" :icon="matLink" flat round @click="copyDocLink(doc.getFullId())">
+              <q-tooltip>複製連結</q-tooltip>
+            </q-btn>
+          </div>
+        </li>
+      </transition-group>
+      <div v-else-if="listState === 'failed'" class="surface empty-state" role="alert">
+        <q-icon :name="matCloudOff" size="40px" />
+        <h2>無法載入公文</h2>
+        <p>請調整查詢條件，或檢查網路連線後重新整理頁面。</p>
+      </div>
+      <div v-else-if="listState === 'counted' && totalDocs === 0" class="surface empty-state" role="status">
+        <q-icon :name="matSearchOff" size="40px" />
+        <h2>沒有符合條件的公文</h2>
+        <p>{{ emptyHint }}</p>
+        <q-no-ssr v-if="filters && (activeFilters.length || reign || docIdInput)">
+          <q-btn class="btn-tinted q-mt-sm" label="清除篩選與屆次" unelevated @click="clearAll" />
+        </q-no-ssr>
+      </div>
+      <div v-else aria-label="載入中" class="surface doc-skeleton" role="status">
+        <div v-for="n of 6" :key="n" class="doc-skeleton__row">
+          <q-skeleton type="text" width="70%" />
+          <q-skeleton type="text" width="40%" />
+        </div>
       </div>
       <template v-slot:loading>
         <div class="row justify-center q-my-md">
@@ -119,13 +190,13 @@
         </div>
       </template>
     </q-infinite-scroll>
-  </q-page>
+  </component>
 </template>
 
 <script lang="ts" setup>
-import { matEvent, matLink, matVisibility, matWarning } from '@quasar/extras/material-icons';
+import { matClose, matCloudOff, matEditNote, matEvent, matLink, matSearch, matSearchOff, matTune } from '@quasar/extras/material-icons';
 import { copyDocLink, notifyError } from 'src/ts/utils.ts';
-import { getMeta } from 'src/ts/text-utils.ts';
+import { formatDate, getMeta } from 'src/ts/text-utils.ts';
 import { explainQueryError } from 'src/ts/firebase-errors.ts';
 import { getCurrentReign } from 'src/ts/shared-utils.ts';
 import type { Ref } from 'vue';
@@ -138,7 +209,7 @@ import { itemListJsonLd, ldJsonScript, SITE } from 'src/ts/structured-data.ts';
 import { doc, getCountFromServer, getDoc, getDocs, limit, query, startAfter } from 'firebase/firestore';
 import type { DocumentReference, DocumentSnapshot } from 'firebase/firestore';
 import { isReign, optionalDate } from 'src/ts/checks.ts';
-import { useMeta } from 'quasar';
+import { QPage, useMeta } from 'quasar';
 import { loggedInUser, useCurrentClaims } from 'src/ts/auth.ts';
 import { buildDocumentQuery, filterableGenerics, MANAGE_SCOPES, specificIdentitiesOf } from 'src/ts/document-query.ts';
 import { useDocumentFilters } from 'src/ts/use-document-filters.ts';
@@ -148,9 +219,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  dense: {
+  // Set where the list sits inside another page, which then owns the page element and its heading.
+  embedded: {
     type: Boolean,
-    default: true,
+    default: false,
   },
   filters: {
     type: Boolean,
@@ -166,24 +238,57 @@ const props = defineProps({
   },
 });
 // The filters and their link with the URL query live in useDocumentFilters; the query they describe is built by buildDocumentQuery.
-const {
-  reign,
-  fromGeneric,
-  fromSpecific,
-  toGeneric,
-  toSpecific,
-  before,
-  after,
-  type,
-  published,
-  manageScope,
-  docId,
-  docIdInput,
-  hasActiveFilters,
-} = useDocumentFilters(props);
+const { reign, fromGeneric, fromSpecific, toGeneric, toSpecific, before, after, type, published, manageScope, docId, docIdInput, hasActiveFilters } =
+  useDocumentFilters(props);
 const searching = ref(false);
 const manageScopes = MANAGE_SCOPES;
 const loggedInUserClaims = useCurrentClaims();
+
+const publishedOptions = [
+  { label: '不限', value: null },
+  { label: '已發布', value: true },
+  { label: '未發布', value: false },
+];
+
+// The filters in force, each with its own way off, so that what narrows the list is visible while the panel is closed.
+const activeFilters = computed(() => {
+  const chips: { key: string; label: string; clear: () => void }[] = [];
+  const add = (key: string, label: string, clear: () => void) => chips.push({ key, label, clear });
+  if (type.value) add('type', `類型：${type.value.translation}`, () => (type.value = null));
+  if (fromGeneric.value) add('fromGeneric', `發文部門：${fromGeneric.value.translation}`, () => (fromGeneric.value = null));
+  for (const sender of fromSpecific.value ?? []) {
+    add(`from-${sender.firebase}`, `發文者：${sender.translation}`, () => {
+      fromSpecific.value = fromSpecific.value.filter((i) => i.firebase !== sender.firebase);
+    });
+  }
+  if (toGeneric.value) add('toGeneric', `受文部門：${toGeneric.value.translation}`, () => (toGeneric.value = null));
+  for (const recipient of toSpecific.value ?? []) {
+    add(`to-${recipient.firebase}`, `受文者：${recipient.translation}`, () => {
+      toSpecific.value = toSpecific.value.filter((i) => i.firebase !== recipient.firebase);
+    });
+  }
+  if (after.value) add('after', `晚於 ${after.value}`, () => (after.value = null));
+  if (before.value) add('before', `早於 ${before.value}`, () => (before.value = null));
+  if (props.manage && published.value !== null) add('published', published.value ? '已發布' : '未發布', () => (published.value = null));
+  return chips;
+});
+const filtersOpen = ref(false);
+const emptyHint = computed(() => {
+  if (docIdInput.value) return props.filters ? '請確認公文字號；屆次和篩選條件也會一起限制結果。' : '請確認公文字號。';
+  return props.filters ? '試著換一個屆次，或移除部分篩選條件。' : '試著換一種文書類型。';
+});
+
+function clearFilters() {
+  for (const chip of activeFilters.value) chip.clear();
+  fromSpecific.value = [];
+  toSpecific.value = [];
+}
+
+function clearAll() {
+  clearFilters();
+  reign.value = null;
+  docIdInput.value = null;
+}
 
 // Only the public /document index (meta + non-manage) gets the SSR first page + ItemList.
 const documentStore = useDocumentStore();
@@ -235,6 +340,9 @@ const paginatedQ = computed(() => {
 // Shallow: the list only ever adds, replaces or drops a whole document under its ID and never edits one in place, so there is nothing below the
 // keys to track, and a deep proxy would wrap every document (and the enum instances and lists inside it) the first time the template reads it.
 const allDocs = shallowReactive<{ [id: string]: Document }>({});
+const hasDocs = computed(() => Object.keys(allDocs).length > 0);
+// Whether the count of the current query has answered: tells "nothing matches" from "not known yet".
+const listState = ref<'counting' | 'counted' | 'failed'>('counting');
 // Every keystroke in a filter starts a count query, and nothing cancels the one before it. Without
 // a sequence number a reply that arrives out of order overwrites the newer total — and, worse, a
 // failure from a filter combination the reader has already moved on from still red-toasts them and
@@ -251,6 +359,7 @@ onUnmounted(() => {
 });
 const updateTotal = async () => {
   const request = ++latestTotalRequest;
+  listState.value = 'counting';
   try {
     lastVisibleDoc.value = undefined;
     seedCursorRef = undefined; // the seeded page is not this query's
@@ -258,12 +367,14 @@ const updateTotal = async () => {
     const total = (await getCountFromServer(q.value)).data().count;
     if (unmounted || request !== latestTotalRequest) return;
     totalDocs.value = total;
+    listState.value = 'counted';
     if (!import.meta.env.QUASAR_SERVER) {
       scroll.value?.updateScrollTarget();
       scroll.value?.resume();
     }
   } catch (e) {
     if (unmounted || request !== latestTotalRequest) return;
+    listState.value = 'failed';
     const { message, report } = explainQueryError(e, '無法以此條件搜尋公文');
     notifyError(message, e, { report });
   }
@@ -327,6 +438,7 @@ const seededFromSSR = showCrawlIndex && !hasActiveFilters && documentStore.getPu
 if (seededFromSSR) {
   documentStore.getPublicList.forEach((d) => (allDocs[d.getFullId()] = d));
   totalDocs.value = documentStore.publicListTotal;
+  listState.value = 'counted';
   if (documentStore.publicListLastId) seedCursorRef = doc(documentsCollection(), documentStore.publicListLastId);
 } else if (!import.meta.env.QUASAR_SERVER) {
   void updateTotal();
@@ -360,11 +472,132 @@ if (props.meta)
   });
 </script>
 <style lang="scss" scoped>
-.col {
-  min-width: 150px;
+.doc-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  &__id {
+    flex: 1 1 260px;
+  }
+
+  &__tools {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+
+    @media (max-width: 599px) {
+      flex-basis: 100%;
+    }
+  }
+
+  &__reign {
+    width: 190px;
+
+    @media (max-width: 599px) {
+      flex: 1;
+      width: auto;
+    }
+  }
+
+  &__scope {
+    width: 230px;
+
+    @media (max-width: 599px) {
+      order: 3;
+      width: 100%;
+    }
+  }
+
+  &__toggle {
+    height: 56px;
+    padding: 0 18px;
+    border-radius: 12px;
+
+    &--open {
+      background: var(--accent-tint);
+      color: var(--accent);
+    }
+  }
 }
 
-.bg-highlight {
-  background-color: #f2c03730;
+.doc-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 8px;
+}
+
+.doc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+
+  &__chip {
+    background: var(--accent-tint);
+    color: var(--accent);
+  }
+}
+
+.doc-count {
+  margin: 8px 4px;
+  color: var(--label-2);
+  font-size: 0.9rem;
+}
+
+.doc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px 12px 16px;
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__subject {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    margin-top: 4px;
+    color: var(--label-2);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__id {
+    overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.doc-skeleton {
+  padding: 4px 16px;
+
+  &__row {
+    padding: 12px 0;
+  }
 }
 </style>
