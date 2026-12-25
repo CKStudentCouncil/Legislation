@@ -1,4 +1,3 @@
-/* eslint-disable no-irregular-whitespace */
 export interface MailTemplateOptions {
   title: string;
   titleLink?: string;
@@ -15,406 +14,153 @@ export interface MailTemplateOptions {
 // user-controlled value (document subject/location, display names, e-mail addresses, review comments, ...) must be
 // passed through this before it is interpolated. Safe for element content and for double-quoted attribute values.
 export function escapeHtml(value: unknown): string {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// The look follows law.cksc.tw: the same ground, ink and accent as the site's tokens (src/css/app.scss), so the letter and the page it leads to
+// read as one thing. Everything a client needs is inline; the <style> block only adds the narrow screen and the dark appearance.
+const IMAGES = 'https://raw.githubusercontent.com/CKStudentCouncil/Legislation/refs/heads/main/mail/images';
+// Family names with spaces are valid unquoted, which keeps them out of the way of the attribute's quotes.
+const FONT = '-apple-system, BlinkMacSystemFont, Segoe UI, PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif';
+const INK = '#16181b';
+const INK_2 = '#565d66';
+const ACCENT = '#0f6e4b';
+
+/** A link inside a line of text. The address and the label are emitted as they are, so both must already be safe. */
+export function inlineLink(href: string, label: string) {
+  return `<a href="${href}" class="mail-link" rel="noopener" style="color: ${ACCENT}; text-decoration: underline;" target="_blank">${label}</a>`;
+}
+
+/** A paragraph in a table of its own, which every mail client spaces the same way. */
+function block(name: string, padding: string, style: string, inner: string) {
+  return `<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block ${name}" role="presentation" width="100%">
+<tr>
+<td class="mail-pad" style="padding: ${padding}; font-family: ${FONT}; word-break: break-word; ${style}">
+${inner}
+</td>
+</tr>
+</table>`;
+}
+
+/** The first button is filled and the second outlined, so that one of them is plainly the thing to do. */
+function button(link: string, text: string, primary: boolean) {
+  const fill = primary ? ACCENT : '#ffffff';
+  const color = primary ? '#ffffff' : ACCENT;
+  return `<table border="0" cellpadding="0" cellspacing="0" class="button_block" role="presentation" width="100%">
+<tr>
+<td class="mail-pad" style="padding: 8px 32px 0;">
+<table border="0" cellpadding="0" cellspacing="0" class="mail-button" role="presentation">
+<tr>
+<td align="center" bgcolor="${fill}" class="${primary ? 'mail-primary' : 'mail-secondary'}" style="border: 1px solid ${ACCENT}; border-radius: 8px; mso-padding-alt: 12px 24px;">
+<a href="${link}" style="display: inline-block; padding: 12px 24px; font-family: ${FONT}; font-size: 16px; font-weight: 700; line-height: 20px; color: ${color}; text-decoration: none;" target="_blank"><span>${text}</span></a>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>`;
 }
 
 export function getMailTemplate(options: MailTemplateOptions) {
   const { title, titleLink, greeting, contentLines, actionText, actionLink, actionText2, actionLink2, actionMessage } = options;
 
   const renderTitle = titleLink
-    ? `<a href="${titleLink}" rel="noopener" style="text-decoration: underline; color: #bb9765;" target="_blank"><span style="word-break: break-word; color: #003188;"><strong>${title}</strong></span></a>`
-    : `<span style="word-break: break-word; color: #003188;"><strong>${title}</strong></span>`;
-
-  const renderContentLines = contentLines
-    .map((line) => `<p style="margin: 0; word-break: break-word;"><span style="word-break: break-word; color: #003188;">${line}</span></p>`)
-    .join('\n');
-
-  const renderActionMessage = actionMessage
-    ? `<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-7" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-bottom:10px;padding-left:40px;padding-right:40px;">
-<div style="color:#555555;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:16px;font-weight:700;line-height:150%;text-align:left;mso-line-height-alt:24px;">
-<p style="margin: 0; word-break: break-word;"><span style="word-break: break-word; color: #003188;">${actionMessage}</span></p>
-</div>
-</td>
-</tr>
-</table>`
-    : '';
-
-  function createButtonBlock(link: string, text: string) {
-    return `<table border="0" cellpadding="10" cellspacing="0" class="button_block block-8" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad">
-<div align="center" class="alignment"><a href="${link}" style="color:#000000;text-decoration:none;" target="_blank"><!--[if mso]>
-<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word"  href="${link}"  style="height:42px;width:152px;v-text-anchor:middle;" arcsize="10%" fillcolor="#bb9765">
-<v:stroke dashstyle="Solid" weight="0px" color="#bb9765"/>
-<w:anchorlock/>
-<v:textbox inset="0px,0px,0px,0px">
-<center dir="false" style="color:#000000;font-family:sans-serif;font-size:16px">
-<![endif]--><span class="button" style="background-color: #bb9765; border-bottom: 0px solid transparent; border-left: 0px solid transparent; border-radius: 4px; border-right: 0px solid transparent; border-top: 0px solid transparent; color: #000000; display: inline-block; font-family: Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif; font-size: 16px; font-weight: 700; mso-border-alt: none; padding-bottom: 5px; padding-top: 5px; padding-left: 20px; padding-right: 20px; text-align: center; width: auto; word-break: keep-all; letter-spacing: normal;"><span style="word-break: break-word; line-height: 32px;">${text}</span></span><!--[if mso]></center></v:textbox></v:roundrect><![endif]--></a></div>
-</td>
-</tr>
-</table>`;
-  }
-
-  const renderActionBlock =
-    (actionLink && actionText ? createButtonBlock(actionLink, actionText) : '') +
-    (actionLink2 && actionText2 ? createButtonBlock(actionLink2, actionText2) : '');
+    ? `<a href="${titleLink}" rel="noopener" class="mail-title" style="color: ${INK}; text-decoration: none;" target="_blank"><strong>${title}</strong></a>`
+    : `<strong>${title}</strong>`;
 
   const renderGreetingBlock = greeting
-    ? `<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-3" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-left:40px;padding-right:40px;padding-top:15px;">
-<div style="color:#000000;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:16px;font-weight:700;line-height:150%;text-align:left;mso-line-height-alt:24px;">
-<p style="margin: 0; word-break: break-word;"><span style="word-break: break-word; color: #003188;">${greeting}</span></p>
-</div>
-</td>
-</tr>
-</table>`
+    ? block('block-3', '20px 32px 0', `font-size: 16px; line-height: 1.7; color: ${INK};`, `<span class="mail-ink">${greeting}</span>`)
     : '';
 
+  const renderContentLines = contentLines.map((line) => `<p style="margin: 0 0 6px;"><span class="mail-ink">${line}</span></p>`).join('\n');
+
+  const renderActionMessage = actionMessage
+    ? block('block-7', '14px 32px 6px', `font-size: 15px; line-height: 1.7; color: ${INK_2};`, `<span class="mail-ink-2">${actionMessage}</span>`)
+    : '';
+
+  const renderActionBlock =
+    (actionLink && actionText ? button(actionLink, actionText, true) : '') +
+    (actionLink2 && actionText2 ? button(actionLink2, actionText2, false) : '');
+
+  // The name beside the crest is part of the logo, so it takes the ink colour and not the secondary grey. The crest's file has white corners,
+  // which the radius cuts off on a dark card.
   return `<!DOCTYPE html>
-<html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:v="urn:schemas-microsoft-com:vml">
+<html lang="zh-Hant-TW" xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
-<title></title>
+<title>班聯會法律與公文系統</title>
 <meta content="text/html; charset=utf-8" http-equiv="Content-Type"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/><!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch><o:AllowPNG/></o:OfficeDocumentSettings></xml><![endif]--><!--[if !mso]><!--><!--<![endif]-->
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="light dark" name="color-scheme"/>
+<meta content="light dark" name="supported-color-schemes"/>
+<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch><o:AllowPNG/></o:OfficeDocumentSettings></xml><![endif]-->
 <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-        }
-
-        a[x-apple-data-detectors] {
-            color: inherit !important;
-            text-decoration: inherit !important;
-        }
-
-        #MessageViewBody a {
-            color: inherit;
-            text-decoration: none;
-        }
-
-        p {
-            line-height: inherit
-        }
-
-        .desktop_hide,
-        .desktop_hide table {
-            mso-hide: all;
-            display: none;
-            max-height: 0px;
-            overflow: hidden;
-        }
-
-        .image_block img+div {
-            display: none;
-        }
-
-        sup,
-        sub {
-            font-size: 75%;
-            line-height: 0;
-        }
-
-        @media (max-width:660px) {
-
-            .desktop_hide table.icons-inner,
-            .social_block.desktop_hide .social-table {
-                display: inline-block !important;
-            }
-
-            .icons-inner {
-                text-align: center;
-            }
-
-            .icons-inner td {
-                margin: 0 auto;
-            }
-
-            .image_block div.fullWidth {
-                max-width: 100% !important;
-            }
-
-            .mobile_hide {
-                display: none;
-            }
-
-            .row-content {
-                width: 100% !important;
-            }
-
-            .stack .column {
-                width: 100%;
-                display: block;
-            }
-
-            .mobile_hide {
-                min-height: 0;
-                max-height: 0;
-                max-width: 0;
-                overflow: hidden;
-                font-size: 0px;
-            }
-
-            .desktop_hide,
-            .desktop_hide table {
-                display: table !important;
-                max-height: none !important;
-            }
-        }
-    </style><!--[if mso ]><style>sup, sub { font-size: 100% !important; } sup { mso-text-raise:10% } sub { mso-text-raise:-10% }</style> <![endif]-->
+  body { margin: 0; padding: 0; }
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: inherit !important; }
+  @media (max-width: 620px) {
+    .mail-outer { padding: 0 !important; }
+    .mail-card { border-radius: 0 !important; }
+    .mail-pad { padding-left: 20px !important; padding-right: 20px !important; }
+    .mail-button { width: 100% !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .mail-ground { background-color: #101113 !important; }
+    .mail-card { background-color: #1b1d20 !important; }
+    .mail-rule { border-color: #303338 !important; }
+    .mail-ink, .mail-title { color: #f1f2f4 !important; }
+    .mail-ink-2 { color: #a9b0b9 !important; }
+    .mail-link { color: #55d3a0 !important; }
+    .mail-primary { background-color: #55d3a0 !important; border-color: #55d3a0 !important; }
+    .mail-primary a { color: #06251a !important; }
+    .mail-secondary { background-color: #1b1d20 !important; border-color: #55d3a0 !important; }
+    .mail-secondary a { color: #55d3a0 !important; }
+  }
+</style>
 </head>
-<body class="body" style="background-color: #f1f4f8; margin: 0; padding: 0; -webkit-text-size-adjust: none; text-size-adjust: none;">
-<table border="0" cellpadding="0" cellspacing="0" class="nl-container" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #f1f4f8;" width="100%">
-<tbody>
+<body class="mail-ground" style="margin: 0; padding: 0; background-color: #f3f4f6; -webkit-text-size-adjust: none; text-size-adjust: none;">
+<table border="0" cellpadding="0" cellspacing="0" class="mail-ground" role="presentation" style="background-color: #f3f4f6;" width="100%">
+<tr>
+<td align="center" class="mail-outer" style="padding: 24px 12px;">
+<!--[if mso]><table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" width="600"><tr><td><![endif]-->
+<table border="0" cellpadding="0" cellspacing="0" class="mail-card" role="presentation" style="max-width: 600px; background-color: #ffffff; border-radius: 12px; text-align: left;" width="100%">
 <tr>
 <td>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tbody>
+<table border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%">
 <tr>
-<td>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; color: #000000; width: 640px; margin: 0 auto;" width="640">
-<tbody>
+<td class="mail-pad mail-rule" style="padding: 20px 32px 16px; border-bottom: 1px solid #dde0e4;">
+<table border="0" cellpadding="0" cellspacing="0" role="presentation">
 <tr>
-<td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; vertical-align: top; border-top: 0px; border-right: 0px; border-bottom: 0px; border-left: 0px;" width="100%">
-<table border="0" cellpadding="0" cellspacing="0" class="divider_block block-1 mobile_hide" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad" style="padding-left:10px;padding-right:10px;padding-top:30px;">
-<div align="center" class="alignment">
-<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="divider_inner" style="font-size: 1px; line-height: 1px; border-top: 0px solid #BBBBBB;"><span style="word-break: break-word;"> </span></td>
-</tr>
-</table>
-</div>
-</td>
+<td style="padding-right: 12px;"><img alt="建中班聯會會徽" height="40" src="${IMAGES}/_0.png" style="display: block; border: 0; border-radius: 50%; width: 40px; height: 40px;" width="40"/></td>
+<td class="mail-ink" style="font-family: ${FONT}; font-size: 15px; font-weight: 700; line-height: 1.4; color: ${INK};">臺北市立建國高級中學<br/>班聯會法律與公文系統</td>
 </tr>
 </table>
 </td>
 </tr>
-</tbody>
 </table>
-</td>
-</tr>
-</tbody>
-</table>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-2" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tbody>
+<table border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%">
 <tr>
-<td>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #ffffff; color: #000000; width: 640px; margin: 0 auto;" width="640">
-<tbody>
-<tr>
-<td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; border-bottom: 1px solid #F3F2F3; vertical-align: top; border-top: 0px; border-right: 0px; border-left: 0px;" width="100%">
-<table border="0" cellpadding="20" cellspacing="0" class="image_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad">
-<div align="center" class="alignment" style="line-height:10px">
-<div class="fullWidth" style="max-width: 544px;"><img alt="Image" height="auto" src="https://raw.githubusercontent.com/CKStudentCouncil/Legislation/refs/heads/main/mail/images/_1.png" style="display: block; height: auto; border: 0; width: 100%;" title="Image" width="544"/></div>
-</div>
-</td>
-</tr>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-3" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tbody>
-<tr>
-<td>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #ffffff; color: #000000; width: 640px; margin: 0 auto;" width="640">
-<tbody>
-<tr>
-<td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; vertical-align: top; border-top: 0px; border-right: 0px; border-bottom: 0px; border-left: 0px;" width="100%">
-<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-bottom:15px;padding-left:40px;padding-right:40px;padding-top:20px;">
-<div style="color:#555555;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:46px;font-weight:700;line-height:120%;text-align:center;mso-line-height-alt:55.199999999999996px;">
-<p style="margin: 0; word-break: break-word;"><span style="word-break: break-word; color: #003188;"><strong>${renderTitle}</strong></span></p>
-</div>
-</td>
-</tr>
-</table>
-<table border="0" cellpadding="10" cellspacing="0" class="divider_block block-2" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad">
-<div align="center" class="alignment">
-<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="divider_inner" style="font-size: 1px; line-height: 1px; border-top: 0px solid #BBBBBB;"><span style="word-break: break-word;"> </span></td>
-</tr>
-</table>
-</div>
+<td class="mail-pad" style="padding: 24px 32px 0;">
+<h1 class="mail-ink" style="margin: 0; font-family: ${FONT}; font-size: 24px; line-height: 1.35; color: ${INK}; word-break: break-word;">${renderTitle}</h1>
 </td>
 </tr>
 </table>
 ${renderGreetingBlock}
-<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-4" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-left:40px;padding-right:40px;">
-<div style="color:#555555;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:12px;line-height:150%;text-align:left;mso-line-height-alt:18px;"> </div>
-</td>
-</tr>
-</table>
-<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-left:40px;padding-right:40px;">
-<div style="color:#555555;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:16px;font-weight:700;line-height:150%;text-align:left;mso-line-height-alt:24px;">
-${renderContentLines}
-</div>
-</td>
-</tr>
-</table>
-<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-6" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-left:40px;padding-right:40px;">
-<div style="color:#555555;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:12px;line-height:150%;text-align:left;mso-line-height-alt:18px;">
-<p style="margin: 0; word-break: break-word;"> </p>
-</div>
-</td>
-</tr>
-</table>
+${block('block-5', '10px 32px 0', `font-size: 16px; line-height: 1.7; color: ${INK};`, renderContentLines)}
 ${renderActionMessage}
 ${renderActionBlock}
-<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-9" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-left:40px;padding-right:40px;padding-top:20px;">
-<div style="color:#555555;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:16px;font-weight:700;line-height:150%;text-align:left;mso-line-height-alt:24px;">
-<p style="margin: 0; word-break: break-word;"><span style="word-break: break-word; color: #003188;">臺北市立建國高級中學</span></p>
-<p style="margin: 0; word-break: break-word;"><span style="word-break: break-word; color: #003188;">班聯會法律與公文系統 敬上</span></p>
-</div>
+${block('block-9', '24px 32px 28px', `font-size: 14px; line-height: 1.6; color: ${INK_2};`, '<p class="mail-ink-2" style="margin: 0;">班聯會法律與公文系統 敬上</p>')}
 </td>
 </tr>
 </table>
-<table border="0" cellpadding="0" cellspacing="0" class="paragraph_block block-10" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; word-break: break-word;" width="100%">
-<tr>
-<td class="pad" style="padding-bottom:10px;padding-left:40px;padding-right:40px;">
-<div style="color:#555555;font-family:Trebuchet MS, Lucida Grande, Lucida Sans Unicode, Lucida Sans, Tahoma, sans-serif;font-size:12px;line-height:150%;text-align:left;mso-line-height-alt:18px;">
-<p style="margin: 0; word-break: break-word;"> </p>
-</div>
+<!--[if mso]></td></tr></table><![endif]-->
+<p class="mail-ink-2" style="margin: 16px 0 0; font-family: ${FONT}; font-size: 13px; line-height: 2.6; color: ${INK_2};">
+<a class="mail-link" href="https://law.cksc.tw" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">law.cksc.tw</a>
+<a class="mail-link" href="https://www.facebook.com/%E5%BB%BA%E4%B8%AD%E7%8F%AD%E8%81%AF%E6%9C%83%E7%AB%8B%E6%B3%95%E9%83%A8%E9%96%80%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83-296993321019463" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">Facebook</a>
+<a class="mail-link" href="https://www.instagram.com/cksc.rep?utm_source=mail" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">Instagram</a>
+<a class="mail-link" href="https://sites.google.com/gl.ck.tp.edu.tw/cksc/%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">班代大會網站</a>
+</p>
 </td>
 </tr>
 </table>
-</td>
-</tr>
-</tbody>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-4" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tbody>
-<tr>
-<td>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #ffffff; color: #000000; width: 640px; margin: 0 auto;" width="640">
-<tbody>
-<tr>
-<td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; border-top: 1px solid #E5EAF3; vertical-align: top; border-right: 0px; border-bottom: 0px; border-left: 0px;" width="100%">
-<table border="0" cellpadding="0" cellspacing="0" class="image_block block-1" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad" style="padding-bottom:15px;padding-left:20px;padding-right:20px;padding-top:20px;width:100%;">
-<div align="center" class="alignment" style="line-height:10px">
-<div style="max-width: 96px;"><img alt="Image" height="auto" src="https://raw.githubusercontent.com/CKStudentCouncil/Legislation/refs/heads/main/mail/images/_0.png" style="display: block; height: auto; border: 0; width: 100%;" title="Image" width="96"/></div>
-</div>
-</td>
-</tr>
-</table>
-<table border="0" cellpadding="10" cellspacing="0" class="social_block block-2" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad">
-<div align="center" class="alignment">
-<table border="0" cellpadding="0" cellspacing="0" class="social-table" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; display: inline-block;" width="138px">
-<tr>
-<td style="padding:0 7px 0 7px;"><a href="https://www.facebook.com/%E5%BB%BA%E4%B8%AD%E7%8F%AD%E8%81%AF%E6%9C%83%E7%AB%8B%E6%B3%95%E9%83%A8%E9%96%80%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83-296993321019463" target="_blank"><img alt="Facebook" height="auto" src="https://raw.githubusercontent.com/CKStudentCouncil/Legislation/refs/heads/main/mail/images/facebook2x.png" style="display: block; height: auto; border: 0;" title="Facebook" width="32"/></a></td>
-<td style="padding:0 7px 0 7px;"><a href="https://www.instagram.com/cksc.rep?utm_source=mail" target="_blank"><img alt="Instagram" height="auto" src="https://raw.githubusercontent.com/CKStudentCouncil/Legislation/refs/heads/main/mail/images/instagram2x.png" style="display: block; height: auto; border: 0;" title="Instagram" width="32"/></a></td>
-<td style="padding:0 7px 0 7px;"><a href="https://sites.google.com/gl.ck.tp.edu.tw/cksc/%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83" target="_blank"><img alt="Web Site" height="auto" src="https://raw.githubusercontent.com/CKStudentCouncil/Legislation/refs/heads/main/mail/images/website2x.png" style="display: block; height: auto; border: 0;" title="Web Site" width="32"/></a></td>
-</tr>
-</table>
-</div>
-</td>
-</tr>
-</table>
-<table border="0" cellpadding="0" cellspacing="0" class="divider_block block-3" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad" style="padding-left:10px;padding-right:10px;padding-top:40px;">
-<div align="center" class="alignment">
-<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="divider_inner" style="font-size: 1px; line-height: 1px; border-top: 0px solid #BBBBBB;"><span style="word-break: break-word;"> </span></td>
-</tr>
-</table>
-</div>
-</td>
-</tr>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-5" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tbody>
-<tr>
-<td>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row-content stack" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; color: #000000; width: 640px; margin: 0 auto;" width="640">
-<tbody>
-<tr>
-<td class="column column-1" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; font-weight: 400; text-align: left; vertical-align: top; border-top: 0px; border-right: 0px; border-bottom: 0px; border-left: 0px;" width="100%">
-<table border="0" cellpadding="0" cellspacing="0" class="divider_block block-1 mobile_hide" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="pad" style="padding-left:10px;padding-right:10px;padding-top:30px;">
-<div align="center" class="alignment">
-<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt;" width="100%">
-<tr>
-<td class="divider_inner" style="font-size: 1px; line-height: 1px; border-top: 0px solid #BBBBBB;"><span style="word-break: break-word;"> </span></td>
-</tr>
-</table>
-</div>
-</td>
-</tr>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-<table align="center" border="0" cellpadding="0" cellspacing="0" class="row row-6" role="presentation" style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #ffffff;" width="100%">
-<tbody>
-<tr>
-<td>
-</td>
-</tr>
-</table>
-</td>
-</tr>
-</tbody>
-</table>
-</td>
-</tr>
-</tbody>
-</table><!-- End -->
 </body>
 </html>`;
 }

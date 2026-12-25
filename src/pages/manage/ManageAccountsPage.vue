@@ -7,13 +7,15 @@
         <q-route-tab label="郵寄清單" to="/manage/accounts/mailing_list" />
       </q-tabs>
     </header>
+    <SignInPrompt v-if="currentReader === null" />
     <q-table
+      v-else
       :columns="columns"
       :filter="filter"
       :loading="loading"
       :rows="Object.values(accounts)"
       bordered
-      class="surface"
+      class="surface stacked-on-phones"
       flat
       color="primary"
       row-key="email"
@@ -48,41 +50,42 @@
       </template>
     </q-table>
   </q-page>
-  <q-dialog v-model="dialog">
-    <q-card class="dialog-md">
-      <q-card-section>
-        <h6 class="q-ma-none">編輯帳號</h6>
-      </q-card-section>
-      <q-card-section>
-        <q-input v-model="targetUser.name" :disable="action == 'edit'" :readonly="action == 'edit'" label="姓名" />
-        <q-input
-          ref="emailRef"
-          v-model="targetUser.email"
-          :disable="action == 'edit'"
-          :readonly="action == 'edit'"
-          :rules="['email']"
-          error-message="請輸入有效的電子郵件地址"
-          label="Email"
-        />
-        <RoleSelect v-model="targetUser.roles" />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="action = ''" />
-        <q-btn color="primary" flat label="儲存" @click="submit()" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+  <FormDialog
+    :model-value="dialog"
+    :submit-label="action === 'edit' ? '儲存' : '建立帳號'"
+    :title="action === 'edit' ? '編輯帳號' : '新增帳號'"
+    @cancel="action = ''"
+    @submit="submit()"
+  >
+    <div class="form-group">
+      <q-input v-model="targetUser.name" :disable="action == 'edit'" :readonly="action == 'edit'" label="姓名" outlined />
+      <q-input
+        ref="emailRef"
+        v-model="targetUser.email"
+        :disable="action == 'edit'"
+        :readonly="action == 'edit'"
+        :rules="['email']"
+        error-message="請輸入有效的電子郵件地址"
+        label="電子郵件"
+        outlined
+        type="email"
+      />
+      <RoleSelect v-model="targetUser.roles" />
+    </div>
+  </FormDialog>
 </template>
 
 <script lang="ts" setup>
 import { matAdd, matDelete, matEdit, matSearch } from '@quasar/extras/material-icons';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import type { User } from 'src/ts/models.ts';
 import { DocumentSpecificIdentity } from 'src/ts/models.ts';
-import { getAllUsers } from 'src/ts/auth.ts';
+import { currentReader, getAllUsers } from 'src/ts/auth.ts';
 import { useFunctionAsync } from 'boot/vuefire.ts';
 import type { QTableColumn } from 'quasar';
-import { Dialog } from 'quasar';
+import { confirmAction } from 'src/ts/confirm.ts';
+import FormDialog from 'components/FormDialog.vue';
+import SignInPrompt from 'components/SignInPrompt.vue';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainFunctionError } from 'src/ts/firebase-errors.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
@@ -91,7 +94,7 @@ import RoleSelect from 'components/RoleSelect.vue';
 const columns = [
   { name: 'name', label: '姓名', field: 'name', sortable: true, align: 'left' },
   { name: 'roles', label: '身分', field: 'roles', sortable: true, align: 'left' },
-  { name: 'email', label: 'Email', field: 'email', sortable: true, align: 'left' },
+  { name: 'email', label: '電子郵件', field: 'email', sortable: true, align: 'left' },
 ] as QTableColumn[];
 const loading = ref(true);
 const action = ref('');
@@ -111,9 +114,9 @@ async function load() {
       accounts.push(acc);
     }
   } catch (e) {
-    // Called unawaited from setup, so a rejection here used to escape as an unhandled one
-    // (LEGISLATION-D) and leave the table spinning. A signed-out visitor or one without the
-    // account-manager role is told so rather than reported.
+    // Nothing awaits this, so a rejection here would escape as an unhandled one
+    // (LEGISLATION-D) and leave the table spinning. A visitor without the account-manager
+    // role is told so rather than reported.
     const { message, report } = explainFunctionError(e, '無法載入帳號列表');
     notifyError(message, e, { report });
   } finally {
@@ -164,12 +167,7 @@ async function submit() {
 }
 
 function del(row: any) {
-  Dialog.create({
-    title: '刪除帳號',
-    message: '確定要刪除此帳號嗎？',
-    cancel: true,
-    persistent: true,
-  }).onOk(async () => {
+  confirmAction({ title: '刪除帳號', message: `確定要刪除 ${row.email} 的帳號嗎？刪除後無法復原。`, ok: '刪除帳號', danger: true }, async () => {
     const deleted = await withLoading(
       async () => {
         const deleteUserFn = await useFunctionAsync('deleteUser');
@@ -184,5 +182,13 @@ function del(row: any) {
   });
 }
 
-void load();
+// Once it is known who is asking, and again when that changes: signing in on this page fills the table.
+watch(
+  currentReader,
+  (reader) => {
+    if (reader) void load();
+    else accounts.length = 0;
+  },
+  { immediate: true },
+);
 </script>

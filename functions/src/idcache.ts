@@ -10,6 +10,7 @@ import type { Writable } from 'stream';
 import { createGzip } from 'zlib';
 import * as logger from 'firebase-functions/logger';
 import { isPublicDocument } from './access';
+import { IN_EMULATOR } from './emulator';
 import { db } from './firebase';
 import { meaningfulChange, recordHistory } from './history';
 import { onlyJudicialShareChanged } from './judicial-share';
@@ -80,6 +81,7 @@ export function writeSitemap(output: Writable, entries: SitemapItemLoose[]): Pro
 // Notify IndexNow of a newly-published/updated public URL. Failures are swallowed so a
 // flaky ping never blocks the cache write that triggered it.
 function pingIndexNow(path: string): Promise<void> {
+  if (IN_EMULATOR) return Promise.resolve();
   return new Promise((resolve) => {
     const body = JSON.stringify({
       host: INDEXNOW_HOST,

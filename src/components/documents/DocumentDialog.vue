@@ -1,123 +1,149 @@
 <template>
-  <q-dialog :model-value="action != null" persistent>
-    <q-card class="dialog-md">
-      <q-card-section>
-        <h6 class="q-ma-none">{{ action == 'edit' ? '編輯' : '新建' }}公文</h6>
-      </q-card-section>
-      <q-card-section>
-        <q-select v-model="parentValue.type" :disable="action == 'edit'" :option-label="(o) => o.translation" :options="types" label="公文類別" />
-        <q-input v-model="parentValue.subject" :label="isMeetingNotice || isMeetingRecord ? '會議名稱' : '主旨'" />
-        <!-- The number is part of the document's Firestore key, so on an existing document it can only be changed by renaming (編輯公文字號), not here. -->
-        <q-input
-          v-if="parentValue.type.firebase.startsWith('JudicialCommittee')"
-          v-model="parentValue.idNumber"
-          :disable="action == 'edit'"
-          :hint="action == 'edit' ? '如需更改編號，請使用「編輯公文字號」' : undefined"
-          label="編號 (數字部分如：三 或 3)"
-        />
+  <FormDialog
+    :model-value="action != null"
+    :submit-disable="isJudicial && prosecutionError !== null"
+    :submit-label="action == 'edit' ? '儲存' : '建立公文'"
+    :title="action == 'edit' ? '編輯公文資訊' : '新建公文'"
+    @cancel="$emit('canceled')"
+    @submit="submit"
+  >
+    <fieldset class="form-group">
+      <legend>基本資料</legend>
+      <q-select
+        v-model="parentValue.type"
+        :disable="action == 'edit'"
+        :option-label="(o) => o.translation"
+        :options="types"
+        label="公文類別"
+        outlined
+      />
+      <q-input v-model="parentValue.subject" :label="isMeetingNotice || isMeetingRecord ? '會議名稱' : '主旨'" autogrow outlined />
+      <!-- The number is part of the document's Firestore key, so on an existing document it can only be changed by renaming (編輯公文字號), not here. -->
+      <q-input
+        v-if="parentValue.type.firebase.startsWith('JudicialCommittee')"
+        v-model="parentValue.idNumber"
+        :disable="action == 'edit'"
+        :hint="action == 'edit' ? '如需更改編號，請使用「編輯公文字號」' : undefined"
+        label="編號（數字部分，如：三 或 3）"
+        outlined
+      />
+      <q-input
+        v-if="isJudicial"
+        :error="prosecutionError !== null"
+        :error-message="prosecutionError ?? undefined"
+        :model-value="prosecutionText"
+        label="一審案號、啟字或上字公文字號或連結"
+        outlined
+        @update:model-value="updateProsecutionId"
+      />
+    </fieldset>
+
+    <fieldset class="form-group">
+      <legend>{{ isMeetingRecord ? '主席與紀錄' : '發文' }}</legend>
+      <div class="field-row">
         <q-select
           v-model="parentValue.fromSpecific"
           :label="isMeetingRecord ? '會議主席' : '發文者'"
           :option-label="(o) => o.translation"
           :options="Object.values(DocumentSpecificIdentity.VALUES)"
+          outlined
         />
         <q-input
           v-if="isOrder || isAnnouncement || isMeetingRecord || isMeetingNotice"
           v-model="parentValue.fromName"
           :label="isMeetingRecord || isMeetingNotice ? '會議主席姓名' : '發文者姓名'"
+          outlined
         />
-        <div v-if="isMeetingRecord">
-          <q-select
-            v-model="parentValue.secretarySpecific"
-            :option-label="(o) => o.translation"
-            :options="Object.values(DocumentSpecificIdentity.VALUES)"
-            label="會議紀錄"
-          />
-          <q-input v-model="parentValue.secretaryName" label="會議紀錄姓名" />
-        </div>
-        <div v-if="isMeetingRecord || isMeetingNotice">
-          <div>會議時間</div>
-          <div class="row q-gutter-sm">
-            <q-date :model-value="meetingDate" class="col" mask="YYYY-MM-DD" @update:model-value="updateMeetingDate" />
-            <q-time :model-value="meetingTime" class="col" format24h mask="HH:mm" @update:model-value="updateMeetingTime" />
-          </div>
-          <q-input v-model="parentValue.location" label="會議地點" />
-        </div>
+      </div>
+      <div v-if="isMeetingRecord" class="field-row">
         <q-select
-          v-if="!hideAudience"
-          v-model="parentValue.toSpecific"
-          :label="`${isMeetingNotice ? '出席人' : '受文者'} (可多選)`"
+          v-model="parentValue.secretarySpecific"
           :option-label="(o) => o.translation"
           :options="Object.values(DocumentSpecificIdentity.VALUES)"
-          multiple
-          use-chips
+          label="會議紀錄"
+          outlined
         />
-        <div v-if="parentValue.toSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase) && !hideAudience">
-          <div class="q-mt-sm q-mb-sm">其他{{ isMeetingNotice ? '出席人' : '受文者' }}</div>
-          <ListEditor v-model="parentValue.toOther" />
-        </div>
+        <q-input v-model="parentValue.secretaryName" label="會議紀錄姓名" outlined />
+      </div>
+    </fieldset>
+
+    <fieldset v-if="isMeetingRecord || isMeetingNotice" class="form-group">
+      <legend>會議</legend>
+      <div class="field-row">
+        <q-input :model-value="meetingDate" label="會議日期" outlined stack-label type="date" @update:model-value="updateMeetingDate" />
+        <q-input :model-value="meetingTime" label="會議時間" outlined stack-label type="time" @update:model-value="updateMeetingTime" />
+      </div>
+      <q-input v-model="parentValue.location" label="會議地點" outlined />
+    </fieldset>
+
+    <fieldset v-if="!hideAudience" class="form-group">
+      <legend>{{ isMeetingNotice ? '出席與列席' : '受文' }}</legend>
+      <q-select
+        v-model="parentValue.toSpecific"
+        :label="`${isMeetingNotice ? '出席人' : '受文者'}（可多選）`"
+        :option-label="(o) => o.translation"
+        :options="Object.values(DocumentSpecificIdentity.VALUES)"
+        multiple
+        outlined
+        use-chips
+      />
+      <ListEditor
+        v-if="parentValue.toSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase)"
+        v-model="parentValue.toOther"
+        :item-label="`其他${isMeetingNotice ? '出席人' : '受文者'}`"
+      />
+      <q-select
+        v-model="parentValue.ccSpecific"
+        :label="`${isMeetingNotice ? '列席人' : '副本受文者'}（可多選）`"
+        :option-label="(o) => o.translation"
+        :options="Object.values(DocumentSpecificIdentity.VALUES)"
+        multiple
+        outlined
+        use-chips
+      />
+      <ListEditor
+        v-if="parentValue.ccSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase)"
+        v-model="parentValue.ccOther"
+        :item-label="`其他${isMeetingNotice ? '列席人' : '副本受文者'}`"
+      />
+    </fieldset>
+
+    <fieldset v-if="!hideAudience" class="form-group">
+      <legend>保密</legend>
+      <q-select
+        v-model="parentValue.confidentiality"
+        :option-label="(o) => o.translation"
+        :options="Object.values(DocumentConfidentiality.VALUES)"
+        label="密等"
+        outlined
+      />
+      <template v-if="parentValue.confidentiality?.firebase === DocumentConfidentiality.Confidential.firebase">
         <q-select
-          v-if="!hideAudience"
-          v-model="parentValue.ccSpecific"
-          :label="`${isMeetingNotice ? '列席人' : '副本受文者'} (可多選)`"
+          v-model="parentValue.viewers"
           :option-label="(o) => o.translation"
           :options="Object.values(DocumentSpecificIdentity.VALUES)"
+          hint="留空代表僅特定幹部可見"
+          label="指定閱覽人（可多選）"
           multiple
+          outlined
           use-chips
         />
-        <div v-if="parentValue.ccSpecific.map((s) => s.firebase).includes(DocumentSpecificIdentity.Other.firebase) && !hideAudience">
-          <div class="q-mt-sm q-mb-sm">其他{{ isMeetingNotice ? '列席人' : '副本受文者' }}</div>
-          <ListEditor v-model="parentValue.ccOther" />
+        <q-toggle :model-value="hasDeclassifyAt" label="設定解密時間" @update:model-value="updateHasDeclassifyAt" />
+        <div v-if="hasDeclassifyAt" class="field-row">
+          <q-input :model-value="declassifyDate" label="解密日期" outlined stack-label type="date" @update:model-value="updateDeclassifyDate" />
+          <q-input :model-value="declassifyTime" label="解密時間" outlined stack-label type="time" @update:model-value="updateDeclassifyTime" />
         </div>
-        <q-select
-          v-if="!hideAudience"
-          v-model="parentValue.confidentiality"
-          :option-label="(o) => o.translation"
-          :options="Object.values(DocumentConfidentiality.VALUES)"
-          label="密等"
-        />
-        <div
-          v-if="
-            parentValue.confidentiality &&
-            parentValue.confidentiality.firebase === DocumentConfidentiality.Confidential.firebase &&
-            !hideAudience
-          "
-        >
-          <q-select
-            v-model="parentValue.viewers"
-            label="指定閱覽人 (可多選，留空代表僅特定幹部可見)"
-            :option-label="(o) => o.translation"
-            :options="Object.values(DocumentSpecificIdentity.VALUES)"
-            multiple
-            use-chips
-          />
-          <q-toggle :model-value="hasDeclassifyAt" @update:model-value="updateHasDeclassifyAt" label="設定解密時間" />
-          <div v-if="hasDeclassifyAt" class="row q-gutter-sm">
-            <q-date :model-value="declassifyDate" class="col" mask="YYYY-MM-DD" @update:model-value="updateDeclassifyDate" />
-            <q-time :model-value="declassifyTime" class="col" format24h mask="HH:mm" @update:model-value="updateDeclassifyTime" />
-          </div>
-        </div>
-        <q-input
-          v-if="isJudicial"
-          :error="prosecutionError !== null"
-          :error-message="prosecutionError ?? undefined"
-          :model-value="prosecutionText"
-          label="一審案號、啟字或上字公文字號或連結"
-          @update:model-value="updateProsecutionId"
-        />
-        <template v-if="offerShare">
-          <q-checkbox v-model="shareWithJudicialCommittee" label="提供評議委員會共編權限" />
-          <div class="text-caption text-grey-7">
-            僅限持有「評議委員會」身分的帳號，主任委員、副主任委員、評議委員等身分不在內。未發布的草稿不會列在對方的公文管理清單，請將網址告知對方。
-          </div>
-        </template>
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="$emit('canceled')" />
-        <q-btn color="primary" :disable="isJudicial && prosecutionError !== null" label="確定" unelevated @click="submit" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+      </template>
+    </fieldset>
+
+    <fieldset v-if="offerShare" class="form-group">
+      <legend>共同編輯</legend>
+      <q-checkbox v-model="shareWithJudicialCommittee" label="提供評議委員會共編權限" />
+      <p class="field-note">
+        僅限持有「評議委員會」身分的帳號，主任委員、副主任委員、評議委員等身分不在內。未發布的草稿不會列在對方的公文管理清單，請將網址告知對方。
+      </p>
+    </fieldset>
+  </FormDialog>
 </template>
 
 <script lang="ts" setup>
@@ -126,6 +152,7 @@ import * as models from 'src/ts/models.ts';
 import { DocumentConfidentiality, DocumentGeneralIdentity, DocumentSpecificIdentity, DocumentType } from 'src/ts/models.ts';
 import { canNameDocument, isLawsuitKey } from 'src/ts/shared-utils.ts';
 import ListEditor from 'components/ListEditor.vue';
+import FormDialog from 'components/FormDialog.vue';
 import { withJudicialShare } from 'src/ts/judicial-share.ts';
 import { date } from 'quasar';
 
@@ -160,36 +187,40 @@ const types = computed(() =>
 
 // Orders, announcements, meeting records and the judicial committee's documents are addressed to no one in particular and are not kept
 // confidential, so neither the recipients nor the confidentiality are asked for.
+// The dialog is mounted before the page has its document, so the type may not be there yet.
 const hideAudience = computed(
-  () => isOrder.value || isAnnouncement.value || parentValue.value.type.firebase.startsWith('JudicialCommittee') || isMeetingRecord.value,
+  () => isOrder.value || isAnnouncement.value || parentValue.value.type?.firebase.startsWith('JudicialCommittee') || isMeetingRecord.value,
 );
-const isMeetingNotice = computed(() => parentValue.value.type.firebase == DocumentType.MeetingNotice.firebase);
-const isMeetingRecord = computed(() => parentValue.value.type.firebase == DocumentType.Record.firebase);
-const isOrder = computed(() => parentValue.value.type.firebase == DocumentType.Order.firebase);
-const isAnnouncement = computed(() => parentValue.value.type.firebase == DocumentType.Announcement.firebase);
-const isJudicial = computed(() => parentValue.value.type.judicialCommitteeOnly);
-// A date field edited through a separate date picker and time picker: the text each shows, and what to do when either is changed. The Date is
-// changed in place (a new one is stored first only when there was none), exactly as it always was.
-//TODO: fix/why doesn't the date selector update while the data does?
+const isMeetingNotice = computed(() => parentValue.value.type?.firebase == DocumentType.MeetingNotice.firebase);
+const isMeetingRecord = computed(() => parentValue.value.type?.firebase == DocumentType.Record.firebase);
+const isOrder = computed(() => parentValue.value.type?.firebase == DocumentType.Order.firebase);
+const isAnnouncement = computed(() => parentValue.value.type?.firebase == DocumentType.Announcement.firebase);
+const isJudicial = computed(() => !!parentValue.value.type?.judicialCommitteeOnly);
+// A date field edited through a date field and a time field: the text each shows, and what to do when either is changed. A new Date is stored
+// each time, since a Date changed in place is not seen by Vue and the fields would go on showing the old one. A field left half-filled reports
+// an empty string, which changes nothing.
 function dateTimeField(field: 'meetingTime' | 'declassifyAt') {
   const dateText = computed(() => date.formatDate(parentValue.value[field] ?? new Date(), 'YYYY-MM-DD'));
   const timeText = computed(() => date.formatDate(parentValue.value[field] ?? new Date(), 'HH:mm'));
 
-  function updateDate(dt: string) {
-    const d = dt.split('-');
-    if (parentValue.value[field] == null || d.length < 3) {
-      parentValue.value[field] = new Date();
-    }
-    parentValue.value[field]?.setFullYear(parseInt(d[0]!), parseInt(d[1]!) - 1, parseInt(d[2]!));
+  function updateDate(value: string | number | null) {
+    const [year, month, day] = String(value ?? '')
+      .split('-')
+      .map(Number);
+    if (!year || !month || !day) return;
+    const next = new Date(parentValue.value[field] ?? new Date());
+    next.setFullYear(year, month - 1, day);
+    parentValue.value[field] = next;
   }
 
-  function updateTime(tm: string | null) {
-    if (tm == null) return;
-    const t = tm.split(':');
-    if (parentValue.value[field] == null || t.length < 2) {
-      parentValue.value[field] = new Date();
-    }
-    parentValue.value[field]?.setHours(parseInt(t[0]!), parseInt(t[1]!), 0);
+  function updateTime(value: string | number | null) {
+    const [hours, minutes] = String(value ?? '')
+      .split(':')
+      .map(Number);
+    if (hours === undefined || minutes === undefined || !String(value ?? '')) return;
+    const next = new Date(parentValue.value[field] ?? new Date());
+    next.setHours(hours, minutes, 0);
+    parentValue.value[field] = next;
   }
 
   return { dateText, timeText, updateDate, updateTime };

@@ -1,125 +1,85 @@
 <template>
-  <q-dialog v-model="dialogModel" persistent>
-    <q-card style="min-width: min(680px, 95vw)">
-      <q-card-section>
-        <div class="text-h5 q-ma-none">管理協作者</div>
-        <div class="text-caption text-grey-7">
-          以電子郵件或角色授予存取權限。權限由低至高：檢視者（可閱覽）→ 編輯者（可編輯內容與資訊）→ 管理者（可編輯並管理協作者）。
+  <FormDialog
+    v-model="dialogModel"
+    description="權限由低到高：檢視者可閱覽，編輯者可編輯內容與資訊，管理者還能管理協作者。按「儲存」後才會生效。"
+    title="管理協作者"
+    @submit="save"
+  >
+    <fieldset class="form-group">
+      <legend>新增協作者</legend>
+      <q-btn-toggle
+        v-model="addKind"
+        :options="[
+          { label: '電子郵件', value: 'email' },
+          { label: '角色', value: 'role' },
+        ]"
+        aria-label="用什麼新增"
+        class="segmented self-start"
+        no-caps
+        unelevated
+        @update:model-value="(kind) => trackChoice('manage_collaborator_kind', kind)"
+      />
+      <div class="field-row">
+        <q-input v-if="addKind === 'email'" v-model="addEmail" label="電子郵件" outlined type="email" @keyup.enter="addGrantee" />
+        <q-select v-else v-model="addRole" :option-label="(o) => o.translation" :options="roleOptions" label="角色" outlined />
+        <q-select v-model="addTier" :options="tierOptions" class="collaborators__tier" emit-value label="權限" map-options outlined />
+      </div>
+      <q-checkbox v-if="addKind === 'email'" v-model="addNotify" label="寄通知信給對方（系統制式內容）" />
+      <q-btn
+        :disable="checking || (addKind === 'email' ? !addEmail.trim() : !addRole)"
+        :icon="matAdd"
+        :loading="checking"
+        class="btn-tinted self-start"
+        label="加入名單"
+        no-caps
+        unelevated
+        @click="addGrantee"
+      />
+    </fieldset>
+
+    <fieldset class="form-group">
+      <legend>目前的協作者</legend>
+      <p v-if="grantees.length === 0" class="field-note">尚無協作者。</p>
+      <ul v-else class="surface rows collaborators">
+        <li v-for="(g, i) in grantees" :key="g.kind + ':' + g.value">
+          <q-avatar v-if="g.kind === 'email' && userInfo[g.value]?.photoURL" size="32px">
+            <img :src="userInfo[g.value]?.photoURL || undefined" alt="" referrerpolicy="no-referrer" />
+          </q-avatar>
+          <q-icon v-else :name="granteeIcon(g)" class="text-label-2" size="32px" />
+          <span class="collaborators__who">
+            <b>{{ granteeLabel(g) }}</b>
+            <small>{{ granteeCaption(g) }}<template v-if="g.isNew && g.kind === 'email' && g.notify">，儲存後寄通知</template></small>
+          </span>
+          <q-select
+            v-model="g.tier"
+            :aria-label="`${granteeLabel(g)}的權限`"
+            :options="tierOptions"
+            borderless
+            dense
+            emit-value
+            map-options
+            options-dense
+          />
+          <q-btn :aria-label="`移除${granteeLabel(g)}`" :icon="matClose" dense flat round @click="remove(i)" />
+        </li>
+      </ul>
+    </fieldset>
+
+    <fieldset v-if="isOwner" class="form-group">
+      <q-expansion-item class="surface" header-class="text-negative" label="轉移所有權">
+        <div class="form-group q-pa-md">
+          <p class="field-note">把擁有者換成另一個人，您會改列為管理者。上面名單的變更也會一併儲存。</p>
+          <q-input v-model="transferEmail" label="新擁有者的電子郵件" outlined type="email" />
+          <q-btn :disable="!transferEmail.trim()" class="self-start" color="negative" label="轉移所有權" no-caps outline @click="confirmTransfer" />
         </div>
-      </q-card-section>
-
-      <q-card-section style="max-height: 70vh; overflow-y: auto">
-        <!-- Add a grantee: choose ONE of email / role, a tier, and (for email) whether to notify -->
-        <div class="text-subtitle1">新增協作者</div>
-        <div class="row q-col-gutter-sm items-center">
-          <div class="col-12 col-sm-auto">
-            <q-btn-toggle
-              v-model="addKind"
-              dense
-              no-caps
-              :options="[
-                { label: '電子郵件', value: 'email' },
-                { label: '角色', value: 'role' },
-              ]"
-              toggle-color="primary"
-            />
-          </div>
-          <div class="col-12 col-sm">
-            <q-input
-              v-if="addKind === 'email'"
-              v-model="addEmail"
-              dense
-              label="電子郵件"
-              type="email"
-              @keyup.enter="addGrantee"
-            />
-            <q-select v-else v-model="addRole" dense label="角色" :option-label="(o) => o.translation" :options="roleOptions" />
-          </div>
-          <div class="col-12 col-sm-auto">
-            <q-select v-model="addTier" dense emit-value label="權限" map-options :options="tierOptions" style="min-width: 110px" />
-          </div>
-          <div class="col-12 col-sm-auto">
-            <q-btn
-              color="primary"
-              dense
-              :icon="matAdd"
-              label="新增"
-              no-caps
-              :disable="checking || (addKind === 'email' ? !addEmail.trim() : !addRole)"
-              :loading="checking"
-              @click="addGrantee"
-            />
-          </div>
-        </div>
-        <q-checkbox
-          v-if="addKind === 'email'"
-          v-model="addNotify"
-          class="q-mt-xs"
-          dense
-          label="新增後寄送電子郵件通知給對方（系統制式通知，不含自訂訊息）"
-        />
-
-        <q-separator class="q-my-md" />
-
-        <!-- Unified grantee list: one row per user, role chosen via the inline dropdown -->
-        <div class="text-subtitle1">目前的協作者</div>
-        <div v-if="grantees.length === 0" class="text-grey-7 q-pa-sm">尚無協作者。</div>
-        <q-list v-else bordered class="rounded-borders" separator>
-          <q-item v-for="(g, i) in grantees" :key="g.kind + ':' + g.value">
-            <q-item-section avatar>
-              <q-avatar v-if="g.kind === 'email' && userInfo[g.value]?.photoURL" size="36px">
-                <img :src="userInfo[g.value]?.photoURL || undefined" alt="" referrerpolicy="no-referrer" />
-              </q-avatar>
-              <q-icon v-else :name="granteeIcon(g)" size="28px" />
-            </q-item-section>
-            <q-item-section>
-              <q-item-label>{{ granteeLabel(g) }}</q-item-label>
-              <q-item-label caption>
-                {{ granteeCaption(g)
-                }}<span v-if="g.isNew && g.kind === 'email' && g.notify"> · 儲存後將寄送通知</span>
-              </q-item-label>
-            </q-item-section>
-            <q-item-section side style="min-width: 120px">
-              <q-select v-model="g.tier" borderless dense emit-value map-options :options="tierOptions" options-dense />
-            </q-item-section>
-            <q-item-section side>
-              <q-btn :icon="matDelete" aria-label="移除這位協作者" color="negative" dense flat round @click="remove(i)" />
-            </q-item-section>
-          </q-item>
-        </q-list>
-
-        <template v-if="isOwner">
-          <q-separator class="q-my-md" />
-          <div class="text-subtitle1 text-negative">轉移所有權</div>
-          <div class="text-caption text-grey-7 q-mb-xs">將擁有者變更為其他人。原擁有者會被加入管理者以保留權限。</div>
-          <div class="row q-gutter-sm items-center">
-            <q-input v-model="transferEmail" class="col" dense label="新擁有者電子郵件" type="email" />
-            <q-btn color="negative" :disable="!transferEmail" label="轉移" @click="confirmTransfer = true" />
-          </div>
-        </template>
-      </q-card-section>
-
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="dialogModel = false" />
-        <q-btn color="primary" label="儲存" unelevated @click="save" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-
-  <q-dialog v-model="confirmTransfer">
-    <q-card>
-      <q-card-section>確認將所有權轉移給 {{ transferEmail }}？此操作無法復原。</q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="confirmTransfer = false" />
-        <q-btn color="negative" flat label="確認轉移" @click="transferOwnership" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+      </q-expansion-item>
+    </fieldset>
+  </FormDialog>
 </template>
 
 <script lang="ts" setup>
 import { icon } from 'src/ts/icons.ts';
-import { matAccountCircle, matAdd, matBadge, matDelete } from '@quasar/extras/material-icons';
+import { matAccountCircle, matAdd, matBadge, matClose } from '@quasar/extras/material-icons';
 import { computed, ref, watch } from 'vue';
 import { doc as firestoreDoc, updateDoc } from 'firebase/firestore';
 import { documentsCollection } from 'src/ts/model-converters.ts';
@@ -131,6 +91,9 @@ import { explainFunctionError } from 'src/ts/firebase-errors.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
 import { useFunctionAsync } from 'src/boot/vuefire.ts';
 import { Loading } from 'quasar';
+import { confirmAction } from 'src/ts/confirm.ts';
+import { trackChoice } from 'src/ts/analytics.ts';
+import FormDialog from 'components/FormDialog.vue';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -178,7 +141,6 @@ const addEmail = ref('');
 const addTier = ref<Tier>('viewer');
 const addNotify = ref(true);
 const transferEmail = ref('');
-const confirmTransfer = ref(false);
 // email → Firebase Auth account info (existence + avatar), fetched via the lookupUsersByEmail
 // Cloud Function. `checking` gates the add button while a lookup is in flight.
 const userInfo = ref<Record<string, UserInfo>>({});
@@ -335,9 +297,7 @@ async function save() {
 
   // Send opt-in notifications only for newly-added email grantees that requested one. A failure here
   // must not undo the (already-saved) permission change — surface it but still report success.
-  const toNotify = [
-    ...new Set(grantees.value.filter((g) => g.kind === 'email' && g.isNew && g.notify).map((g) => g.value)),
-  ];
+  const toNotify = [...new Set(grantees.value.filter((g) => g.kind === 'email' && g.isNew && g.notify).map((g) => g.value))];
   if (toNotify.length > 0) {
     try {
       const fn = await useFunctionAsync('notifyDocumentAccess');
@@ -357,6 +317,13 @@ async function save() {
   dialogModel.value = false;
 }
 
+function confirmTransfer() {
+  confirmAction(
+    { title: '轉移所有權', message: `把這份公文的所有權轉移給 ${transferEmail.value.trim()}？這個動作無法復原。`, ok: '轉移所有權', danger: true },
+    () => void transferOwnership(),
+  );
+}
+
 async function transferOwnership() {
   const newOwner = transferEmail.value.trim().toLowerCase();
   if (!newOwner) return;
@@ -370,7 +337,6 @@ async function transferOwnership() {
   }
   if (!exists) {
     notifyError('此電子郵件尚未註冊帳號，無法轉移所有權');
-    confirmTransfer.value = false;
     return;
   }
   const oldOwner = props.doc.authorEmail;
@@ -392,7 +358,40 @@ async function transferOwnership() {
   );
   if (!transferred) return;
   notifySuccess('已轉移所有權');
-  confirmTransfer.value = false;
   dialogModel.value = false;
 }
 </script>
+
+<style lang="scss">
+.collaborators {
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 6px 12px;
+  }
+
+  &__who {
+    flex: 1;
+    min-width: 0;
+
+    b,
+    small {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+
+    b {
+      font-weight: 600;
+    }
+
+    small {
+      color: var(--label-2);
+    }
+  }
+
+  &__tier {
+    flex: 0 1 130px !important;
+  }
+}
+</style>

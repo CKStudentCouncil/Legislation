@@ -5,9 +5,10 @@
     :option-value="(o) => o.firebase"
     :options="Object.values(DocumentSpecificIdentity.VALUES)"
     :emit-value="firebase"
-    label="身分"
+    label="身分（可多選）"
     map-options
     multiple
+    outlined
     use-chips
   />
 </template>

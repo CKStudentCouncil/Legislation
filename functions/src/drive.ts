@@ -2,6 +2,7 @@
 import type { drive_v3 } from 'googleapis';
 import { HttpsError } from 'firebase-functions/https';
 import * as Stream from 'stream';
+import { IN_EMULATOR } from './emulator';
 import { globalFunctionOptions } from './options';
 import { onCall } from './sentry';
 import { getCurrentReign } from '../../src/ts/shared-utils';
@@ -48,6 +49,8 @@ export const uploadAttachment = onCall(globalFunctionOptions, async (request) =>
   if (fileSize > 25 * 1024 * 1024) {
     throw new HttpsError('invalid-argument', 'File size exceeds 25MiB limit.');
   }
+  // There is no Drive in the emulator: everything above has run, and the answer is a link that leads nowhere.
+  if (IN_EMULATOR) return { success: true, url: `https://example.test/sandbox-upload/${encodeURIComponent(String(name))}` };
   const driveAPI = await drive();
   const folderQuery = await driveAPI.files.list({
     q: `mimeType='application/vnd.google-apps.folder' and name='${getCurrentReign()}' and trashed=false`,

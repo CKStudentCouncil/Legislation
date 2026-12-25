@@ -12,7 +12,11 @@
       verdana: 'Verdana',
     }"
     :model-value="parentValue"
+    max-height="55dvh"
+    min-height="14rem"
     :toolbar="[
+      ['bold', 'italic', 'underline', 'strike'],
+      ['unordered', 'ordered', 'outdent', 'indent'],
       [
         {
           label: $q.lang.editor.align,
@@ -20,11 +24,6 @@
           fixedLabel: true,
           options: ['left', 'center', 'right', 'justify'],
         },
-      ],
-      ['bold', 'italic', 'strike', 'underline', 'subscript', 'superscript'],
-      ['hr', 'link'],
-      ['fullscreen'],
-      [
         {
           label: $q.lang.editor.formatting,
           icon: $q.iconSet.editor.formatting,
@@ -46,12 +45,10 @@
           list: 'no-icons',
           options: ['default_font', 'arial', 'arial_black', 'comic_sans', 'courier_new', 'impact', 'lucida_grande', 'times_new_roman', 'verdana'],
         },
-        'removeFormat',
       ],
-      ['quote', 'unordered', 'ordered', 'outdent', 'indent'],
-
+      ['link', 'hr', 'quote', 'subscript', 'superscript', 'removeFormat'],
       ['undo', 'redo'],
-      ['viewsource'],
+      ['viewsource', 'fullscreen'],
     ]"
     @update:model-value="emit('update:modelValue', $event)"
   />

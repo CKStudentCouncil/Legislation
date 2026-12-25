@@ -89,6 +89,9 @@ export default defineConfig((ctx) => {
       },
 
       defineEnv: {
+        // `yarn sandbox` (sandbox/README.md): the app talks to local emulators instead of the real project. A dev server only, whatever the
+        // environment says, so that nothing built for deployment can carry it.
+        SANDBOX: ctx.dev && process.env.SANDBOX === '1',
         SENTRY_DSN: process.env.SENTRY_DSN ?? '',
         SENTRY_ENVIRONMENT: process.env.SENTRY_ENVIRONMENT || (ctx.dev ? 'development' : 'production'),
         SENTRY_RELEASE: sentryRelease,
@@ -138,6 +141,11 @@ export default defineConfig((ctx) => {
         // SSR
         if ((ctx.mode as any).ssr) {
           viteConf.build!.assetsDir = 'ssr-assets';
+        }
+
+        // The sandbox saves each mail as an .html file, and the dev server reloads every open page when one appears.
+        if (ctx.dev) {
+          viteConf.server = { ...viteConf.server, watch: { ...viteConf.server?.watch, ignored: ['**/sandbox/out/**'] } };
         }
 
         // Injected here rather than through build.vitePlugins because sentryVitePlugin()

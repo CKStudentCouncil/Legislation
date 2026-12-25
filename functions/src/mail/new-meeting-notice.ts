@@ -1,5 +1,5 @@
 import { convertToChineseDay } from '../../../src/ts/shared-utils';
-import { escapeHtml, getMailTemplate } from './template';
+import { escapeHtml, getMailTemplate, inlineLink } from './template';
 
 export function newMeetingNotice(id: string, subject: string, user: string, from: string, date: Date, location: string) {
   const link = `https://law.cksc.tw/document/${encodeURIComponent(id)}`;
@@ -13,7 +13,7 @@ export function newMeetingNotice(id: string, subject: string, user: string, from
       `會議地點：${escapeHtml(location)}`,
       '煩請出席及列席人準時與會。',
     ],
-    actionMessage: `若要檢視會議內容及關係文書附件，請至<a href="${link}" rel="noopener" style="text-decoration: underline; color: #0068A5;" target="_blank">本會法律與公文系統</a>查閱。`,
+    actionMessage: `若要檢視會議內容及關係文書附件，請至${inlineLink(link, '本會法律與公文系統')}查閱。`,
     actionText: '至公文系統查閱',
     actionLink: link,
   });

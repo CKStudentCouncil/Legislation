@@ -7,14 +7,20 @@
         <q-route-tab label="郵寄清單" to="/manage/accounts/mailing_list" />
       </q-tabs>
     </header>
+    <SignInPrompt v-if="currentReader === null" />
+    <div v-else-if="loadError" class="sheet empty-state" role="alert">
+      <q-icon :name="matLock" size="40px" />
+      <h2>無法讀取郵寄清單</h2>
+      <p>這個帳號沒有管理郵寄清單的權限。</p>
+    </div>
+    <div v-else-if="!mailingList" class="empty-state" role="status"><q-spinner aria-label="載入中" color="primary" size="32px" /></div>
     <q-table
-      v-if="mailingList"
+      v-else
       :columns="columns"
       :filter="filter"
-      :loading="!mailingList"
       :rows="mailingList?.main"
       bordered
-      class="surface"
+      class="surface stacked-on-phones"
       flat
       color="primary"
       row-key="email"
@@ -51,56 +57,54 @@
       </template>
     </q-table>
   </q-page>
-  <q-dialog v-model="dialog">
-    <q-card class="dialog-md">
-      <q-card-section>
-        <h6 class="q-ma-none">編輯郵寄標的</h6>
-      </q-card-section>
-      <q-card-section>
-        <q-input v-model="target.email" :disable="action == 'edit'" :readonly="action == 'edit'" label="Email" />
-        <RoleSelect v-model="target.roles" :firebase="false" />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="action = ''" />
-        <q-btn color="primary" flat label="儲存" @click="submit()" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-  <q-dialog v-model="bulkAction">
-    <q-card class="dialog-md">
-      <q-card-section>
-        <h6 class="q-ma-none">批次新增郵寄標的</h6>
-      </q-card-section>
-      <q-card-section>
-        <q-input v-model="bulkEmail" label="Email (每行一個)" type="textarea" />
-        <RoleSelect v-model="bulkRole" />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="bulkAction = false" />
-        <q-btn color="primary" flat label="儲存" @click="bulkSubmit()" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+  <FormDialog
+    :model-value="dialog"
+    :submit-disable="!target.email.trim()"
+    :submit-label="action === 'edit' ? '儲存' : '新增'"
+    :title="action === 'edit' ? '編輯郵寄標的' : '新增郵寄標的'"
+    @cancel="action = ''"
+    @submit="submit()"
+  >
+    <div class="form-group">
+      <q-input v-model="target.email" :disable="action == 'edit'" :readonly="action == 'edit'" label="電子郵件" outlined type="email" />
+      <RoleSelect v-model="target.roles" :firebase="false" />
+    </div>
+  </FormDialog>
+  <FormDialog v-model="bulkAction" :submit-disable="!bulkEmail.trim()" submit-label="全部新增" title="批次新增郵寄標的" @submit="bulkSubmit()">
+    <div class="form-group">
+      <q-input v-model="bulkEmail" autogrow label="電子郵件（每行一個）" outlined type="textarea" />
+      <RoleSelect v-model="bulkRole" />
+    </div>
+  </FormDialog>
 </template>
 
 <script lang="ts" setup>
-import { matAdd, matAddToPhotos, matDelete, matEdit, matPlaylistRemove, matSearch } from '@quasar/extras/material-icons';
+import { matAdd, matAddToPhotos, matDelete, matEdit, matLock, matPlaylistRemove, matSearch } from '@quasar/extras/material-icons';
 import type { DocumentSpecificIdentity } from 'src/ts/models.ts';
 import { convertMailingListEntryToFirebase } from 'src/ts/models.ts';
-import { mailingListDoc, useMailingList } from 'src/ts/model-converters.ts';
+import { mailingListDoc } from 'src/ts/model-converters.ts';
+import { useDocument } from 'vuefire';
+import { currentReader, loggedInUser } from 'src/ts/auth.ts';
+import { confirmAction } from 'src/ts/confirm.ts';
+import FormDialog from 'components/FormDialog.vue';
+import SignInPrompt from 'components/SignInPrompt.vue';
 import type { QTableColumn } from 'quasar';
 import { Dialog } from 'quasar';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import RoleSelect from 'components/RoleSelect.vue';
 import { notifySuccess } from 'src/ts/utils.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
 import { arrayRemove, arrayUnion, updateDoc } from 'firebase/firestore';
 
 const columns = [
-  { name: 'email', label: 'Email', field: 'email', sortable: true, align: 'left' },
+  { name: 'email', label: '電子郵件', field: 'email', sortable: true, align: 'left' },
   { name: 'roles', label: '身分', field: 'roles', sortable: true, align: 'left' },
 ] as QTableColumn[];
-const mailingList = useMailingList();
+// Asked for once it is known who is asking: a read sent while the sign-in is still being restored is refused and never retried.
+const listRef = computed(() => (currentReader.value ? mailingListDoc() : null));
+const { data: mailingList, error: loadError, promise: listRead } = useDocument(listRef);
+// The page shows a refusal itself; without this the same one also surfaces as an unhandled rejection, which Sentry records as a fault.
+watch(listRead, (read) => void read?.catch(() => {}), { immediate: true });
 const filter = ref('');
 const action = ref('' as 'edit' | 'add' | '');
 const bulkAction = ref(false);
@@ -135,12 +139,7 @@ function edit(row: any) {
 }
 
 function del(row: any) {
-  Dialog.create({
-    title: '刪除郵寄標的',
-    message: '確定要刪除此郵寄標的嗎？',
-    cancel: true,
-    persistent: true,
-  }).onOk(async () => {
+  confirmAction({ title: '刪除郵寄標的', message: `之後的通知信不會再寄給 ${row.email}。確定刪除？`, ok: '刪除', danger: true }, async () => {
     const ok = await withLoading(
       () =>
         updateDoc(mailingListDoc(), {
@@ -191,16 +190,17 @@ async function bulkSubmit() {
 }
 
 function bulkRemoveUser() {
+  // Everyone but whoever is doing this starts ticked, for clearing the list at the end of a term, as the message says.
   Dialog.create({
     title: '批次刪除郵寄標的',
-    message: '請勾選要刪除的郵寄標的，預設全選除了目前登入之郵寄標的',
+    message: '勾選要刪除的郵寄標的。預設勾選您自己以外的所有人。',
     options: {
       type: 'checkbox',
-      model: mailingList.value!.main.map((a) => a.email),
+      model: mailingList.value!.main.map((a) => a.email).filter((email) => email !== loggedInUser.value?.email),
       items: mailingList.value!.main.map((a) => ({ label: a.email, value: a.email })),
     },
-    cancel: true,
-    persistent: true,
+    cancel: { label: '取消', flat: true, noCaps: true },
+    ok: { label: '刪除勾選的項目', color: 'negative', unelevated: true, noCaps: true },
   }).onOk(async (data: any) => {
     const ok = await withLoading(
       () =>

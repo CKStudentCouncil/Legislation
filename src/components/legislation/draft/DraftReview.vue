@@ -83,11 +83,11 @@
         </table>
       </div>
     </template>
-    <div v-else class="surface draft-review__full">
+    <div v-else>
       <DraftAmendmentDiffPrint amendment-type="full" :full-content="store.fullContent" :legislation="legislation" :partial-content="[]" />
     </div>
 
-    <footer class="draft-review__bar surface">
+    <footer class="action-bar surface">
       <p>
         <b>{{ store.amendmentType === 'partial' ? `${changed.length} 條` : '全文修正' }}</b>
         <span v-if="missing" class="draft-review__missing">{{ missing }} 條還缺說明</span>
@@ -144,46 +144,6 @@ const canSubmit = computed(() => (store.amendmentType === 'partial' ? changed.va
 
 <style lang="scss">
 .draft-review {
-  &__full {
-    padding: 20px;
-
-    // the printed heading is spread to the page's width, which on screen only pulls its characters apart
-    .title-line {
-      text-align: center;
-      text-align-last: center;
-    }
-  }
-
-  &__bar {
-    position: sticky;
-    bottom: 8px;
-    z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    margin-top: 16px;
-    padding: 12px 16px;
-
-    @media screen and (max-width: 599px) {
-      bottom: calc(8px + env(safe-area-inset-bottom));
-    }
-
-    p {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 14px;
-      margin: 0;
-    }
-
-    > div {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-  }
-
   &__missing {
     color: var(--warn);
     font-weight: 700;

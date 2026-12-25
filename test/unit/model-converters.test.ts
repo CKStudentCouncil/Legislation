@@ -366,6 +366,11 @@ describe('legislationConverter', () => {
     expect(full['resolutionUrls']).toEqual([{ title: 't', url: 'https://example.com' }]);
   });
 
+  it('writes the preface, which 新增法令 hands to this converter', () => {
+    expect(legislationConverter.toFirestore(makeLegislation())).not.toHaveProperty('preface');
+    expect(legislationConverter.toFirestore(makeLegislation({ preface: '前言' }))).toHaveProperty('preface', '前言');
+  });
+
   it('round-trips a law', () => {
     const original = makeLegislation({
       content: [makeClause({ index: 1 }), makeClause({ index: 2, title: '第 2 條', deleted: true })],

@@ -61,6 +61,9 @@ export async function create(adding: models.Document, template = true) {
   }
   adding.createdAt = new Date();
   adding.publishedAt = null;
+  // The document may have been started before Auth had restored the session (起草公文 pressed right after a page load), and firestore.rules
+  // refuses a create without the caller's own address as author.
+  adding.authorEmail ||= loggedInUser.value?.email || undefined;
   switch (adding.type.firebase) {
     case models.DocumentType.MeetingNotice.firebase:
       if (template) adding.content = meetingNoticeTemplate();

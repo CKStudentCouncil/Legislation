@@ -103,90 +103,72 @@
       </div>
     </article>
   </q-page>
-  <q-dialog :model-value="contentAction != null" persistent>
-    <q-card class="dialog-lg">
-      <q-card-section>
+  <FormDialog
+    :model-value="contentAction != null"
+    :title="contentAction == 'edit' ? '編輯內容' : '新增內容'"
+    size="lg"
+    @cancel="contentAction = null"
+    @submit="submitContent"
+  >
+    <div class="form-group">
+      <div class="field-row">
         <q-select
           v-model="targetContent.type"
           :option-label="(o) => o.translation + (o.firebase == ContentType.SpecialClause.firebase ? ' (訴訟典)' : '')"
           :options="Object.values(models.ContentType.VALUES)"
           label="類型"
+          outlined
           @update:model-value="generateTitle"
         />
-        <q-input v-model="targetContent.title" label="標題" />
-        <q-input v-model="targetContent.subtitle" :disable="targetContent.deleted" label="副標題 (無須加入中括號)" />
-        <q-input
-          v-if="targetContent.type.firebase != ContentType.Chapter.firebase"
-          v-model="targetContent.content"
-          :disable="targetContent.deleted"
-          autofocus
-          label="內容"
-          type="textarea"
-        />
-        <q-checkbox v-model="targetContent.deleted" label="刪除" />
-        <q-checkbox
-          v-if="targetContent.type.firebase == ContentType.Clause.firebase"
-          :model-value="!!targetContent.frozenBy"
-          label="凍結或失效"
-          @update:model-value="(v) => (v ? (targetContent.frozenBy = ' ') : (targetContent.frozenBy = undefined))"
-        />
-        <q-input
-          v-if="targetContent.frozenBy"
-          ref="contentFrozenByRef"
-          v-model="targetContent.frozenBy"
-          :rules="[isUrl]"
-          label="凍結或失效之依據公文"
-        />
-        <q-checkbox v-model="hasResolutionUrls" label="相關決議文" />
-        <div v-if="targetContent.resolutionUrls">
-          <q-list bordered>
-            <q-item v-for="(r, i) in targetContent.resolutionUrls" :key="i">
-              <q-item-section>{{ r.title }}</q-item-section>
-              <q-item-section side>
-                <div>
-                  <q-btn flat dense :icon="matEdit" size="10px" @click="editResolution(i)" />
-                  <q-btn flat dense :icon="matDelete" size="10px" color="negative" @click="removeResolution(i)" />
-                </div>
-              </q-item-section>
-            </q-item>
-          </q-list>
-          <q-btn flat dense :icon="matAdd" label="新增決議文" color="positive" @click="addResolution" />
-        </div>
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="contentAction = null" />
-        <q-btn color="primary" label="儲存" unelevated @click="submitContent" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-  <q-dialog :model-value="addendumAction != null" persistent>
-    <q-card class="dialog-md">
-      <q-card-section>
-        <q-date v-model="targetAddendum.createdAt" class="q-mb-md" label="日期" mask="YYYY-MM-DD" />
-        <br />
-        <ListEditor v-model="targetAddendum.content" />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="addendumAction = null" />
-        <q-btn color="primary" label="儲存" unelevated @click="submitAddendum" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
-  <q-dialog :model-value="historyAction != null" persistent>
-    <q-card class="dialog-md">
-      <q-card-section>
-        <q-date v-model="targetHistory.rawAmendedAt" class="q-mb-md" label="日期" mask="YYYY-MM-DD" />
-        <q-input v-model="targetHistory.brief" label="簡述" />
-        <q-input ref="historyLinkRef" v-model="targetHistory.link" :rules="[isUrl]" label="發布公文連結" />
-        <div v-if="recordCurrentDisabled" class="text-caption text-warning q-mt-xs">此功能為記錄立法沿革比對用，若發現錯誤請聯絡系統管理員</div>
-        <q-checkbox v-model="targetHistory.totalAmendment" label="全文修正" />
-      </q-card-section>
-      <q-card-actions align="right">
-        <q-btn flat label="取消" @click="historyAction = null" />
-        <q-btn color="primary" label="儲存" unelevated @click="submitHistory(false)" @click.ctrl.shift="submitHistory(true)" />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+        <q-input v-model="targetContent.title" label="標題" outlined />
+      </div>
+      <q-input v-model="targetContent.subtitle" :disable="targetContent.deleted" label="副標題（不用加中括號）" outlined />
+      <q-input
+        v-if="targetContent.type.firebase != ContentType.Chapter.firebase"
+        v-model="targetContent.content"
+        :disable="targetContent.deleted"
+        autofocus
+        autogrow
+        label="內容"
+        outlined
+        type="textarea"
+      />
+      <q-checkbox v-model="targetContent.deleted" label="標示為已刪除" />
+      <LegalStatusFields
+        ref="contentStatus"
+        v-model:frozen-by="targetContent.frozenBy"
+        v-model:resolution-urls="targetContent.resolutionUrls"
+        :freezable="targetContent.type.firebase == ContentType.Clause.firebase"
+      />
+    </div>
+  </FormDialog>
+  <FormDialog
+    :model-value="addendumAction != null"
+    :submit-disable="!targetAddendum.createdAt"
+    :title="addendumAction == 'edit' ? '編輯附帶決議' : '新增附帶決議'"
+    @cancel="addendumAction = null"
+    @submit="submitAddendum"
+  >
+    <div class="form-group">
+      <q-input v-model="targetAddendum.createdAt" label="通過日期" outlined stack-label type="date" />
+      <ListEditor v-model="targetAddendum.content" item-label="決議" multiline />
+    </div>
+  </FormDialog>
+  <FormDialog
+    :model-value="historyAction != null"
+    :submit-disable="!targetHistory.rawAmendedAt"
+    :title="historyAction == 'edit' ? '編輯立法沿革' : '新增立法沿革'"
+    @cancel="historyAction = null"
+    @submit="(event) => submitHistory(event.ctrlKey && event.shiftKey)"
+  >
+    <div class="form-group">
+      <q-input v-model="targetHistory.rawAmendedAt" label="日期" outlined stack-label type="date" />
+      <q-input v-model="targetHistory.brief" autogrow label="簡述" outlined />
+      <q-input ref="historyLinkRef" v-model="targetHistory.link" :rules="[isUrl]" label="發布公文連結" outlined type="url" />
+      <p v-if="recordCurrentDisabled" class="field-note">此功能為記錄立法沿革比對用，若發現錯誤請聯絡系統管理員。</p>
+      <q-checkbox v-model="targetHistory.totalAmendment" label="全文修正" />
+    </div>
+  </FormDialog>
   <LegislationDialog ref="frozenByRef" v-model="target" :action="action" @canceled="action = null" @submit="submit" />
 </template>
 
@@ -211,12 +193,15 @@ import {
   renumberContent,
   replacingContent,
 } from 'src/ts/legislation-editing.ts';
-import { promptResolution, replacingResolution, withoutResolution, withResolution } from 'src/ts/resolution-prompts.ts';
-import { date, Dialog } from 'quasar';
+import { confirmAction } from 'src/ts/confirm.ts';
+import { headingOf } from 'src/ts/legislation-compare.ts';
+import { date } from 'quasar';
 import { arrayRemove, arrayUnion, deleteDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { VueDraggable } from 'vue-draggable-plus';
 import type { Ref } from 'vue';
 import { reactive, ref, computed } from 'vue';
+import FormDialog from 'components/FormDialog.vue';
+import LegalStatusFields from 'components/legislation/LegalStatusFields.vue';
 import ListEditor from 'components/ListEditor.vue';
 import LegislationAddendum from 'components/legislation/LegislationAddendum.vue';
 import LegislationDialog from 'components/legislation/LegislationDialog.vue';
@@ -260,16 +245,8 @@ const attachmentEditor = ref<InstanceType<typeof AttachmentListEditor> | null>(n
 const action = ref<'edit' | null>(null);
 const draggable = reactive({ content: true });
 const historyLinkRef = ref();
-const contentFrozenByRef = ref();
+const contentStatus = ref<InstanceType<typeof LegalStatusFields> | null>(null);
 const frozenByRef = ref();
-const hasResolutionUrls = computed({
-  get() {
-    return !!targetContent.resolutionUrls;
-  },
-  set(v: boolean) {
-    targetContent.resolutionUrls = v ? [] : undefined;
-  },
-});
 const latestHistoryIndex = computed(() => {
   const histories = legislation.value?.history ?? [];
   if (histories.length === 0) return -1;
@@ -304,20 +281,18 @@ function addAddendum() {
 }
 
 function addHistory() {
-  Dialog.create({
-    title: '新增立法沿革',
-    message: '請確認是否已完成目前法條內容的修訂與編輯？要先完成修訂與編輯比對功能才會正常運作。',
-    cancel: true,
-    persistent: true,
-  }).onOk(() => {
-    targetHistory.rawAmendedAt = date.formatDate(new Date(), 'YYYY-MM-DD');
-    targetHistory.brief = '';
-    targetHistory.link = '';
-    targetHistory.recordCurrent = true;
-    targetHistory.contentId = undefined;
-    targetHistory.totalAmendment = false;
-    historyAction.value = 'add';
-  });
+  confirmAction(
+    { title: '新增立法沿革', message: '版本比較用的是新增沿革當下的條文。請先把這次修正的條文改好，再新增沿革。', ok: '已改好，繼續' },
+    () => {
+      targetHistory.rawAmendedAt = date.formatDate(new Date(), 'YYYY-MM-DD');
+      targetHistory.brief = '';
+      targetHistory.link = '';
+      targetHistory.recordCurrent = true;
+      targetHistory.contentId = undefined;
+      targetHistory.totalAmendment = false;
+      historyAction.value = 'add';
+    },
+  );
 }
 
 function editContent(legislationContent: models.LegislationContent, position: number) {
@@ -357,22 +332,6 @@ function generateTitle() {
   targetContent.title = generateContentTitle(legislation.value!.content, targetContent.type);
 }
 
-function addResolution() {
-  promptResolution('新增決議文', { title: '', url: '' }, (resolution) => {
-    targetContent.resolutionUrls = withResolution(targetContent.resolutionUrls, resolution);
-  });
-}
-
-function editResolution(index: number) {
-  promptResolution('編輯決議文', targetContent.resolutionUrls![index]!, (resolution) => {
-    targetContent.resolutionUrls = replacingResolution(targetContent.resolutionUrls!, index, resolution);
-  });
-}
-
-function removeResolution(index: number) {
-  targetContent.resolutionUrls = withoutResolution(targetContent.resolutionUrls!, index);
-}
-
 async function submitProperty(determinant: Ref<'edit' | 'add' | null>, addCallback: () => Promise<void>, editCallback: () => Promise<void>) {
   const done = await withLoading(async () => {
     if (determinant.value == 'add') {
@@ -393,7 +352,7 @@ async function submitContent() {
   }
   if (!targetContent.frozenBy) {
     targetContent.frozenBy = undefined;
-  } else if (contentFrozenByRef.value?.validate() !== true) {
+  } else if (contentStatus.value?.validate() !== true) {
     return;
   }
   targetContent.content = normalizeClauseText(targetContent.content);
@@ -539,27 +498,21 @@ async function saveContent(content: models.LegislationContent[]) {
 }
 
 function removeProperty(property: string, object: object, translation: string, afterDelete?: () => Promise<void>) {
-  Dialog.create({
-    title: `刪除${translation}`,
-    message: `確定要刪除此${translation}嗎？`,
-    cancel: true,
-    persistent: true,
-  }).onOk(async () => {
-    const removed = await withLoading(async () => {
-      await updateDoc(legislationDocument(route.params.id! as string), { [property]: arrayRemove(object) });
-      if (afterDelete) await afterDelete();
-    }, '刪除失敗');
-    if (removed) notifySuccess(`成功刪除${translation}`);
-  });
+  confirmAction(
+    { title: `刪除${translation}`, message: `確定要刪除這筆${translation}嗎？刪除後無法復原。`, ok: `刪除${translation}`, danger: true },
+    async () => {
+      const removed = await withLoading(async () => {
+        await updateDoc(legislationDocument(route.params.id! as string), { [property]: arrayRemove(object) });
+        if (afterDelete) await afterDelete();
+      }, '刪除失敗');
+      if (removed) notifySuccess(`成功刪除${translation}`);
+    },
+  );
 }
 
 function removeContent(position: number) {
-  Dialog.create({
-    title: '刪除內容',
-    message: '確定要刪除此內容嗎？',
-    cancel: true,
-    persistent: true,
-  }).onOk(async () => {
+  const heading = headingOf(legislation.value!.content[position]!);
+  confirmAction({ title: '刪除內容', message: `確定要刪除「${heading}」嗎？刪除後無法復原。`, ok: '刪除內容', danger: true }, async () => {
     // Rewrites the list rather than arrayRemove-ing the item, which left a gap in the numbering.
     const removed = await withLoading(() => saveContent(removingContent(legislation.value!.content, position)), '刪除失敗');
     if (removed) notifySuccess('成功刪除內容');
@@ -583,12 +536,8 @@ function removeAttachment(attachment: models.Attachment) {
 }
 
 function remove() {
-  Dialog.create({
-    title: '刪除法令',
-    message: '確定要刪除此法令嗎？',
-    cancel: true,
-    persistent: true,
-  }).onOk(async () => {
+  const name = legislation.value!.name;
+  confirmAction({ title: '刪除法令', message: `〈${name}〉的條文與立法沿革都會從系統中刪除，無法復原。`, ok: '刪除法令', danger: true }, async () => {
     const removed = await withLoading(async () => {
       await deleteDoc(legislationDocument(route.params.id! as string));
       await router.push('/manage/legislation');

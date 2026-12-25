@@ -16,7 +16,7 @@
         <tbody>
           <!-- Iterate over partial changes -->
           <tr v-for="change in comparisonRows" :key="change.id">
-            <td class="text-left" style="vertical-align: top">
+            <td class="text-left" data-label="修正條文" style="vertical-align: top">
               <!-- After (修正條文): what the amendment adds is underlined; what it removes is not shown here -->
               <div v-if="change.status === 'deleted'" class="text-bold" style="white-space: break-spaces">（刪除）</div>
               <template v-else>
@@ -24,7 +24,7 @@
                 <InlineDiffRenderer v-if="change.newText" :old-string="change.oldText" :new-string="change.newText" side="new" render-lines />
               </template>
             </td>
-            <td class="text-left" style="vertical-align: top">
+            <td class="text-left" data-label="現行條文" style="vertical-align: top">
               <!-- Before (現行條文): what the amendment removes is struck through; what it adds is not shown here -->
               <div v-if="change.status === 'added'" class="text-bold" style="white-space: break-spaces">（新增）</div>
               <template v-else>
@@ -32,7 +32,7 @@
                 <InlineDiffRenderer v-if="change.oldText" :old-string="change.oldText" :new-string="change.newText" side="old" render-lines />
               </template>
             </td>
-            <td class="text-left" style="vertical-align: top; white-space: break-spaces">{{ change.comment }}</td>
+            <td class="text-left" data-label="說明" style="vertical-align: top; white-space: break-spaces">{{ change.comment }}</td>
           </tr>
         </tbody>
         <tfoot>
@@ -52,7 +52,7 @@
         </thead>
         <tbody>
           <tr>
-            <td class="text-left" style="vertical-align: top">
+            <td class="text-left" data-label="修正後全文" style="vertical-align: top">
               <div v-for="content in fullContent" :key="content.index" class="q-mb-md">
                 <div v-if="content.type.firebase === ContentType.Clause.firebase || content.type.firebase === ContentType.SpecialClause.firebase">
                   <div class="text-bold">
@@ -90,9 +90,9 @@
         </thead>
         <tbody>
           <tr v-for="row in markerChanges" :key="row.key">
-            <td class="text-left" style="vertical-align: top; white-space: break-spaces">{{ row.title }}</td>
-            <td class="text-left" style="vertical-align: top; white-space: break-spaces">{{ row.before || '（無）' }}</td>
-            <td class="text-left" style="vertical-align: top; white-space: break-spaces">{{ row.after || '（無）' }}</td>
+            <td class="text-left" data-label="條文" style="vertical-align: top; white-space: break-spaces">{{ row.title }}</td>
+            <td class="text-left" data-label="現行" style="vertical-align: top; white-space: break-spaces">{{ row.before || '（無）' }}</td>
+            <td class="text-left" data-label="修正後" style="vertical-align: top; white-space: break-spaces">{{ row.after || '（無）' }}</td>
           </tr>
         </tbody>
         <tfoot>
@@ -250,7 +250,7 @@ const markerChanges = computed<MarkerChange[]>(() => {
 });
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 .print-table {
   border-collapse: collapse;
   width: 100%;
@@ -285,6 +285,99 @@ const markerChanges = computed<MarkerChange[]>(() => {
   text-align: justify;
   text-align-last: justify;
   width: 100%;
+}
+
+// Everything above is the printed form. On screen the same table is read like the drafter's review step.
+@media screen {
+  // The printed heading is spread to the page's width, which on screen only pulls its characters apart.
+  .print-title {
+    font-size: 1.15rem;
+    line-height: 1.6;
+  }
+
+  .title-line {
+    text-align: center;
+    text-align-last: center;
+  }
+
+  .print-container .print-table {
+    table-layout: fixed;
+    border: 1px solid var(--separator);
+    border-radius: 16px;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--surface);
+    line-height: 1.75;
+
+    th,
+    td {
+      border: 0;
+      padding: 12px 18px;
+      font-size: 1rem;
+    }
+
+    th {
+      color: var(--label-2);
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    th + th,
+    td + td {
+      border-left: 1px solid var(--separator);
+    }
+
+    td {
+      border-top: 1px solid var(--separator);
+    }
+
+    // closes the table at the foot of every printed page
+    tfoot {
+      display: none;
+    }
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .print-container .print-table {
+    display: block;
+    border: 0;
+    background: none;
+
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+
+    tr {
+      margin-bottom: 10px;
+      border: 1px solid var(--separator);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+
+    td {
+      border-top: 0;
+    }
+
+    td + td {
+      border-left: 0;
+      border-top: 1px solid var(--separator);
+    }
+
+    td::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--label-2);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+  }
 }
 </style>
 
