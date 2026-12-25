@@ -375,10 +375,10 @@ watch(
     // the way on stays under the thumb
     &__nav--steps {
       position: sticky;
-      bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      bottom: 0;
       z-index: 1;
       margin: 0 -14px -16px;
-      padding: 10px 14px 12px;
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--separator);
       background: var(--surface);
     }

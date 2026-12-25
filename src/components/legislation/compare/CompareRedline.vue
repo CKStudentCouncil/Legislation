@@ -427,9 +427,9 @@ onBeforeUnmount(() => {
     text-align: center;
     line-height: 1.35;
 
-    // above the phone's tab bar
+    // clear of the home indicator
     @media screen and (max-width: 599px) {
-      bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom));
+      bottom: calc(8px + env(safe-area-inset-bottom));
     }
 
     b,

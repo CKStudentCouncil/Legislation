@@ -167,7 +167,7 @@ const canSubmit = computed(() => (store.amendmentType === 'partial' ? changed.va
     padding: 12px 16px;
 
     @media screen and (max-width: 599px) {
-      bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom));
+      bottom: calc(8px + env(safe-area-inset-bottom));
     }
 
     p {
