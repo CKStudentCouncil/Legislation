@@ -275,26 +275,25 @@ function revealRequestedClause() {
 // browser does not receive that verdict, and drawing anything else first would not match the server's markup.
 const loadState = ref<'loading' | 'missing' | 'failed'>('loading');
 
-onMounted(() => {
-  if (legislation.value) {
-    revealRequestedClause();
-  } else {
-    useLegislationStore()
-      .loadLegislation(route.params.id as string)
-      .then((l) => {
-        legislation.value = l;
-        if (!l) loadState.value = 'missing';
-        revealRequestedClause();
-      })
-      .catch((e) => {
-        loadState.value = 'failed';
-        console.error(e);
-      });
+async function readLaw(id: string) {
+  try {
+    legislation.value = await useLegislationStore().loadLegislation(id);
+    if (!legislation.value) loadState.value = 'missing';
+  } catch (e) {
+    loadState.value = 'failed';
+    console.error(e);
   }
+}
+
+onMounted(async () => {
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
+  // Held here: by the time a read answers, the reader may have gone elsewhere and the route with them.
+  const id = route.params.id as string;
+  if (!legislation.value) await readLaw(id);
+  revealRequestedClause();
   event('view_legislation', {
-    id: route.params.id!,
+    id,
     name: legislation.value?.name,
     category: legislation.value?.category.translation,
     type: legislation.value?.category.type.translation,
@@ -468,7 +467,11 @@ onBeforeUnmount(() => {
 });
 
 defineOptions({
+  // For the server render only. In the browser the router shows nothing of the next page until preFetch resolves, and the first read
+  // also fetches the Firestore SDK and connects: seconds in which a tap on a law seemed to do nothing. There the page goes up at once,
+  // with its skeleton, and onMounted reads the law.
   async preFetch({ store, currentRoute }) {
+    if (!import.meta.env.QUASAR_SERVER) return;
     await useLegislationStore(store).loadLegislation(currentRoute.params.id as string);
   },
 });
@@ -485,6 +488,8 @@ useMeta(() => {
   const store = useLegislationStore();
   const l = store.getLegislation(route.params.id as string);
   if (!l) {
+    // Still being read in the browser. On the server the read is over by now, so no law means there is none.
+    if (!import.meta.env.QUASAR_SERVER && loadState.value !== 'missing') return { title: '檢視法令', meta: getMeta('檢視法令') };
     return {
       title: '查無此法',
       meta: { ...getMeta('查無此法'), robots: { name: 'robots', content: 'noindex, follow' } },
