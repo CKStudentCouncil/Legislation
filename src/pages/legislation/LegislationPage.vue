@@ -296,7 +296,7 @@ const props = defineProps({
 // request — gets its own instance. See createAisRootMixin() for why that matters.
 const inheritedInstantSearch = inject<any>(AIS_SSR_INSTANCE_KEY, null);
 const isAisResultsClone = inheritedInstantSearch !== null;
-const instantsearch = inheritedInstantSearch ?? (createAisRootMixin() as any).data().instantsearch;
+const instantsearch = inheritedInstantSearch ?? createAisRootMixin().data().instantsearch;
 provide(AIS_SSR_INSTANCE_KEY, instantsearch);
 
 if (!import.meta.env.QUASAR_SERVER) {
