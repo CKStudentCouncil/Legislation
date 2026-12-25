@@ -9,6 +9,7 @@
       <router-link to="/legislation" tabindex="-1">檢視法令</router-link>
       <router-link to="/document" tabindex="-1">檢視公文</router-link>
       <router-link to="/document/judicial" tabindex="-1">評委文書</router-link>
+      <router-link to="/gazette" tabindex="-1">班聯會公報</router-link>
       <router-link to="/about" tabindex="-1">關於與使用條款</router-link>
     </nav>
     <HeaderSidebar />

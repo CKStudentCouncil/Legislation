@@ -7,6 +7,7 @@ on:
       - 'src/ts/models.ts'
       - 'src/ts/models/**'
       - 'src/ts/shared-utils.ts'
+      - 'src/ts/gazette.ts'
       - '.github/actions/setup/**'
       - '.nvmrc'
 

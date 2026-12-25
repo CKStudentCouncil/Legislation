@@ -21,6 +21,12 @@ describe('canonicalRedirectTarget', () => {
     expect(canonicalRedirectTarget('/legislation/', '/legislation/?x=1')).toBe('/legislation');
   });
 
+  it('does the same for the gazette’s archive', () => {
+    expect(canonicalRedirectTarget('/gazette', '/gazette?utm_source=mail')).toBe('/gazette');
+    expect(canonicalRedirectTarget('/gazette/', '/gazette/?x=1')).toBe('/gazette');
+    expect(canonicalRedirectTarget('/gazette/2026-11', '/gazette/2026-11?x=1')).toBeNull();
+  });
+
   it('leaves the same paths alone when there is no query string', () => {
     expect(canonicalRedirectTarget('/', '/')).toBeNull();
     expect(canonicalRedirectTarget('/legislation', '/legislation')).toBeNull();

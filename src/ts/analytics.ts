@@ -54,6 +54,9 @@ export type UiChoice =
   | 'judicial_court'
   | 'judicial_step'
   | 'resolution_filters'
+  // the gazette, and its management
+  | 'gazette_action'
+  | 'gazette_manage'
   // reviewing an amendment
   | 'review_step'
   | 'review_decision'

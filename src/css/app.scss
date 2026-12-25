@@ -455,6 +455,26 @@ body.body--dark {
   color: var(--label);
 }
 
+// The gazette (公報) is black and white, its crest apart: on its pages every accent is the ink. `:not(.q-btn)` leaves a button that is
+// a link with the colors of its own class, and the class in front outweighs the print rule that gives links the browser's blue.
+.gazette-mono {
+  --accent: var(--label);
+  --accent-tint: var(--fill);
+  --danger: var(--label);
+  --q-primary: var(--label);
+  --q-negative: var(--label);
+
+  a:not(.q-btn) {
+    color: var(--label);
+  }
+}
+
+// The gazette's filled button, where the rest of the site has color="primary".
+.btn-ink {
+  background: var(--label);
+  color: var(--surface);
+}
+
 // A toggle whose panel is showing.
 .btn-open {
   background: var(--accent-tint);

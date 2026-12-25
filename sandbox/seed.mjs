@@ -1,5 +1,6 @@
 // Fills the emulators: accounts with each kind of role, a mailing list, documents in every state, an invented law with an earlier version, a copy of
-// the public laws, and one amendment waiting for review. Every person and every 公文 here is made up.
+// the public laws, one amendment waiting for review, and a month (2026 年 11 月) with something in it for the gazette. Every person and every
+// 公文 here is made up.
 //
 // It only ever writes to the emulators: the project is `demo-cksc-law`, which no Google service answers for. The one outside request is a signed-out
 // read of the public laws (set SANDBOX_OFFLINE=1 to skip it), so that the law list, which comes from the production search index, opens on something.
@@ -206,6 +207,94 @@ const DOCUMENTS = [
   }),
 ];
 
+/* --- a month for the gazette: what November 2026's issue holds --- */
+
+const inNovember = (date, idPrefix, idNumber, data) =>
+  officialDocument(idPrefix, idNumber, { createdAt: day(`2026-11-${date}T09:00:00`), publishedAt: day(`2026-11-${date}T12:00:00`), ...data });
+const byChairman = { fromSpecific: 'Chairman', fromName: '陳小美', authorEmail: 'chairman@example.test' };
+
+const NOVEMBER_ORDER = '建班主令字第0810100001號';
+const NOVEMBER_DOCUMENTS = [
+  inNovember('05', '建班主公字', '0810100002', {
+    ...byChairman,
+    type: 'Announcement',
+    subject: '公告第八十一屆第一期間社團成果展場地分配',
+    content:
+      '<p>一、成果展訂於十二月十八日於莊敬大樓一樓舉行。</p><p>二、各社團場地依抽籤結果分配，名單如附件。</p><p>三、佈置時間自當日上午七時起。</p>',
+  }),
+  inNovember('10', '建班主令字', '0810100001', {
+    ...byChairman,
+    type: 'Order',
+    subject: '公布制定《沙盒財務作業要點》',
+    content: '<p>茲制定《沙盒財務作業要點》，公布之。</p>',
+  }),
+  inNovember('13', '建班主咨字', '0810100001', {
+    ...byChairman,
+    type: 'Message',
+    toSpecific: ['Speaker'],
+    subject: '咨請班代大會審議第八十一屆第一期間追加預算案',
+    content: '<p>為因應社團成果展場地及設備支出，擬具追加預算案，咨請 貴會審議。</p>',
+  }),
+  inNovember('17', '建班主公字', '0810100003', {
+    ...byChairman,
+    type: 'Announcement',
+    subject: '公告制服日投票結果',
+    content: '<p>本次投票共 1,204 人參與，訂於十二月十一日舉行制服日。</p>',
+  }),
+  [
+    'documents/釋字第九十九號',
+    {
+      ...inNovember('19', '釋字', '九十九', {})[1],
+      type: 'JudicialCommitteeExplanation',
+      fromSpecific: 'JudicialCommitteeChairman',
+      fromName: '林志豪',
+      authorEmail: 'judge@example.test',
+      subject: '沙盒委員會召集委員代理之範圍釋憲案（虛構）',
+      content: '<p>解釋文：召集委員之代理人，於代理期間得行使召集及主持會議之職權。</p>',
+    },
+  ],
+  inNovember('20', '建班立議錄字', '0810100006', {
+    type: 'Record',
+    subject: '第八十一屆第一期間班代大會第二次臨時會會議記錄',
+    meetingTime: day('2026-11-18T12:10:00'),
+    location: '莊敬大樓四樓會議室',
+    content: '<p>出席過半數，照案通過。</p>',
+  }),
+  inNovember('24', '建班立議函字', '0810100007', {
+    type: 'Advisory',
+    subject: '檢送班代大會第二次臨時會決議事項',
+    toSpecific: ['Chairman'],
+    content: '<p>檢送決議事項一份，請查照。</p>',
+  }),
+  inNovember('27', '建班立議通字', '0810100008', {
+    type: 'MeetingNotice',
+    subject: '第八十一屆第一期間班代大會第三次常會開會通知',
+    toSpecific: ['StudentCouncilRepresentative'],
+    meetingTime: day('2026-12-04T12:10:00'),
+    location: '莊敬大樓四樓會議室',
+    content: '<p>請班代準時出席。</p>',
+  }),
+];
+
+// A law enacted that month, so that the issue's 法規 section has an entry whatever the copy of the public laws holds.
+async function seedNovemberLaw() {
+  const content = [clause(0, '第一條', '沙盒委員會之經費收支，依本要點辦理。', '依據'), clause(1, '第二條', '本要點自公布日施行。', '施行')];
+  const amendedAt = day('2026-11-10T12:00:00');
+  await write('legislation/EO999', {
+    name: '沙盒財務作業要點（虛構範例）',
+    category: 'ExecutiveOrder',
+    createdAt: amendedAt,
+    preface: '',
+    content,
+    history: [
+      { brief: '主席公布制定', amendedAt, contentId: '20261110-1', link: `http://localhost:9500/document/${encodeURIComponent(NOVEMBER_ORDER)}` },
+    ],
+    addendum: [],
+    attachments: [],
+  });
+  await write('legislation/EO999/historyContent/20261110-1', { content });
+}
+
 /* --- an amendment waiting for review --- */
 
 async function submitSampleAmendment(idToken) {
@@ -265,7 +354,8 @@ export async function seed() {
     }
   }
   await seedSampleLaw();
-  for (const [path, data] of DOCUMENTS) await write(path, data);
+  await seedNovemberLaw();
+  for (const [path, data] of [...DOCUMENTS, ...NOVEMBER_DOCUMENTS]) await write(path, data);
   await write('settings/mailingList', {
     main: ACCOUNTS.filter((a) => a.roles.length > 0).map(({ email, roles }) => ({ email, roles })),
   });

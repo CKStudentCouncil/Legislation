@@ -49,6 +49,35 @@
           }
         },
         {
+          "source": "/gazette/one-click",
+          "run": {
+            "serviceId": "gazetteoneclick",
+            "region": "asia-east1"
+          }
+        },
+        {
+          "source": "/gazette/confirm",
+          "destination": "/main.html"
+        },
+        {
+          "source": "/gazette/unsubscribe",
+          "destination": "/main.html"
+        },
+        {
+          "source": "/gazette",
+          "run": {
+            "serviceId": "cksc-legislation",
+            "region": "asia-east1"
+          }
+        },
+        {
+          "source": "/gazette/**",
+          "run": {
+            "serviceId": "cksc-legislation",
+            "region": "asia-east1"
+          }
+        },
+        {
           "source": "/about",
           "run": {
             "serviceId": "cksc-legislation",
@@ -109,6 +138,14 @@
         },
         {
           "source": "/manage/**",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        },
+        {
+          "source": "/gazette/confirm",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        },
+        {
+          "source": "/gazette/unsubscribe",
           "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
         },
         {

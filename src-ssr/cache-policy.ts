@@ -16,8 +16,9 @@ export function isRouteNotFoundError(err: unknown): err is SsrRenderRouteNotFoun
 /**
  * SSR paths that render byte-identical output no matter what query string they are handed.
  * `/` and `/legislation` are both LegislationPage, which reads nothing from route.query —
- * its search box is client-only and InstantSearch has no `routing` here. (`/document` is
- * deliberately absent: its filter UI genuinely syncs into the query string.)
+ * its search box is client-only and InstantSearch has no `routing` here. Nor does the gazette's
+ * archive, `/gazette`. (`/document` is deliberately absent: its filter UI genuinely syncs into
+ * the query string.)
  *
  * Firebase Hosting keys its CDN on the full URL, query string included, so every distinct
  * `?…` a crawler invents or a referrer appends is a guaranteed cache miss on the two most
@@ -26,7 +27,7 @@ export function isRouteNotFoundError(err: unknown): err is SsrRenderRouteNotFoun
  * the page's own <link rel="canonical"> already claims) turns an unbounded family of cache
  * entries back into one.
  */
-const CANONICAL_QUERYLESS_PATHS = new Set(['/', '/legislation', '/legislation/']);
+const CANONICAL_QUERYLESS_PATHS = new Set(['/', '/legislation', '/legislation/', '/gazette', '/gazette/']);
 
 /** The Cache-Control of the 301 that sends a junk query string back to the canonical path. The redirect is itself cached at the edge. */
 export const REDIRECT_CACHE_CONTROL = 'public, max-age=0, s-maxage=86400';
@@ -37,7 +38,7 @@ export const REDIRECT_CACHE_CONTROL = 'public, max-age=0, s-maxage=86400';
  */
 export function canonicalRedirectTarget(path: string, originalUrl: string): string | null {
   if (!CANONICAL_QUERYLESS_PATHS.has(path) || !originalUrl.includes('?')) return null;
-  return path === '/legislation/' ? '/legislation' : path;
+  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
 }
 
 /**
