@@ -3,18 +3,25 @@
     <JudicialNav />
     <q-no-ssr>
       <div :ref="revealSelected" aria-label="按文書類型篩選" class="type-chips" role="group">
-        <button :aria-pressed="!selected" class="type-chip" type="button" @click="selectType('')">所有公文</button>
-        <button
-          v-for="category of Object.values(DocumentType.VALUES).filter((c) => c.icon)"
-          :key="category.firebase"
-          :aria-pressed="selected === category.firebase"
-          class="type-chip"
-          type="button"
-          @click="selectType(selected == category.firebase ? '' : category.firebase)"
-        >
-          <q-icon :name="icon(category.icon)" size="18px" />
-          {{ category.translation }}
-        </button>
+        <div class="type-chips__row">
+          <button :aria-pressed="!selected" class="type-chip" type="button" @click="selectType('')">所有公文</button>
+        </div>
+        <div v-for="family of FAMILIES" :key="family.label" :aria-label="family.label" class="type-chips__row" role="group">
+          <span aria-hidden="true" class="type-chips__label">{{ family.label }}</span>
+          <button
+            v-for="type of family.types"
+            :key="type.firebase"
+            :aria-label="type.translation"
+            :aria-pressed="selected === type.firebase"
+            class="type-chip"
+            type="button"
+            @click="selectType(selected == type.firebase ? '' : type.firebase)"
+          >
+            <q-icon :name="icon(type.icon)" size="18px" />
+            <span class="type-chip__full">{{ type.translation }}</span>
+            <span class="type-chip__short">{{ type.translation.replace(family.omit, '') }}</span>
+          </button>
+        </div>
       </div>
     </q-no-ssr>
     <DocumentsPage :filter-type="selected" :filters="false" :meta="false" embedded />
@@ -30,6 +37,29 @@ import JudicialNav from 'components/documents/JudicialNav.vue';
 import { getMeta } from 'src/ts/text-utils.ts';
 import { trackChoice } from 'src/ts/analytics.ts';
 import { useMeta } from 'quasar';
+
+// The types in families, so that the chips read as a short table and not as a dozen long names run together. A chip leaves out
+// (`omit`) the part of its name that its family's label already says.
+const FAMILIES = [
+  { label: '評議委員會', omit: '評議委員會', types: [DocumentType.JudicialCommitteeDecision, DocumentType.JudicialCommitteeExplanation] },
+  { label: '訴訟書類', omit: '', types: [DocumentType.CourtIndictment, DocumentType.CourtVerdict] },
+  {
+    label: '審查報告',
+    omit: '審查報告',
+    types: [DocumentType.CourtReviewReport1, DocumentType.CourtReviewReport2, DocumentType.CourtReviewReport3],
+  },
+  {
+    label: '法庭文書',
+    omit: '法庭文書-',
+    types: [
+      DocumentType.CourtNotification,
+      DocumentType.CourtDocuments,
+      DocumentType.CourtScrolls,
+      DocumentType.CourtAppeals,
+      DocumentType.CourtProsecutions,
+    ],
+  },
+];
 
 const selected = ref(DocumentType.JudicialCommitteeExplanation.firebase);
 
@@ -54,11 +84,13 @@ useMeta({ title: '評委文書', meta: getMeta('評委文書') });
 <style scoped lang="scss">
 .type-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
   margin-bottom: 16px;
 
+  // A phone has no room for the labels: one scrolling row of full names.
   @media (max-width: 599px) {
+    flex-direction: row;
     flex-wrap: nowrap;
     overflow-x: auto;
     margin: 0 -14px 16px;
@@ -68,6 +100,39 @@ useMeta({ title: '評委文書', meta: getMeta('評委文書') });
     &::-webkit-scrollbar {
       display: none;
     }
+  }
+}
+
+.type-chips__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  @media (max-width: 599px) {
+    display: contents;
+  }
+}
+
+.type-chips__label {
+  width: 6em;
+  color: var(--label-2);
+  font-size: 0.85rem;
+
+  @media (max-width: 599px) {
+    display: none;
+  }
+}
+
+.type-chip__full {
+  @media (min-width: 600px) {
+    display: none;
+  }
+}
+
+.type-chip__short {
+  @media (max-width: 599px) {
+    display: none;
   }
 }
 
