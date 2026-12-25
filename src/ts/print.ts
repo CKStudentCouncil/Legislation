@@ -1,6 +1,7 @@
 import { nextTick, onScopeDispose, toValue } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
 import { notifyError } from 'src/ts/utils.ts';
+import { heldConnection } from 'src/ts/held-connection.ts';
 
 /**
  * Client-only. Prints one element by isolating it inside the **live, top-level
@@ -253,6 +254,7 @@ export function usePrint(options: PrintOptions) {
 
     running = true;
     const previousTitle = document.title;
+    const connection = heldConnection();
     try {
       options.onBeforePrint?.();
       // Let the print-only rendering (expanded clauses, de-embedded attachments) commit
@@ -266,6 +268,8 @@ export function usePrint(options: PrintOptions) {
       }
       setPageStyle(options.pageStyle);
       isolate(element);
+      // WebKit will not print over an open request (see held-connection.ts). If dropping it fails, print all the same.
+      await connection?.drop().catch(() => undefined);
 
       const waiter = createPrintWaiter();
       try {
@@ -277,6 +281,7 @@ export function usePrint(options: PrintOptions) {
       await waiter.done;
       await new Promise((resolve) => setTimeout(resolve, TEARDOWN_DELAY));
     } finally {
+      void connection?.restore().catch(() => undefined);
       document.title = previousTitle;
       clearIsolation();
       setPageStyle();

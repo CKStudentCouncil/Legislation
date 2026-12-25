@@ -84,7 +84,8 @@
             <q-item-section>登入</q-item-section>
           </q-item>
           <template v-else>
-            <q-item>
+            <!-- Only where the drawer lies over the page: beside it, on a desktop, the header's account menu says who is signed in. -->
+            <q-item class="lt-md">
               <q-item-section v-if="loggedInUser?.photoURL" avatar>
                 <q-avatar size="32px"><img :src="loggedInUser.photoURL" alt="" /></q-avatar>
               </q-item-section>

@@ -38,7 +38,7 @@
           </th>
         </tr>
       </table>
-      <div class="law-edit__section">
+      <div class="law-edit__section law-edit__section--clauses">
         <h2>條文</h2>
         <q-toggle
           v-model="draggable.content"
@@ -60,7 +60,7 @@
             <q-tooltip>拖曳以重新排序</q-tooltip>
           </q-icon>
           <LegislationContent :content="content" class="col" />
-          <div class="law-edit__tools">
+          <div :class="['law-edit__tools', { 'law-edit__tools--heading': !content.type.firebase.endsWith('Clause') }]">
             <q-btn :icon="matDownloading" aria-label="向下新增一項內容" dense flat round size="sm" @click="addContent(position)">
               <q-tooltip>向下新增一項內容</q-tooltip>
             </q-btn>
@@ -627,8 +627,21 @@ th {
   white-space: nowrap;
 }
 
+/* An item's buttons sit at the top of its row, so the first item's would crowd the section's own buttons. */
+.law-edit__section--clauses {
+  margin-bottom: 32px;
+}
+
 .law-edit__tools {
   display: flex;
   align-items: flex-start;
+  /* Level with a 條's title line. */
+  padding-top: 8px;
+}
+
+/* A heading is one tall line: its buttons go level with it, not at the top of the row. */
+.law-edit__tools--heading {
+  align-self: center;
+  padding-top: 0;
 }
 </style>

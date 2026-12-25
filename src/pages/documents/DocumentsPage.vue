@@ -186,8 +186,10 @@
               <span v-if="!doc.published" class="tag tag--warn"><q-icon :name="matEditNote" size="16px" />未發布</span>
               <span v-if="doc.type" class="tag">{{ doc.type.translation }}</span>
               <span class="doc-row__id">{{ doc.getFullId() }}</span>
-              <span v-if="doc.publishedAt">{{ formatDate(doc.publishedAt) }}</span>
-              <span v-if="doc.fromSpecific">{{ doc.fromSpecific.translation }}</span>
+              <span class="doc-row__when">
+                <span v-if="doc.publishedAt">{{ formatDate(doc.publishedAt) }}</span>
+                <span v-if="doc.fromSpecific">{{ doc.fromSpecific.translation }}</span>
+              </span>
             </div>
           </div>
           <div class="doc-row__actions row-actions">
@@ -674,6 +676,20 @@ if (props.meta)
 
   &__id {
     overflow-wrap: anywhere;
+
+    // On a phone the 字號 has a line of its own, under the rest: left in the run, it pushed the date or the sender down, row by row
+    // differently.
+    @media (max-width: 599px) {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
+
+  // The date and who sent it stay on one line together.
+  &__when {
+    display: flex;
+    gap: 10px;
+    white-space: nowrap;
   }
 
   &__actions {
