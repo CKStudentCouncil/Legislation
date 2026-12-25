@@ -110,8 +110,11 @@ body.body--dark .about__logo--light {
   display: none;
 }
 
+/* The dark picture's own background (#121212) is darker than the sheet, and showed as a box on it. `lighten` lets the sheet show
+   through wherever the picture is darker than the sheet, and leaves the seal and the lettering as they are. */
 body.body--dark .about__logo--dark {
   display: inline-block;
+  mix-blend-mode: lighten;
 }
 
 .about :deep(a) {
