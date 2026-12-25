@@ -171,7 +171,9 @@
       </div>
     </q-no-ssr>
 
-    <p aria-live="polite" class="doc-count">共 {{ totalDocs }} 件公文符合查詢條件</p>
+    <p aria-live="polite" class="doc-count">
+      {{ listState === 'counting' && !totalDocs ? '查詢中…' : `共 ${totalDocs} 件公文符合查詢條件` }}
+    </p>
 
     <q-infinite-scroll ref="scroll" @load="loadMore">
       <transition-group v-if="hasDocs" class="rows surface" name="list" tag="ol">
@@ -351,7 +353,7 @@ function clearAll() {
   docIdInput.value = null;
 }
 
-// Only the public /document index (meta + non-manage) gets the SSR first page + ItemList.
+// Only the public /document index (meta + non-manage) gets the stored first page (SSR-rendered) + ItemList.
 const documentStore = useDocumentStore();
 const showCrawlIndex = !props.manage && props.meta;
 const publicIndex = computed(() => (showCrawlIndex ? documentStore.getPublicList : []));
@@ -360,8 +362,11 @@ const publicIndex = computed(() => (showCrawlIndex ? documentStore.getPublicList
 // useMeta evaluates synchronously at setup, before onServerPrefetch would run) are populated
 // before render. preFetch only fires for the /document route component — the manage/judicial
 // pages embed this as a child, so it is skipped there.
+// The server render only: in the browser preFetch holds the navigation with nothing on screen, so there the page goes up with its
+// skeleton and reads the list itself (loadFirstPage).
 defineOptions({
   async preFetch({ store }) {
+    if (!import.meta.env.QUASAR_SERVER) return;
     await useDocumentStore(store).loadPublicList();
   },
 });
@@ -492,30 +497,53 @@ function choosePublished() {
   }
 }
 
-// On the default public index the first page was SSR-prefetched into the store; seed the
-// visible list + total from it so it renders server-side and hydrates without a flash. The
-// client infinite scroll then continues after that page's last document (see seedCursorRef).
-// Any active filter falls back to the live count query + client-side load (as before).
-const seededFromSSR = showCrawlIndex && !hasActiveFilters && documentStore.getPublicList.length > 0;
-if (seededFromSSR) {
+// The default public index keeps its first page in the store: put there by the server render, or by loadFirstPage on an earlier visit.
+// It seeds the visible list + total, so a server-rendered list hydrates without a flash and a return to it is immediate. The client
+// infinite scroll then continues after that page's last document (see seedCursorRef). Any active filter uses the live count query +
+// client-side load instead.
+function seed() {
   documentStore.getPublicList.forEach((d) => (allDocs[d.getFullId()] = d));
   totalDocs.value = documentStore.publicListTotal;
   listState.value = 'counted';
   if (documentStore.publicListLastId) seedCursorRef = doc(documentsCollection(), documentStore.publicListLastId);
+}
+
+// The default public index when the store does not hold it yet: read as the server reads it (the count and the first page at once) and
+// kept there for the next visit.
+async function loadFirstPage() {
+  const request = ++latestTotalRequest;
+  try {
+    await documentStore.loadPublicList();
+  } catch {
+    // Read again the ordinary way, which says what is wrong.
+    if (!unmounted && request === latestTotalRequest) await updateTotal();
+    return;
+  }
+  // A filter chosen meanwhile has its own read under way.
+  if (unmounted || request !== latestTotalRequest) return;
+  seed();
+  scroll.value?.updateScrollTarget();
+  scroll.value?.resume();
+}
+
+const isDefaultIndex = showCrawlIndex && !hasActiveFilters;
+const seeded = isDefaultIndex && documentStore.getPublicList.length > 0;
+if (seeded) {
+  seed();
 } else if (!import.meta.env.QUASAR_SERVER) {
-  void updateTotal();
+  void (isDefaultIndex ? loadFirstPage() : updateTotal());
 }
 
 // For a filtered public view (not seeded) await the count during SSR so "共 N 件" is correct in
 // the server HTML. Manage/judicial views render client-side (q-no-ssr), so they load there.
 onServerPrefetch(async () => {
-  if (showCrawlIndex && !seededFromSSR) await updateTotal();
+  if (showCrawlIndex && !seeded) await updateTotal();
 });
 
 onMounted(() => {
-  // The non-seeded path resumes the infinite scroll inside updateTotal; do the same here so
+  // The non-seeded paths resume the infinite scroll when their read answers; do the same here so
   // seeded views can still paginate past the first page.
-  if (seededFromSSR && scroll.value) {
+  if (seeded && scroll.value) {
     scroll.value.updateScrollTarget();
     scroll.value.resume();
   }

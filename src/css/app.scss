@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------ tokens
    Semantic colors, so that a component names what a color is for and both themes follow. Text colors are 4.5:1 or more on
-   --bg and --surface. Quasar puts `body--dark` on <body>, on the server too (App.vue reads the client hint). */
+   --bg and --surface. `body--dark` on <body> picks the dark set: the script in index.html puts it there before the first paint, Quasar keeps it after. */
 :root {
   --header-h: 52px;
   --sidebar-w: 256px;

@@ -232,9 +232,6 @@ function toggleDark() {
   Dark.toggle();
   trackChoice('theme', Dark.isActive ? 'dark' : 'light');
   LocalStorage.set('dark', Dark.isActive);
-  if (!Dark.isActive) {
-    document.querySelector('#mainframe')?.classList.remove('auto-dark');
-  }
 }
 
 function endpointLinkProps(endpoint: { url: string; external?: boolean }) {

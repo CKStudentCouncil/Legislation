@@ -60,13 +60,11 @@ export function captureRenderError(err: unknown, req: Request): void {
       url: req.originalUrl,
       method: req.method,
       // Cookies and Authorization are deliberately not included. The rest is what actually
-      // explains an SSR-only failure: which bot hit it, and which colour scheme / language
-      // branch the render took.
+      // explains an SSR-only failure: which bot hit it, and which language branch the render took.
       headers: {
         'user-agent': req.headers['user-agent'],
         referer: req.headers.referer,
         'accept-language': req.headers['accept-language'],
-        'sec-ch-prefers-color-scheme': req.headers['sec-ch-prefers-color-scheme'],
       },
     });
     captureException(err);

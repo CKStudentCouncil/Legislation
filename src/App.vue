@@ -1,12 +1,12 @@
 <template>
-  <div id="mainframe" class="auto-dark">
+  <div id="mainframe">
     <router-view />
   </div>
 </template>
 
 <script lang="ts" setup>
-import { Dark, LocalStorage, useMeta, useQuasar } from 'quasar';
-import { onMounted, useSSRContext } from 'vue';
+import { Dark, LocalStorage, useMeta } from 'quasar';
+import { onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { getMeta } from 'src/ts/text-utils.ts';
 import { SITE } from 'src/ts/structured-data.ts';
@@ -14,26 +14,10 @@ import { SITE } from 'src/ts/structured-data.ts';
 defineOptions({
   name: 'App',
 });
-if (import.meta.env.QUASAR_SERVER) {
-  const ssrContext = useSSRContext();
-  const $q = useQuasar();
-  if (ssrContext?.req.headers['sec-ch-prefers-color-scheme'] === 'dark') {
-    $q.dark.set(true);
-  } else if (ssrContext?.req.headers['sec-ch-prefers-color-scheme'] === 'light') {
-    $q.dark.set(false);
-  }
-}
+// The page is already in the right colours (the script in index.html); this tells Quasar, so that its components follow. After mounting,
+// not before: the server rendered them light, and hydration has to start from there.
 onMounted(() => {
-  if (LocalStorage.has('dark')) {
-    if (LocalStorage.getItem<boolean>('dark')) {
-      Dark.set(true);
-    } else {
-      Dark.set(false);
-      document.querySelector('#mainframe')?.classList.remove('auto-dark');
-    }
-  } else {
-    Dark.set('auto');
-  }
+  Dark.set(LocalStorage.has('dark') ? LocalStorage.getItem<boolean>('dark') === true : 'auto');
 });
 const route = useRoute();
 // Pages fade in when the reader moves between them (app.scss), but not on arrival: what the server drew is already on screen.

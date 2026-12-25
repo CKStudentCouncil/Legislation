@@ -124,28 +124,30 @@ function resetZoom() {
   trackChoice('doc_zoom', size.value);
 }
 
-onMounted(() => {
-  // In window switches do not trigger SSR
-  useDocumentStore()
-    .loadDocument(route.params.id as string)
-    .then((d) => {
-      doc.value = d;
-      if (!d) loadState.value = 'missing';
-    })
-    .catch((e) => {
-      // Refused reads land here too: an unpublished or confidential document reads the same as one that is not there.
-      loadState.value = 'missing';
-      console.error(e);
-    });
+onMounted(async () => {
+  // Held here: by the time a read answers, the reader may have gone elsewhere and the route with them.
+  const id = route.params.id as string;
+  try {
+    // Reads nothing when the store already holds the document, as after a server render.
+    doc.value = await useDocumentStore().loadDocument(id);
+    if (!doc.value) loadState.value = 'missing';
+  } catch (e) {
+    // Refused reads land here too: an unpublished or confidential document reads the same as one that is not there.
+    loadState.value = 'missing';
+    console.error(e);
+  }
   event('view_document', {
-    id: route.params.id!,
+    id,
     subject: doc.value?.subject,
     type: doc.value?.type.translation,
   });
 });
 
 defineOptions({
+  // For the server render only, as in SingleLegislationPage: in the browser the router shows nothing of the next page until preFetch
+  // resolves. There the page goes up at once, with its skeleton, and onMounted reads the document.
   async preFetch({ store, currentRoute }) {
+    if (!import.meta.env.QUASAR_SERVER) return;
     try {
       await useDocumentStore(store).loadDocument(currentRoute.params.id as string);
     } catch {
@@ -171,6 +173,8 @@ useMeta(() => {
   const store = useDocumentStore();
   const d = store.getDocument(route.params.id as string);
   if (!d) {
+    // Still being read in the browser. On the server the read is over by now, so no document means there is none.
+    if (!import.meta.env.QUASAR_SERVER && loadState.value !== 'missing') return { title: '檢視公文', meta: getMeta('檢視公文') };
     return {
       title: '查無此公文',
       meta: { ...getMeta('查無此公文'), robots: { name: 'robots', content: 'noindex, follow' } },

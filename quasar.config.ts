@@ -229,7 +229,9 @@ export default defineConfig((ctx) => {
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework
     framework: {
-      config: {},
+      // 'auto' is also what makes hydration safe beside the theme script in index.html: the server marks <body> so that the client hydrates
+      // in the light state it was rendered in, leaving the class alone, and only then switches the components over.
+      config: { dark: 'auto' },
 
       // Quasar's own internal icons as SVG, to match the app's. Without this, components
       // like QSelect/QCheckbox/QDialog emit material-icons ligature names and, with the
