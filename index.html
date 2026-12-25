@@ -27,14 +27,6 @@
     <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
     <link rel="dns-prefetch" href="https://0YZRXQ3XUQ-dsn.algolia.net" />
     <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
-    <style>
-      @media (prefers-color-scheme: dark) {
-        .auto-dark {
-          background-color: #101113;
-          color: #f1f2f4;
-        }
-      }
-    </style>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -79,6 +71,22 @@
     </script>
   </head>
   <body style="margin: 0">
+    <!-- The theme, before the first paint: what the reader chose with the header's button (Quasar's LocalStorage writes a boolean as
+         __q_bool|1 or __q_bool|0), or else what the system asks for. The server cannot know either and renders the light theme, which
+         every style keys off this one class on <body>, so setting it here themes the whole page long before the app is running. -->
+    <script>
+      (function () {
+        var chosen = null;
+        try {
+          chosen = localStorage.getItem('dark');
+        } catch (e) {
+          // Storage is blocked: follow the system.
+        }
+        var dark = chosen === '__q_bool|1' || (chosen !== '__q_bool|0' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.body.classList.remove('body--light', 'body--dark');
+        document.body.classList.add(dark ? 'body--dark' : 'body--light');
+      })();
+    </script>
     <!-- quasar:entry-point -->
   </body>
 </html>

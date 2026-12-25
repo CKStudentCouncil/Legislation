@@ -80,16 +80,15 @@ describe('render middleware', () => {
   });
 
   describe('a successful render', () => {
-    it('sends the HTML with the client-hint headers and a CDN lifetime for the page', async () => {
+    it('sends the HTML with a CDN lifetime for the page', async () => {
       const res = await install(async () => '<html>ok</html>').handle('/legislation/CH003');
       expect(res.send).toHaveBeenCalledWith('<html>ok</html>');
       expect(res.headers).toMatchObject({
         'Content-Type': 'text/html',
-        'Accept-CH': 'Sec-CH-Prefers-Color-Scheme',
-        Vary: 'Sec-CH-Prefers-Color-Scheme',
-        'Critical-CH': 'Sec-CH-Prefers-Color-Scheme',
         'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400',
       });
+      // One copy per URL for everyone: the server does not render by colour scheme (index.html applies it in the browser).
+      expect(res.headers).not.toHaveProperty('Vary');
     });
 
     it('keeps a list for ten minutes', async () => {

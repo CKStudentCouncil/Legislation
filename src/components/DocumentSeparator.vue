@@ -1,5 +1,12 @@
 <script setup lang="ts"></script>
 
 <template>
-  <q-separator class="q-mt-sm q-mb-sm" :color="$q.dark.isActive ? 'white' : 'black'" />
+  <!-- The ink's colour, from CSS: right in the server's markup too, whichever theme the reader has. -->
+  <q-separator class="q-mt-sm q-mb-sm document-separator" />
 </template>
+
+<style scoped>
+.document-separator {
+  background: var(--label);
+}
+</style>
