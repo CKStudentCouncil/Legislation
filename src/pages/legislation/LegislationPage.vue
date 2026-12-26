@@ -160,7 +160,7 @@
 import { matClose, matDraw, matEdit, matLink, matMoreHoriz, matSearch, matSearchOff } from '@quasar/extras/material-icons';
 import LegislationFilters from 'components/legislation/LegislationFilters.vue';
 import { LegislationCategory } from 'src/ts/models.ts';
-import { lawCategoriesFor, NO_LAW_FILTER, type LawFilter } from 'src/ts/legislation-filters.ts';
+import { lawCategoriesFor, lawFilterFor, NO_LAW_FILTER, type LawFilter } from 'src/ts/legislation-filters.ts';
 import { rememberSearchState } from 'src/ts/search-state-cache.ts';
 import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'src/ts/algolia.ts';
 import { AisConfigure, AisHighlight, AisHits, AisInstantSearchSsr, AisPanel, AisRefinementList, AisSearchBox } from 'vue-instantsearch/vue3/es';
@@ -304,6 +304,13 @@ provide(AIS_SSR_INSTANCE_KEY, instantsearch);
 if (!import.meta.env.QUASAR_SERVER) {
   instantsearch.on('render', () => {
     if (instantsearch.mainIndex?.getResults()) searched.value = true;
+    // A failed search is taken back: InstantSearch returns to the last one that was answered, and the filter shown has to go with it.
+    // Left as chosen, it names laws the list is not showing, and tapping it again clears it instead of trying again. With the category menu
+    // this page had before, that second tap threw (LEGISLATION-V, -T).
+    if (instantsearch.status === 'error') {
+      const categories: string[] = instantsearch.getUiState().legislation?.refinementList?.category ?? [];
+      if ([...categories].sort().join() !== lawCategoriesFor(filter.value).sort().join()) filter.value = lawFilterFor(categories);
+    }
   });
 
   // InstantSearch and its helper are event emitters that *throw* an 'error' event nobody is
