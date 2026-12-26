@@ -7,6 +7,7 @@ import { useAuth, useFunctionAsync } from 'boot/vuefire.ts';
 import { setSentryUser } from 'boot/sentry.ts';
 import { explainAuthError, isTransientNetworkError } from 'src/ts/firebase-errors.ts';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
+import { isPublicPublished } from 'src/ts/document-permissions.ts';
 
 export const loggedInUser = ref(null) as Ref<User | null>;
 export const loggedInUserClaims = reactive({ roles: [] as string[] });
@@ -30,18 +31,6 @@ let initPromise: Promise<void> | null = null;
 // The uid the auth listener saw last, so a change of user (sign-out, or one account replacing
 // another in the same tab) can be told apart from the first callback after page load.
 let lastUid: string | null = null;
-
-// Whether an anonymous request is certain to be allowed to read this document, judged from what
-// the client cached. In firestore.rules an anonymous request reads a `documents` doc when it is
-// `published` and `Public` (canReadDocument's third branch), or when it is Public with no author
-// (legacy docs). The declassified and viewer branches both need isSignedIn(), so they never apply.
-// Only "published and Public" is kept: a legacy unpublished Public doc is dropped even though
-// anonymous could read it, and is simply fetched again on the next visit. `?.` matters: a
-// confidentiality value the enum no longer knows rehydrates to undefined, and that must count as
-// "not public" rather than throw halfway through clearing the cache.
-function isPublicPublished(d: models.Document): boolean {
-  return d.published === true && d.confidentiality?.firebase === 'Public';
-}
 
 // useDocumentStore().loadDocument()/loadLawsuit() cache whatever the signed-in user's rules let
 // them read and then serve it back without asking Firestore again, so on sign-out the same tab

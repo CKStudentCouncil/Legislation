@@ -60,6 +60,14 @@ const NONE: DocumentPermissions = {
   canRename: false,
 };
 
+/**
+ * Whether firestore.rules let a visitor who is not signed in read the document: published and Public, the one branch of canReadDocument() that
+ * needs no account. A confidentiality the enum no longer knows rehydrates to undefined, which counts as not public here and does not throw.
+ */
+export function isPublicPublished(doc: PermissionSubject): boolean {
+  return doc.published === true && doc.confidentiality?.firebase === 'Public';
+}
+
 export function documentPermissions(doc: PermissionSubject | null | undefined, actor: PermissionActor | null | undefined): DocumentPermissions {
   if (!doc || !actor) return NONE;
   const email = actor.email || undefined;
