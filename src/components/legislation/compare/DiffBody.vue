@@ -3,7 +3,7 @@
     <template v-for="(block, i) of blocks" :key="i">
       <button v-if="block.fold && !opened.has(i)" class="fold-button diff-body__fold" type="button" @click="open(i)">
         <q-icon :name="matUnfoldMore" class="no-print" size="16px" />
-        {{ block.lines.length }} {{ block.unit }}未修正
+        {{ block.lines.length }} {{ prose ? '段' : block.unit }}未修正
       </button>
       <template v-else>
         <p
@@ -11,7 +11,7 @@
           :key="j"
           :class="['diff-line', { 'diff-line--item': line.item, 'diff-line--sub': line.item && SUB_ITEM.test(line.after ?? line.before ?? '') }]"
         >
-          <span v-if="!line.item" aria-hidden="true" class="diff-line__no">{{ numberOf(line) }}</span>
+          <span v-if="!line.item && !prose" aria-hidden="true" class="diff-line__no">{{ numberOf(line) }}</span>
           <!-- One line: the text keeps its own spaces, so none may come from the markup. -->
           <span class="diff-line__text"
             ><template v-if="plain">{{ side === 'old' ? line.before : line.after }}</template
@@ -32,17 +32,18 @@ import DiffText from 'components/legislation/compare/DiffText.vue';
 import { trackChoice } from 'src/ts/analytics.ts';
 
 // The text of a clause, paragraph by paragraph, marked against its other version. A side shows only its own lines; `plain` shows that
-// side as it reads, unmarked.
+// side as it reads, unmarked. `prose` is for text that is not a clause (the body of a 公文), whose paragraphs have no 項 numbers.
 const props = withDefaults(
   defineProps<{
     before?: string;
     after?: string;
     side?: 'both' | 'old' | 'new';
     plain?: boolean;
+    prose?: boolean;
     /** Gather runs of unchanged paragraphs behind a button. */
     fold?: boolean;
   }>(),
-  { before: '', after: '', side: 'both', plain: false, fold: true },
+  { before: '', after: '', side: 'both', plain: false, prose: false, fold: true },
 );
 const emit = defineEmits<{ expand: [] }>();
 

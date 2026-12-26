@@ -81,6 +81,23 @@ export function canNameDocument(key: string): boolean {
   return !key.includes('/') && key !== '.' && key !== '..' && !/^__[\s\S]*__$/.test(key);
 }
 
+// The fields of a 公文 that change without anyone having edited it: who has read it, who saved it last, and the triggers' own markers. The history
+// trigger (functions/src/history.ts) records no version for a write that changes only these, and the history viewer lists none of them as a change.
+export const HISTORY_IGNORED_FIELDS: readonly string[] = ['read', 'lastEditedAt', 'lastEditedBy', 'revertSource', 'lawsuitRoot'];
+
+// What reverting to an earlier version leaves as it is now: who owns the 公文, who may do what with it, and who has read it. revertDocument keeps
+// them, so the history viewer does not count them among what a revert would change.
+export const REVERT_KEPT_FIELDS: readonly string[] = [
+  'authorEmail',
+  'viewers',
+  'viewerEmails',
+  'editorRoles',
+  'editorEmails',
+  'managerRoles',
+  'managerEmails',
+  'read',
+];
+
 // Where the list of laws on `/` and `/legislation` records when it last changed. The ID-cache trigger writes it (Admin SDK); the SSR server reads it
 // with no credentials, to know whether the search result it kept is still the list (src/ts/search-state-cache.ts).
 //

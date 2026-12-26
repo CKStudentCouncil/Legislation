@@ -7,7 +7,7 @@ import { callerOf, documentAccess, isLegacySteward } from './access';
 import { onCall } from './sentry';
 import { globalFunctionOptions } from './options';
 import type { WriteEvent } from './write-event';
-import { generateHistoryContentId, historyDatePrefix } from '../../src/ts/shared-utils';
+import { HISTORY_IGNORED_FIELDS, REVERT_KEPT_FIELDS, generateHistoryContentId, historyDatePrefix } from '../../src/ts/shared-utils';
 import * as logger from 'firebase-functions/logger';
 import { onlyJudicialShareChanged } from './judicial-share';
 
@@ -16,7 +16,7 @@ const ALREADY_EXISTS = 6;
 
 // Fields that, when changed alone, should NOT create a new history version. lawsuitRoot is the threadLawsuit trigger's bookkeeping
 // (functions/src/lawsuits.ts), rewritten whenever another document of the thread moves, so it is never an edit of this one.
-const IGNORED_FIELDS = new Set(['read', 'lastEditedAt', 'lastEditedBy', 'revertSource', 'lawsuitRoot']);
+const IGNORED_FIELDS = new Set(HISTORY_IGNORED_FIELDS);
 
 // publishedAt is stored as an explicit null on a document without a publish time, because Firestore leaves a document that lacks a field out of
 // an orderBy on it. Documents written before that lack it (a one-off backfill has since given each of them the null, and a browser on an old bundle still
@@ -109,7 +109,6 @@ export const revertDocument = onCall(globalFunctionOptions, async (request) => {
   }
 
   const caller = callerOf(request);
-  const PERMISSION_FIELDS = ['authorEmail', 'viewers', 'viewerEmails', 'editorRoles', 'editorEmails', 'managerRoles', 'managerEmails', 'read'];
 
   await db.runTransaction(async (transaction) => {
     const docRef = db.collection('documents').doc(docId);
@@ -139,7 +138,7 @@ export const revertDocument = onCall(globalFunctionOptions, async (request) => {
 
     // Full set of the snapshot, but keep the LIVE ownership/permission/read fields.
     const restored: Record<string, any> = { ...snapshot };
-    for (const f of PERMISSION_FIELDS) {
+    for (const f of REVERT_KEPT_FIELDS) {
       if (f in live) restored[f] = live[f];
       else delete restored[f];
     }

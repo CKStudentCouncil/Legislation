@@ -124,7 +124,7 @@
   </FormDialog>
   <DocumentDialog v-model="editing" :action="action" :shareable="canManageCollaborators" @canceled="action = null" @submit="update" />
   <DocumentCollaboratorsDialog v-if="docu" v-model="managingCollaborators" :doc="docu" :docId="currentId()" :isOwner="canOwnDoc" />
-  <DocumentHistoryDialog v-if="docu" v-model="showHistory" :docId="currentId()" :currentDoc="docu" :canRevert="canEdit" />
+  <DocumentHistoryDialog v-if="docu" v-model="showHistory" :docId="currentId()" :canRevert="canEdit" />
 </template>
 
 <script lang="ts" setup>
@@ -439,7 +439,8 @@ async function submitId() {
     // Normal owners already satisfy this; a legacy/unowned doc claims authorship on rename.
     // Built on a copy: docu is the live document, and an early return below (ID already taken, write refused) used to leave it
     // carrying the new number while still stored under the old key, for the next save to persist.
-    const copy = { ...docu.value!, idPrefix: editingIdPrefix.value, idNumber: editingIdNumber.value };
+    // renamedFrom is all the new document's history has to tell that it was renamed: its versions start over at this create.
+    const copy = { ...docu.value!, idPrefix: editingIdPrefix.value, idNumber: editingIdNumber.value, renamedFrom: oldId };
     if (!copy.authorEmail || copy.authorEmail === 'legacy') {
       copy.authorEmail = loggedInUser.value?.email ?? undefined;
     }
