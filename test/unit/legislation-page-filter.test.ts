@@ -20,7 +20,7 @@ import {
   QSkeleton,
   Quasar,
 } from 'quasar';
-import { h } from 'vue';
+import { h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LegislationPage from 'pages/legislation/LegislationPage.vue';
@@ -71,6 +71,8 @@ const unreachable = { status: 0, isTimedOut: false, content: 'Network request fa
 
 describe('the law list filter when a search fails', () => {
   let page: VueWrapper;
+  // Whether the reader is still on the page: it is taken out of the layout as a navigation does, and the app around it stays.
+  const open = ref(true);
 
   const listed = () => page.findAll('.law-row__title').map((title) => title.text());
   const level = (label: string) => page.findAll('.law-filter__levels .q-btn').find((button) => button.text() === label)!;
@@ -81,6 +83,7 @@ describe('the law list filter when a search fails', () => {
       .map((button) => button.text());
 
   beforeEach(async () => {
+    open.value = true;
     // jsdom has none, and Quasar's layout watches its size with one.
     vi.stubGlobal(
       'ResizeObserver',
@@ -97,7 +100,7 @@ describe('the law list filter when a search fails', () => {
     });
     await router.push('/legislation');
     page = mount(
-      { render: () => h(QLayout, null, () => h(QPageContainer, null, () => h(LegislationPage))) },
+      { render: () => h(QLayout, null, () => h(QPageContainer, null, () => (open.value ? h(LegislationPage) : null))) },
       {
         global: {
           plugins: [
@@ -143,5 +146,29 @@ describe('the law list filter when a search fails', () => {
     await level('命令').trigger('click');
     await vi.waitFor(() => expect(chosen()).toEqual(['憲章']));
     expect(listed()).toEqual(['建國中學班聯會憲章']);
+  });
+
+  // InstantSearch drops its listeners with the page, and its emitters throw an 'error' that nobody listens for (LEGISLATION-E).
+  it('lets a search go quietly that fails after the page was left', async () => {
+    let fail = () => {};
+    const connection = new Promise<typeof unreachable>((resolve) => (fail = () => resolve(unreachable)));
+    send.mockReset().mockImplementation(() => connection);
+    const uncaught = vi.fn();
+    process.on('unhandledRejection', uncaught);
+    try {
+      await level('命令').trigger('click');
+      await vi.waitFor(() => expect(send).toHaveBeenCalled());
+      open.value = false;
+      await nextTick();
+      expect(page.find('.law-filter__levels').exists()).toBe(false);
+
+      fail();
+      // The client tries its other hosts before it gives up.
+      await vi.waitFor(() => expect(send.mock.calls.length).toBeGreaterThan(1));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(uncaught).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', uncaught);
+    }
   });
 });

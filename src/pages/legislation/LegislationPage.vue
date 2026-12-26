@@ -335,7 +335,7 @@ if (!import.meta.env.QUASAR_SERVER) {
   // disposes it, and a parent's beforeUnmount runs before its children's.
   let disposedHelper: any = null;
   onBeforeUnmount(() => {
-    disposedHelper = instantsearch.mainHelper;
+    disposedHelper = instantsearch.helper;
   });
   onUnmounted(() => {
     disposedHelper?.on('error', () => {});
