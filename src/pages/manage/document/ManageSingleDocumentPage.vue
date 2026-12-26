@@ -159,7 +159,7 @@ import AttachmentListEditor from 'components/AttachmentListEditor.vue';
 import DocumentRenderer from 'components/documents/DocumentRenderer.vue';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainWriteError } from 'src/ts/firebase-errors.ts';
-import { sanitizeEditorHtml } from 'src/ts/editor-sanitize.ts';
+import { sanitizeEditorHtml, stripTextColors } from 'src/ts/editor-sanitize.ts';
 import { formatDocumentId, getReign } from 'src/ts/shared-utils.ts';
 import { useDocument } from 'vuefire';
 import { useFunctionAsync } from 'boot/vuefire.ts';
@@ -261,7 +261,7 @@ async function submitContent() {
   const saved = await withLoading(
     () =>
       updateDoc(doc(documentsCollection(), currentId()), {
-        content: content.value,
+        content: stripTextColors(content.value),
         ...stamp(),
       }),
     '編輯失敗',

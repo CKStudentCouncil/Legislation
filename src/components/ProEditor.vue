@@ -68,3 +68,18 @@ const parentValue = computed({
   },
 });
 </script>
+
+<style scoped lang="scss">
+// The editor shows text as readers will get it (sanitize.ts drops every colour): otherwise text just pasted off a dark screen is invisible
+// here, or black text reads fine here and not in the other theme. !important because what it overrides is inline on the pasted elements.
+:deep(.q-editor__content *) {
+  color: inherit !important;
+  -webkit-text-fill-color: currentcolor !important;
+  background: transparent !important;
+  opacity: 1 !important;
+}
+
+:deep(.q-editor__content a) {
+  color: var(--accent) !important;
+}
+</style>

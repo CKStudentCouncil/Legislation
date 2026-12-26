@@ -10,6 +10,10 @@ const REMOVED_ELEMENTS = new Set(['script', 'noscript', 'base']);
 // Elements that embed another document or plugin content. They are kept; only the forms that can run script are stripped from them.
 const EMBED_ELEMENTS = new Set(['iframe', 'frame', 'object', 'embed', 'portal', 'fencedframe']);
 
+// The colours pasted text brings from the page it was copied off (see sanitize.ts): a 公文 has none of its own.
+const COLOR_PROPERTIES = ['color', 'background', 'background-color', '-webkit-text-fill-color', 'caret-color', 'opacity'];
+const COLOR_ATTRIBUTES = ['color', 'bgcolor'];
+
 // SVG animation can rewrite a link target or handler after the static attribute checks below have run.
 const ANIMATION_ELEMENTS = new Set(['animate', 'set', 'animatetransform', 'animatemotion']);
 const ANIMATED_ATTRIBUTE = /^(?:xlink:)?(?:href|src|action|formaction|on.*)$/;
@@ -46,6 +50,25 @@ function isUnsafeElement(el: Element, tag: string): boolean {
   return ANIMATION_ELEMENTS.has(tag) && ANIMATED_ATTRIBUTE.test((el.getAttribute('attributeName') ?? '').trim().toLowerCase());
 }
 
+/** Takes every colour off one element and reports whether it had any. */
+function removeColors(el: Element): boolean {
+  let changed = false;
+  for (const name of COLOR_ATTRIBUTES) {
+    if (!el.hasAttribute(name)) continue;
+    el.removeAttribute(name);
+    changed = true;
+  }
+  const style = (el as Partial<HTMLElement>).style;
+  if (!style || !el.hasAttribute('style')) return changed;
+  for (const property of COLOR_PROPERTIES) {
+    if (!style.getPropertyValue(property)) continue;
+    style.removeProperty(property);
+    changed = true;
+  }
+  if (changed && !el.getAttribute('style')) el.removeAttribute('style');
+  return changed;
+}
+
 /** Removes everything above from `root` (including `<template>` contents) and reports whether anything had to go. */
 function strip(root: ParentNode): boolean {
   let changed = false;
@@ -62,6 +85,7 @@ function strip(root: ParentNode): boolean {
         changed = true;
       }
     }
+    if (removeColors(el)) changed = true;
     const templateContent = tag === 'template' ? (el as HTMLTemplateElement).content : undefined;
     if (templateContent && strip(templateContent)) changed = true;
   }
@@ -73,6 +97,20 @@ function parse(html: string): HTMLElement {
   const container = document.implementation.createHTMLDocument('').createElement('div');
   container.innerHTML = html;
   return container;
+}
+
+/**
+ * The body as it should be stored: the same HTML with no colour on anything. Used on the way into the database, so unlike
+ * sanitizeEditorHtml it removes nothing else and can never answer ''. HTML without a colour is returned byte-for-byte.
+ */
+export function stripTextColors(html: string): string {
+  if (!html) return html;
+  const container = parse(html);
+  let changed = false;
+  for (const el of Array.from(container.querySelectorAll('*'))) {
+    if (removeColors(el)) changed = true;
+  }
+  return changed ? container.innerHTML : html;
 }
 
 /**

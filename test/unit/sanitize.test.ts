@@ -47,10 +47,8 @@ describe('customSanitize', () => {
   });
 
   describe('the editor features it deliberately allows', () => {
-    it('keeps <font color size> and nothing else on <font>', () => {
-      expect(customSanitize('<font color="#ff0000" size="5" face="Comic Sans" onclick="x()">t</font>')).toBe(
-        '<font color="#ff0000" size="5">t</font>',
-      );
+    it('keeps <font size> and nothing else on <font>', () => {
+      expect(customSanitize('<font color="#ff0000" size="5" face="Comic Sans" onclick="x()">t</font>')).toBe('<font size="5">t</font>');
     });
 
     it('keeps a whitelisted style on <div>', () => {
@@ -60,13 +58,6 @@ describe('customSanitize', () => {
     it('strips styles that are not on the list', () => {
       const out = customSanitize('<div style="position:fixed;top:0;left:0;text-align:right">t</div>');
       expect(out).toBe('<div style="text-align:right">t</div>');
-    });
-
-    it('accepts hex and rgb colours, refuses anything that is not one', () => {
-      expect(customSanitize('<div style="color:#1a2B3c">t</div>')).toContain('color:#1a2B3c');
-      expect(customSanitize('<div style="color:rgb(1, 2, 3)">t</div>')).toContain('color:rgb(1, 2, 3)');
-      expect(customSanitize('<div style="color:expression(alert(1))">t</div>')).toBe('<div>t</div>');
-      expect(customSanitize('<div style="color:red">t</div>')).toBe('<div>t</div>');
     });
 
     it('accepts px/em/% and keyword font sizes on <div>, nothing else', () => {
@@ -82,6 +73,24 @@ describe('customSanitize', () => {
       // dead; the editor writes <div style> and <font>, which is why nobody noticed. It is gone, and this output is what it always was.)
       expect(customSanitize('<p style="font-size:12px">t</p>')).toBe('<p>t</p>');
       expect(customSanitize('<span style="color:#fff">t</span>')).toBe('<span>t</span>');
+    });
+  });
+
+  // Text pasted off a dark screen is near-white and was invisible on the page; black is invisible the same way in the dark theme.
+  describe('no colour of its own', () => {
+    it.each([
+      ['<div style="color:rgb(241, 242, 244)">t</div>', '<div>t</div>'],
+      ['<div style="color:#fff">t</div>', '<div>t</div>'],
+      ['<div style="color:white">t</div>', '<div>t</div>'],
+      ['<div style="color:#000000;text-align:center">t</div>', '<div style="text-align:center">t</div>'],
+      ['<div style="background-color:rgb(24, 24, 24)">t</div>', '<div>t</div>'],
+      ['<div style="background:#fff;opacity:0;-webkit-text-fill-color:#fff">t</div>', '<div>t</div>'],
+      ['<span style="color:#fff">t</span>', '<span>t</span>'],
+      ['<font color="#ffffff">t</font>', '<font>t</font>'],
+      ['<table><tbody><tr><td bgcolor="#000000">t</td></tr></tbody></table>', '<table><tbody><tr><td>t</td></tr></tbody></table>'],
+      ['<p class="text-white">t</p>', '<p>t</p>'],
+    ])('%s', (html, expected) => {
+      expect(customSanitize(html)).toBe(expected);
     });
   });
 
