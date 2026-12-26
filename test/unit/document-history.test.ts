@@ -220,7 +220,22 @@ describe('diffAttachments', () => {
   });
 });
 
+describe('diffDocuments across a change of 公文字號', () => {
+  it('says the number once, not again as where it came from', () => {
+    const renamed = { ...stored, idNumber: '0810100002', renamedFrom: '建班立議函字第0810100001號' };
+    expect(diffDocuments(stored, renamed)).toMatchObject([
+      { key: 'documentId', before: '建班立議函字第0810100001號', after: '建班立議函字第0810100002號' },
+    ]);
+  });
+});
+
 describe('revertedForm', () => {
+  it('keeps the number the document has now, so restoring a version from before a rename does not move it', () => {
+    const current = { ...stored, idNumber: '0810100002', renamedFrom: '建班立議函字第0810100001號' };
+    const version = { ...stored, subject: '舊主旨' };
+    expect(diffDocuments(current, revertedForm(current, version)).map((c) => c.label)).toEqual(['主旨']);
+  });
+
   it('keeps the owner and grants the document has now, as revertDocument does', () => {
     const current = { ...stored, authorEmail: 'new@example.test', editorRoles: ['Speaker'] };
     const version = { ...stored, subject: '舊主旨', authorEmail: 'old@example.test', managerEmails: ['gone@example.test'] };

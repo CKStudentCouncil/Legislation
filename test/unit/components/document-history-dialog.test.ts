@@ -174,10 +174,31 @@ describe('DocumentHistoryDialog', () => {
     }
   });
 
-  it('says where a renamed document came from', async () => {
+  it('shows a change of 公文字號 as a change, with the versions from before it under it', async () => {
+    const old = { ...snapshot, idNumber: '0810100009' };
+    const renamed = { ...snapshot, renamedFrom: '建班立議函字第0810100009號' };
+    server.pages = [
+      page([{ ...version('2', 'create', renamed), renamedFrom: renamed.renamedFrom }, version(`${renamed.renamedFrom}/1`, 'create', old)]),
+    ];
+    const wrapper = await open(renamed);
+    expect(listed(wrapper)[0]).toContain('更改字號');
+    expect(listed(wrapper)[0]).toContain('字號');
+    expect(listed(wrapper)[1]).toContain('建立');
+    const view = wrapper.find('.history__view').text();
+    expect(view).toContain('建班立議函字第0810100009號');
+    expect(view).toContain('建班立議函字第0810100001號');
+
+    // Restoring what it was before brings back no old number.
+    await wrapper.findAll('nav li button')[1]!.trigger('click');
+    expect(wrapper.find('[data-label="還原至此版本"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('says where a renamed document came from when the versions before it cannot be found', async () => {
     server.pages = [page([version('1', 'create', { ...snapshot, renamedFrom: '建班立議函字第0810100009號' })])];
     const wrapper = await open(snapshot);
     expect(listed(wrapper)[0]).toContain('更改字號');
-    expect(wrapper.find('.history__view').text()).toContain('公文字號由 建班立議函字第0810100009號 改為 建班立議函字第0810100001號');
+    expect(wrapper.find('.history__view').text()).toContain(
+      '公文字號由 建班立議函字第0810100009號 改為 建班立議函字第0810100001號。找不到更改字號之前的版本紀錄。',
+    );
   });
 });

@@ -68,9 +68,9 @@
             <p v-if="canRevert && revertChanges?.length === 0" class="field-note">內容和目前版本相同，沒有可以還原的地方。</p>
 
             <template v-if="view === 'changes'">
-              <template v-if="selected.changeType === 'create'">
+              <template v-if="!follows(selected)">
                 <p v-if="selected.snapshot.renamedFrom" class="notice">
-                  公文字號由 {{ selected.snapshot.renamedFrom }} 改為 {{ docId }}。更改字號之前的版本紀錄留在原字號下，這裡看不到。
+                  公文字號由 {{ selected.snapshot.renamedFrom }} 改為 {{ numberOf(selected.snapshot) }}。找不到更改字號之前的版本紀錄。
                 </p>
                 <p v-else class="field-note">公文在這一版建立。</p>
                 <DocumentVersionPreview :snapshot="selected.snapshot" />
@@ -120,6 +120,7 @@ import type * as models from 'src/ts/models.ts';
 import DocumentChanges from 'components/documents/history/DocumentChanges.vue';
 import DocumentVersionPreview from 'components/documents/history/DocumentVersionPreview.vue';
 import { diffDocuments, revertedForm, summarizeChanges } from 'src/ts/document-history.ts';
+import { formatDocumentId } from 'src/ts/shared-utils.ts';
 import type { StoredDocument } from 'src/ts/document-history.ts';
 import { notifyError, notifySuccess } from 'src/ts/utils.ts';
 import { explainFunctionError } from 'src/ts/firebase-errors.ts';
@@ -134,6 +135,8 @@ interface HistoryVersion {
   editedBy: models.DocumentEditor | null;
   changeType: 'create' | 'update' | 'revert';
   parentVersionId: string | null;
+  // On the creation that a change of 公文字號 made: the number before it, when the server found the versions under that number to follow.
+  renamedFrom?: string | null;
 }
 
 const props = defineProps<{
@@ -271,19 +274,24 @@ watch(
   { immediate: true },
 );
 
+// Whether there is a version before this one: every one but a creation, and the creation a change of 公文字號 made when the trail goes on.
+const follows = (v: HistoryVersion) => v.changeType !== 'create' || !!v.renamedFrom;
+const numberOf = (snapshot: StoredDocument) =>
+  formatDocumentId((snapshot.idPrefix as string | undefined) ?? '', (snapshot.idNumber as string | undefined) ?? '');
+
 function kindOf(v: HistoryVersion): { label: string; class: string } {
   if (v.changeType === 'revert') return { label: '還原', class: 'tag--warn' };
   if (v.changeType !== 'create') return { label: '編輯', class: '' };
   // A change of 公文字號 is the creation of a document under the new one (see submitId on the manage page).
-  return { label: v.snapshot.renamedFrom ? '更改字號' : '建立', class: 'tag--accent' };
+  return { label: v.renamedFrom || v.snapshot.renamedFrom ? '更改字號' : '建立', class: 'tag--accent' };
 }
 
-// Every version with what it changed: the difference from the one before it in the list. `changes` is undefined for a creation, and for the
-// oldest version loaded, which has nothing here to be compared with.
+// Every version with what it changed: the difference from the one before it in the list. `changes` is undefined for a creation that follows
+// nothing, and for the oldest version loaded, which has nothing here to be compared with.
 const rows = computed(() =>
   versions.value.map((version, i) => {
     const older = versions.value[i + 1];
-    const changes = version.changeType !== 'create' && older ? diffDocuments(older.snapshot, version.snapshot) : undefined;
+    const changes = follows(version) && older ? diffDocuments(older.snapshot, version.snapshot) : undefined;
     return { version, changes, kind: kindOf(version), summary: changes ? summarizeChanges(changes).join('、') : '' };
   }),
 );
@@ -299,7 +307,7 @@ watch(
   () => [selected.value, view.value] as const,
   () => {
     const version = selected.value;
-    if (view.value !== 'changes' || !version || version.changeType === 'create') return;
+    if (view.value !== 'changes' || !version || !follows(version)) return;
     if (versions.value[versions.value.length - 1]?.versionId === version.versionId) void loadMore();
   },
 );
@@ -328,7 +336,8 @@ function confirmRevert() {
   if (published?.kind === 'value') {
     message += published.after === '草稿' ? '公文會變回草稿，公開頁面將無法檢視。' : '公文會回到已發布狀態，但不會寄出通知信。';
   }
-  message += '目前的權限設定會保留，歷史紀錄也不會刪除。';
+  const oldNumber = numberOf(version.snapshot) !== props.docId;
+  message += `目前的${oldNumber ? '公文字號和' : ''}權限設定會保留，歷史紀錄也不會刪除。`;
   confirmAction({ title: '還原版本', message, ok: '還原至此版本' }, () => void revert(version.versionId));
 }
 

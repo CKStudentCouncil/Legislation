@@ -378,7 +378,9 @@ function compareField(f: Field, before: StoredDocument, after: StoredDocument, t
 /** Every difference between two versions, in the order the sections are read. */
 export function diffDocuments(before: StoredDocument, after: StoredDocument): FieldChange[] {
   const type = text(after.type) || text(before.type);
-  const changes = FIELDS.map((f) => compareField(f, before, after, type)).filter((change) => change !== undefined);
+  let changes = FIELDS.map((f) => compareField(f, before, after, type)).filter((change) => change !== undefined);
+  // Where the two numbers differ, 公文字號 already says what 原公文字號 would.
+  if (changes.some((c) => c.key === 'documentId')) changes = changes.filter((c) => c.key !== 'renamedFrom');
   const unnamed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !NAMED.has(key)).sort();
   for (const key of unnamed) {
     if (sameValue(before[key], after[key])) continue;
@@ -394,7 +396,7 @@ export function summarizeChanges(changes: FieldChange[]): string[] {
   return tags.includes('發布') || tags.includes('撤回') ? tags.filter((tag) => tag !== '發布時間') : tags;
 }
 
-/** What `current` would become if `version` were restored: revertDocument (functions/src/history.ts) keeps the live owner and grants. */
+/** What `current` would become if `version` were restored: revertDocument (functions/src/history.ts) keeps the live number, owner and grants. */
 export function revertedForm(current: StoredDocument, version: StoredDocument): StoredDocument {
   const restored: StoredDocument = { ...version };
   for (const key of REVERT_KEPT_FIELDS) {
