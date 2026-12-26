@@ -19,31 +19,51 @@ interface Stretch {
   docId: string;
   prefix: string;
   query: Query;
-  /** For an earlier ID, the createdAt of the renamed document, which the copy took with it. Undefined for the document as it is now. */
-  createdAt?: number;
+  /** For an earlier ID, what the renamed document left there. Undefined for the document as it is now. */
+  left?: {
+    /** The renamed document's createdAt, which the copy took with it. */
+    createdAt: number;
+    /** When the change of ID was saved, and when the creation it made was recorded. */
+    savedAt: number;
+    recordedAt: number;
+  };
 }
 
 // Entries read per query, so that neither the whole history nor much of it is ever in memory at once.
 const QUERY_LIMIT = 10;
 // A 公文 is renamed once or twice to correct its number.
 const MAX_RENAMES = 20;
-// An edit made just before a rename can be recorded just after it, because each write is recorded by its own run of the trigger.
-const LATE_ENTRY_MS = 30_000;
+// Each write is recorded by its own run of the trigger, so a write made just before a change of ID can be recorded well after it (18 seconds has
+// been seen).
+const LATE_ENTRY_MS = 60_000;
 
 const historyOf = (docId: string) => db.collection('documents').doc(docId).collection('history');
 const millis = (value: unknown) => (value instanceof Timestamp ? value.toMillis() : 0);
+// When the write an entry records was made, by the clock of whoever saved it. editedAt is when the trigger got to it, which need not be in the
+// same order.
+const savedAt = (data: DocumentData) => millis(data.snapshot?.lastEditedAt) || millis(data.editedAt);
 
 async function* entriesOf(transaction: Transaction, stretch: Stretch, after?: DocumentSnapshot) {
+  const { left } = stretch;
   let cursor = after;
+  // For an earlier ID, when the creation met on the way back was saved.
+  let began: number | undefined;
   for (;;) {
     const page = await transaction.get((cursor ? stretch.query.startAfter(cursor) : stretch.query).limit(QUERY_LIMIT));
     for (const d of page.docs) {
-      if (stretch.createdAt === undefined) yield d;
-      else {
-        if (millis(d.data().snapshot?.createdAt) === stretch.createdAt) yield d;
-        // Where the renamed document began. Anything older under this ID belongs to another document.
-        if (d.data().changeType === 'create') return;
+      if (!left) {
+        yield d;
+        continue;
       }
+      const data = d.data();
+      const saved = savedAt(data);
+      const creation = data.changeType === 'create';
+      // Saved after the document had gone: whatever has been under this ID since. A later creation can be recorded ahead of the change of ID.
+      if (saved >= left.savedAt && (creation || millis(data.editedAt) >= left.recordedAt)) continue;
+      // Saved before the document, or an earlier one, was created here: nothing from there back belongs to this one.
+      if (began !== undefined && saved < began) return;
+      if (millis(data.snapshot?.createdAt) === left.createdAt) yield d;
+      if (creation) began = saved;
     }
     if (page.size < QUERY_LIMIT) return;
     cursor = page.docs[page.size - 1];
@@ -75,18 +95,14 @@ async function earlierStretch(transaction: Transaction, creation: DocumentSnapsh
   const oldId: unknown = repaired ?? entry.snapshot?.renamedFrom;
   if (typeof oldId !== 'string' || !oldId || oldId === docId || !canNameDocument(oldId) || !(entry.editedAt instanceof Timestamp)) return;
 
-  const history = historyOf(oldId);
-  const late = Timestamp.fromMillis(entry.editedAt.toMillis() + LATE_ENTRY_MS);
-  // The old ID may have been taken again by then, and that document's creation is where to stop looking.
-  const since = await transaction.get(
-    history.where('editedAt', '>=', entry.editedAt).where('editedAt', '<', late).orderBy('editedAt', 'asc').limit(QUERY_LIMIT),
-  );
-  const until: Timestamp = since.docs.find((d) => d.data().changeType === 'create')?.data().editedAt ?? late;
+  const recordedAt = entry.editedAt.toMillis();
   const stretch: Stretch = {
     docId: oldId,
     prefix: `${oldId}/`,
-    createdAt: millis(entry.snapshot?.createdAt),
-    query: history.where('editedAt', '<', until).orderBy('editedAt', 'desc'),
+    left: { createdAt: millis(entry.snapshot?.createdAt), savedAt: savedAt(entry), recordedAt },
+    query: historyOf(oldId)
+      .where('editedAt', '<', Timestamp.fromMillis(recordedAt + LATE_ENTRY_MS))
+      .orderBy('editedAt', 'desc'),
   };
   const newest = await entriesOf(transaction, stretch).next();
   if (newest.done) return;
@@ -117,7 +133,7 @@ export async function* trail(transaction: Transaction, live: DocumentSnapshot, a
       }
       yield { id: prefix + d.id, data, renamedFrom: creation ? (earlier?.docId ?? null) : null };
     }
-    if (!created && stretch.createdAt === undefined) {
+    if (!created && !stretch.left) {
       // The page before this one ended with the creation, so it was not read here.
       const oldest = await transaction.get(own.orderBy('editedAt', 'asc').limit(QUERY_LIMIT));
       const creation = oldest.docs.find((d) => d.data().changeType === 'create');

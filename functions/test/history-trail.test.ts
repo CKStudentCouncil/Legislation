@@ -142,10 +142,34 @@ describe('the history of a document that changed its 公文字號', () => {
 
   it('keeps an edit that was recorded just after the rename', async () => {
     record(OLD, 10, 'create', snapshot(OLD));
-    record(NEW, 31, 'create', snapshot(NEW, { renamedFrom: OLD }));
-    const late = record(OLD, 33, 'update', snapshot(OLD, { subject: '最後一筆' }));
+    record(NEW, 31, 'create', snapshot(NEW, { renamedFrom: OLD, lastEditedAt: at(29) }));
+    const late = record(OLD, 33, 'update', snapshot(OLD, { subject: '最後一筆', lastEditedAt: at(25) }));
     live(NEW, 30, snapshot(NEW, { renamedFrom: OLD }));
     expect(ids(await list(NEW))).toEqual(['e002', `${OLD}/${late}`, `${OLD}/e001`]);
+  });
+
+  // The trigger of one write can be far slower than the next one's, so records are not always in the order the writes were made.
+  it('follows the change when the creation under the old number was recorded after the one under the new', async () => {
+    record(OLD, 40, 'create', snapshot(OLD, { lastEditedAt: at(10) }));
+    record(NEW, 31, 'create', snapshot(NEW, { renamedFrom: OLD, lastEditedAt: at(29) }));
+    live(NEW, 30, snapshot(NEW, { renamedFrom: OLD }));
+    expect(ids(await list(NEW))).toEqual(['e002', `${OLD}/e001`]);
+  });
+
+  it('keeps an edit that was recorded ahead of the creation it followed', async () => {
+    record(OLD, 12, 'update', snapshot(OLD, { subject: '改', lastEditedAt: at(11) }));
+    record(OLD, 13, 'create', snapshot(OLD, { lastEditedAt: at(10) }));
+    record(NEW, 31, 'create', snapshot(NEW, { renamedFrom: OLD, lastEditedAt: at(29) }));
+    live(NEW, 30, snapshot(NEW, { renamedFrom: OLD }));
+    expect(ids(await list(NEW))).toEqual(['e003', `${OLD}/e002`, `${OLD}/e001`]);
+  });
+
+  it('is not cut short by a return to the number that was recorded ahead of the change before it', async () => {
+    record(OLD, 11, 'create', snapshot(OLD, { lastEditedAt: at(10) }));
+    record(NEW, 40, 'create', snapshot(NEW, { renamedFrom: OLD, lastEditedAt: at(20) }));
+    record(OLD, 27, 'create', snapshot(OLD, { renamedFrom: NEW, lastEditedAt: at(26) }));
+    live(OLD, 26, snapshot(OLD, { renamedFrom: NEW }));
+    expect(ids(await list(OLD))).toEqual(['e003', `${NEW}/e002`, `${OLD}/e001`]);
   });
 
   it('stops where the renamed document began, and before a later one that took the old number', async () => {
