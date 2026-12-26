@@ -15,6 +15,10 @@ const sanitizeDefaults = (
  * the server-rendered HTML (see SafeHtml.vue). This module is only imported by
  * SafeHtml, so sanitize-html stays code-split with the lazy /document route chunk
  * instead of the global bundle.
+ *
+ * No colour survives, on text or behind it: a body takes the theme's colour. The editor has no colour control, so a colour in a body came in
+ * with pasted text, meant for the background it was copied from, and near-white (off a dark screen) or black is unreadable here in one theme.
+ * Keep it that way here even though the editor strips colours too: this is what covers bodies already stored and ones written another way.
  */
 export function customSanitize(text: string): string {
   return sanitize(text, {
@@ -23,13 +27,11 @@ export function customSanitize(text: string): string {
     // permanently mutate sanitize-html's shared global defaults (a process-wide side effect).
     allowedAttributes: {
       ...sanitizeDefaults.allowedAttributes,
-      font: ['color', 'size'],
+      font: ['size'],
       div: ['style'],
     },
     allowedStyles: {
       '*': {
-        // Match HEX and RGB
-        color: [/^#(0x)?[0-9a-f]+$/i, /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/],
         'text-align': [/^left$/, /^right$/, /^center$/],
         // Match any number with px, em, %, or small, medium, large
         'font-size': [/^\d+(px|em|%)$/, /^(small|medium|large)$/],

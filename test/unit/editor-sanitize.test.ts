@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { sanitizeEditorHtml } from 'src/ts/editor-sanitize.ts';
+import { sanitizeEditorHtml, stripTextColors } from 'src/ts/editor-sanitize.ts';
 
 // What a browser would find to run in `html`: the elements and attributes that carry script, read from the parsed DOM rather than guessed at from the
 // text (an `onerror=` that sits inside a quoted attribute value is inert and must not count).
@@ -151,5 +151,29 @@ describe('sanitizeEditorHtml', () => {
       ]);
       expect(hazards('<img title="onerror=alert(1)">')).toEqual([]);
     });
+  });
+});
+
+// What is saved, and what the editor is opened with: pasted text loses the colours of the page it was copied from.
+describe('stripTextColors', () => {
+  it.each([
+    ['<div style="color: rgb(241, 242, 244); font-size: 17px;">t</div>', '<div style="font-size: 17px;">t</div>'],
+    ['<b style="color: white;">t</b>', '<b>t</b>'],
+    ['<span style="background-color: rgb(37, 41, 46); color: rgb(245, 245, 245);">t</span>', '<span>t</span>'],
+    ['<font size="3" color="#ffffff">t</font>', '<font size="3">t</font>'],
+    ['<div><p><span style="color: #fff;">deep</span></p></div>', '<div><p><span>deep</span></p></div>'],
+  ])('%s', (html, expected) => {
+    expect(stripTextColors(html)).toBe(expected);
+    expect(sanitizeEditorHtml(html)).toBe(expected);
+  });
+
+  it.each([[''], ['<p>一<br>二</p>'], ['<div style="text-align:center">color: white</div>']])('leaves %j byte-for-byte', (html) => {
+    expect(stripTextColors(html)).toBe(html);
+  });
+
+  it('removes colour only, never the content', () => {
+    expect(stripTextColors('<iframe src="https://www.youtube.com/embed/x"></iframe><font color="red">t</font>')).toBe(
+      '<iframe src="https://www.youtube.com/embed/x"></iframe><font>t</font>',
+    );
   });
 });

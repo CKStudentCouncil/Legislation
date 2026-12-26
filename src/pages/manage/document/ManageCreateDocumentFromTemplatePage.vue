@@ -40,6 +40,7 @@ import { useRouter } from 'vue-router';
 import { create, getEmptyDocument } from 'src/ts/document-actions.ts';
 import type { TemplateContent } from 'src/ts/document-template.ts';
 import { applyTemplate, parseTemplateText, TemplateError } from 'src/ts/document-template.ts';
+import { stripTextColors } from 'src/ts/editor-sanitize.ts';
 import { notifyError } from 'src/ts/utils.ts';
 import { explainWriteError } from 'src/ts/firebase-errors.ts';
 
@@ -77,6 +78,7 @@ async function proceed(content: TemplateContent) {
   drafting.value = true;
   try {
     const adding = applyTemplate(getEmptyDocument(), content);
+    adding.content = stripTextColors(adding.content);
     const id = await create(adding, false);
     // No DocumentDialog on this path, so the document page asks whether to share it with the Judicial Committee instead.
     await router.push({ path: `/manage/document/${id}`, query: adding.type?.judicialCommitteeOnly ? { askShare: '1' } : {} });
