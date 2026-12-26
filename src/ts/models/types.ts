@@ -47,6 +47,8 @@ export interface Document {
   published: boolean;
   publishedAt?: Date | null;
   meetingTime?: Date | null;
+  // The 公文字號 this document had before it was last renamed, for the version history. Written only by 編輯公文字號.
+  renamedFrom?: string;
   // The thread this judicial document belongs to: the first-instance case number (確字第…號), or the ID of the document it follows (a 啟字
   // or 上字 in older documents). It is a key rather than a link: no `/`, no query string.
   prosecutionId?: string;

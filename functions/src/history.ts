@@ -1,22 +1,23 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { db } from './firebase';
 import { DocumentReference, FieldPath, FieldValue, GeoPoint, Timestamp } from 'firebase-admin/firestore';
-import type { DocumentSnapshot } from 'firebase-admin/firestore';
+import type { DocumentData, DocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { callerOf, documentAccess, isLegacySteward } from './access';
 import { onCall } from './sentry';
 import { globalFunctionOptions } from './options';
 import type { WriteEvent } from './write-event';
-import { generateHistoryContentId, historyDatePrefix } from '../../src/ts/shared-utils';
+import { HISTORY_IGNORED_FIELDS, REVERT_KEPT_FIELDS, canNameDocument, generateHistoryContentId, historyDatePrefix } from '../../src/ts/shared-utils';
 import * as logger from 'firebase-functions/logger';
 import { onlyJudicialShareChanged } from './judicial-share';
+import { trail } from './history-trail';
 
 // gRPC ALREADY_EXISTS, which create() answers when another run took the ID first.
 const ALREADY_EXISTS = 6;
 
 // Fields that, when changed alone, should NOT create a new history version. lawsuitRoot is the threadLawsuit trigger's bookkeeping
 // (functions/src/lawsuits.ts), rewritten whenever another document of the thread moves, so it is never an edit of this one.
-const IGNORED_FIELDS = new Set(['read', 'lastEditedAt', 'lastEditedBy', 'revertSource', 'lawsuitRoot']);
+const IGNORED_FIELDS = new Set(HISTORY_IGNORED_FIELDS);
 
 // publishedAt is stored as an explicit null on a document without a publish time, because Firestore leaves a document that lacks a field out of
 // an orderBy on it. Documents written before that lack it (a one-off backfill has since given each of them the null, and a browser on an old bundle still
@@ -107,9 +108,11 @@ export const revertDocument = onCall(globalFunctionOptions, async (request) => {
   if (!docId || !versionId) {
     throw new HttpsError('invalid-argument', 'Missing docId or versionId.');
   }
+  if (typeof versionId !== 'string' || !isListingId(versionId)) {
+    throw new HttpsError('invalid-argument', 'Invalid versionId.');
+  }
 
   const caller = callerOf(request);
-  const PERMISSION_FIELDS = ['authorEmail', 'viewers', 'viewerEmails', 'editorRoles', 'editorEmails', 'managerRoles', 'managerEmails', 'read'];
 
   await db.runTransaction(async (transaction) => {
     const docRef = db.collection('documents').doc(docId);
@@ -123,23 +126,29 @@ export const revertDocument = onCall(globalFunctionOptions, async (request) => {
       throw new HttpsError('permission-denied', 'You do not have permission to revert this document.');
     }
 
-    const versionRef = docRef.collection('history').doc(versionId);
-    const versionSnap = await transaction.get(versionRef);
-    if (!versionSnap.exists) throw new HttpsError('not-found', 'Version not found.');
-
-    // History outlives its parent, so only a version recorded after the LIVE document was created is restorable;
-    // an older one belongs to an earlier document that had this ID. The answer is deliberately the same as for a
-    // version that does not exist. (See listDocumentHistory for why createTime is the test.)
-    const versionEditedAt = versionSnap.data()!.editedAt;
-    if (!(versionEditedAt instanceof Timestamp) || !isAfter(versionEditedAt, docSnap.createTime!)) {
-      throw new HttpsError('not-found', 'Version not found.');
+    let version: DocumentData | undefined;
+    if (versionId.includes('/')) {
+      // A version from before a change of 公文字號 counts only if the trail of this document leads to it.
+      for await (const entry of trail(transaction, docSnap)) {
+        if (entry.id !== versionId) continue;
+        version = entry.data;
+        break;
+      }
+    } else {
+      // History outlives its parent, so only a version recorded after the LIVE document was created is restorable;
+      // an older one belongs to an earlier document that had this ID. The answer is deliberately the same as for a
+      // version that does not exist. (See listDocumentHistory for why createTime is the test.)
+      const versionSnap = await transaction.get(docRef.collection('history').doc(versionId));
+      const editedAt = versionSnap.exists ? versionSnap.data()!.editedAt : undefined;
+      if (editedAt instanceof Timestamp && isAfter(editedAt, docSnap.createTime!)) version = versionSnap.data();
     }
+    if (!version) throw new HttpsError('not-found', 'Version not found.');
 
-    const snapshot = (versionSnap.data()!.snapshot as Record<string, any>) ?? {};
+    const snapshot = (version.snapshot as Record<string, any>) ?? {};
 
-    // Full set of the snapshot, but keep the LIVE ownership/permission/read fields.
+    // Full set of the snapshot, but keep the LIVE ownership/permission/read fields, and the number the document has now.
     const restored: Record<string, any> = { ...snapshot };
-    for (const f of PERMISSION_FIELDS) {
+    for (const f of REVERT_KEPT_FIELDS) {
       if (f in live) restored[f] = live[f];
       else delete restored[f];
     }
@@ -203,13 +212,17 @@ const HISTORY_PAGE_BUDGET_BYTES = 4 * 1024 * 1024;
 // entry that somehow did from making its page undeliverable, and with it every older page: such an entry is listed
 // without its snapshot.
 const HISTORY_ENTRY_MAX_BYTES = 8 * 1024 * 1024;
-// Entries read per query, so that neither the whole history nor much of it is ever in memory at once.
-const HISTORY_QUERY_LIMIT = 10;
 
 // Whether id could be the ID of a history entry: what Firestore accepts as a document ID (not '.', '..' or __name__, no
 // '/') and no longer than any generated one. Anything else is turned away before it reaches a reference.
 export function isEntryId(id: string): boolean {
   return id.length > 0 && id.length <= 128 && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id);
+}
+
+// Whether id could name an entry of a listing: an entry's ID, behind the earlier document ID for one recorded under that (see history-trail.ts).
+export function isListingId(id: string): boolean {
+  const cut = id.indexOf('/');
+  return cut < 0 ? isEntryId(id) : cut > 0 && canNameDocument(id.slice(0, cut)) && isEntryId(id.slice(cut + 1));
 }
 
 // Lists the edit history of the document as it exists now, newest first. Clients may not read
@@ -221,6 +234,9 @@ export function isEntryId(id: string): boolean {
 // as it is now are exactly those with editedAt later than its createTime. Access is what the history read rule used to
 // grant: the author, or a listed editor/manager (by email or role), of the LIVE document; nobody else, unowned
 // documents included.
+//
+// A document that changed its 公文字號 goes on into the history under its earlier ID (history-trail.ts). Those entries are named `{oldId}/{ID}`, and
+// the creation that the change made carries renamedFrom.
 //
 // The request is { docId, before? } and the result is { versions, nextBefore }. versions is one page of the list as ONE
 // JSON STRING, not an array of maps, because the callable codec cannot be trusted with the entries: the client's decoder
@@ -243,7 +259,7 @@ export const listDocumentHistory = onCall(globalFunctionOptions, async (request)
   if (typeof docId !== 'string' || !docId || docId.includes('/')) {
     throw new HttpsError('invalid-argument', 'Missing docId.');
   }
-  if (before != null && (typeof before !== 'string' || !isEntryId(before))) {
+  if (before != null && (typeof before !== 'string' || !isListingId(before))) {
     throw new HttpsError('invalid-argument', 'Invalid cursor.');
   }
 
@@ -261,11 +277,13 @@ export const listDocumentHistory = onCall(globalFunctionOptions, async (request)
         throw new HttpsError('permission-denied', 'You do not have permission to view the history of this document.');
       }
 
-      const history = docSnap.ref.collection('history');
       let after: DocumentSnapshot | undefined;
-      if (before != null) {
+      // A cursor into an earlier ID's entries is found by following the trail again: looking it up would not show that it is on it.
+      let skipPast: string | undefined;
+      if (before != null && before.includes('/')) skipPast = before;
+      else if (before != null) {
         // Only after the caller is authorized, so that the answer says nothing to anyone who is not.
-        const cursor = await transaction.get(history.doc(before));
+        const cursor = await transaction.get(docSnap.ref.collection('history').doc(before));
         const cursorAt = cursor.exists ? cursor.get('editedAt') : undefined;
         if (!(cursorAt instanceof Timestamp) || !isAfter(cursorAt, docSnap.createTime!)) {
           throw new HttpsError('invalid-argument', 'Invalid cursor.');
@@ -273,49 +291,48 @@ export const listDocumentHistory = onCall(globalFunctionOptions, async (request)
         after = cursor;
       }
 
-      const newestFirst = history.where('editedAt', '>', docSnap.createTime!).orderBy('editedAt', 'desc');
       const listed: string[] = []; // each entry as JSON, sized once here and never serialized again
       let bytes = 2; // the brackets around the list
       let lastListedId: string | null = null;
       let nextBefore: string | null = null;
-      collect: for (;;) {
-        // startAfter(snapshot) resumes after that entry in the query's own order, which breaks a tie in editedAt by the
-        // entry's ID, so entries recorded at the same instant are neither skipped nor listed twice at a boundary.
-        const page = await transaction.get((after ? newestFirst.startAfter(after) : newestFirst).limit(HISTORY_QUERY_LIMIT));
-        for (const d of page.docs) {
-          const data = d.data();
-          const version = {
-            versionId: data.versionId ?? d.id,
-            snapshot: data.snapshot ?? {},
-            editedAt: data.editedAt,
-            editedBy: data.editedBy ?? null,
-            changeType: data.changeType ?? 'update',
-            parentVersionId: data.parentVersionId ?? null,
-          };
-          let json: string;
-          try {
-            json = JSON.stringify(toWire(version));
-          } catch (e) {
-            // toWire is meant not to throw; if it ever does, one entry must not take the whole listing down with it.
-            // (Only the two fields that carry document content are given up; the rest is written by the trigger.)
-            logger.warn('History entry could not be converted; listing it without its content', { docId, versionId: d.id, error: String(e) });
-            json = JSON.stringify(toWire({ ...version, snapshot: {}, editedBy: null }));
-          }
-          if (Buffer.byteLength(json) > HISTORY_ENTRY_MAX_BYTES) json = JSON.stringify(toWire({ ...version, snapshot: {} }));
-          const size = Buffer.byteLength(json) + (listed.length > 0 ? 1 : 0); // and the comma before it
-          // The first entry of a page is listed however large it is (see HISTORY_ENTRY_MAX_BYTES). One that does not fit
-          // after it starts the next page, and the cursor is the way to that page.
-          if (listed.length > 0 && bytes + size > HISTORY_PAGE_BUDGET_BYTES) {
-            nextBefore = lastListedId;
-            break collect;
-          }
-          listed.push(json);
-          bytes += size;
-          lastListedId = d.id;
+      // The trail keeps the query's own order, which breaks a tie in editedAt by the entry's ID, so entries recorded at the same instant are
+      // neither skipped nor listed twice at a page boundary.
+      for await (const { id, data, renamedFrom } of trail(transaction, docSnap, after)) {
+        if (skipPast !== undefined) {
+          if (id === skipPast) skipPast = undefined;
+          continue;
         }
-        if (page.size < HISTORY_QUERY_LIMIT) break;
-        after = page.docs[page.size - 1];
+        const version = {
+          versionId: id.includes('/') ? id : (data.versionId ?? id),
+          snapshot: data.snapshot ?? {},
+          editedAt: data.editedAt,
+          editedBy: data.editedBy ?? null,
+          changeType: data.changeType ?? 'update',
+          parentVersionId: data.parentVersionId ?? null,
+          renamedFrom,
+        };
+        let json: string;
+        try {
+          json = JSON.stringify(toWire(version));
+        } catch (e) {
+          // toWire is meant not to throw; if it ever does, one entry must not take the whole listing down with it.
+          // (Only the two fields that carry document content are given up; the rest is written by the trigger.)
+          logger.warn('History entry could not be converted; listing it without its content', { docId, versionId: id, error: String(e) });
+          json = JSON.stringify(toWire({ ...version, snapshot: {}, editedBy: null }));
+        }
+        if (Buffer.byteLength(json) > HISTORY_ENTRY_MAX_BYTES) json = JSON.stringify(toWire({ ...version, snapshot: {} }));
+        const size = Buffer.byteLength(json) + (listed.length > 0 ? 1 : 0); // and the comma before it
+        // The first entry of a page is listed however large it is (see HISTORY_ENTRY_MAX_BYTES). One that does not fit
+        // after it starts the next page, and the cursor is the way to that page.
+        if (listed.length > 0 && bytes + size > HISTORY_PAGE_BUDGET_BYTES) {
+          nextBefore = lastListedId;
+          break;
+        }
+        listed.push(json);
+        bytes += size;
+        lastListedId = id;
       }
+      if (skipPast !== undefined) throw new HttpsError('invalid-argument', 'Invalid cursor.');
       return { versions: `[${listed.join(',')}]`, nextBefore };
     },
     { readOnly: true },
