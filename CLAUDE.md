@@ -108,6 +108,7 @@ A deploy from a machine that lacks them **still succeeds and still replaces the 
 - A law's department is not stored: `LegislationCategory.department` gives it, and `src/ts/legislation-filters.ts` turns the law list's two tiers (位階, 部門) into the categories searched. A new category needs a department, or the second tier cannot reach it.
 - `ListEditor.vue` edits a short list of strings where it stands; what is typed in its empty row is already in the model, so no blur or add step stands between typing and saving. `LegalStatusFields.vue` is the frozen-by and resolutions block a law and an article share, `SignInPrompt.vue` what a page that needs an account shows a signed-out visitor, and `.action-bar` (`app.scss`) the sticky row of a page's main buttons.
 - A page that reads something its visitor may be refused shows the refusal and also catches VueFire's `promise` (see `AmendmentReviewPage.vue`), or the same refusal reaches Sentry as an unhandled rejection. Reads that need an account wait for `currentReader`.
+- **A refused listener is never retried.** A page whose read depends on who is asking hands VueFire a new reference when `currentReader` changes (`ManageSingleDocumentPage.vue`), and catches `promise` there too: VueFire handles the rejection of the first bind only. A new listener may be answered from the SDK's cache before the rules are asked, so that page also withholds a non-public document from a signed-out reader (`isPublicPublished`).
 
 ### SSR-safety boundaries
 

@@ -31,6 +31,8 @@ export default defineConfig({
   test: {
     include: ['test/unit/**/*.test.ts'],
     environment: 'node',
+    // Processed with the app's code and not loaded as it is, so that a test's vi.mock('firebase/firestore') reaches vuefire's own reads.
+    server: { deps: { inline: ['vuefire'] } },
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

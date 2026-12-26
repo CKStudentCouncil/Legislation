@@ -1,7 +1,7 @@
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { describe, it } from 'vitest';
-import { documentPermissions } from '../../src/ts/document-permissions';
+import { documentPermissions, isPublicPublished } from '../../src/ts/document-permissions';
 import type { PermissionSubject } from '../../src/ts/document-permissions';
 import {
   DOC_ID,
@@ -85,6 +85,15 @@ describe('documentPermissions agrees with firestore.rules', () => {
         });
       });
     }
+  }
+
+  // The manage page and the sign-out cache sweep use this to decide what may stay on screen once nobody is signed in.
+  for (const [subjectName, data] of Object.entries(SUBJECTS)) {
+    it(`lets a signed-out visitor read a document ${subjectName} exactly when isPublicPublished`, async () => {
+      await seedDocument(getEnv(), data);
+      const read = getDoc(doc(db(anonymous(getEnv())), `documents/${DOC_ID}`));
+      await (isPublicPublished(subjectOf(data)) ? assertSucceeds(read) : assertFails(read));
+    });
   }
 
   it('gives a visitor who is not signed in nothing, here and in the rules', async () => {

@@ -1,7 +1,7 @@
 <template>
   <q-page class="page-container">
     <template v-if="!docu">
-      <div v-if="docuPending" aria-label="載入中" class="sheet" role="status">
+      <div v-if="docuPending || currentReader === undefined" aria-label="載入中" class="sheet" role="status">
         <q-skeleton class="q-mx-auto" type="text" width="60%" />
         <q-skeleton class="q-mx-auto q-mb-lg" type="text" width="35%" />
         <q-skeleton v-for="n of 6" :key="n" type="text" />
@@ -169,14 +169,21 @@ import DocumentSeparator from 'components/DocumentSeparator.vue';
 import DocumentCollaboratorsDialog from 'components/documents/DocumentCollaboratorsDialog.vue';
 import DocumentHistoryDialog from 'components/documents/DocumentHistoryDialog.vue';
 import { stamp } from 'src/ts/document-actions.ts';
-import { documentPermissions } from 'src/ts/document-permissions.ts';
+import { documentPermissions, isPublicPublished } from 'src/ts/document-permissions.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
-import { loggedInUser, loggedInUserClaims } from 'src/ts/auth.ts';
+import { currentReader, loggedInUser, loggedInUserClaims } from 'src/ts/auth.ts';
 
 const route = useRoute();
 const router = useRouter();
-const docuId = computed(() => doc(documentsCollection(), route.params.id! as string)); // dynamic id so we can auto reload during an id change
-const { data: docu, pending: docuPending } = useDocument(docuId);
+// Read as whoever is asking: not until that is known (a read sent while the sign-in is being restored goes out anonymous), and again on every
+// sign-in and sign-out, since a refused listener is never retried and a new reference makes vuefire listen afresh. It follows an id change too.
+const docuId = computed(() => (currentReader.value === undefined ? null : doc(documentsCollection(), route.params.id! as string)));
+const { data: stored, pending: docuPending, promise: docuRead } = useDocument(docuId);
+// The page shows a refusal itself; without this the same one also surfaces as an unhandled rejection, which Sentry records as a fault.
+watch(docuRead, (read) => void read?.catch(() => {}), { immediate: true });
+// A new listener is answered from the SDK's cache before the server has applied the rules, so signing out would bring a draft back until the
+// refusal arrived. Signed out, only what the rules hand anyone is shown.
+const docu = computed(() => (currentReader.value === null && stored.value && !isPublicPublished(stored.value) ? null : stored.value));
 
 // vuefire hands the document back with its Firestore key as `id`; the Document interface does not declare it.
 function currentId(): string {
