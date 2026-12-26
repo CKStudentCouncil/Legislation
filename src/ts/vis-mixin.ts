@@ -1,7 +1,7 @@
 import { ssrContextKey, createSSRApp } from 'vue';
 import { createServerRootMixin as upstreamCreateServerRootMixin } from 'vue-instantsearch/vue3/es';
 
-function defaultCloneComponent(componentInstance: any, { mixins = [] } = {}) {
+function defaultCloneComponent(componentInstance: any, { mixins = [] }: { mixins?: any[] } = {}) {
   const options = {
     serverPrefetch: undefined,
     fetch: undefined,
@@ -72,8 +72,22 @@ interface InstantSearchOptions {
 /**
  * vue-instantsearch's own server root mixin, with the one part of it we replace: how the page is
  * cloned for the SSR search pass (see above). Everything else — findResultsState, hydrate,
- * the injected instance — is upstream's, so a vue-instantsearch upgrade needs no change here.
+ * the injected instance — is upstream's.
+ *
+ * One thing upstream expects of the clone: its created() hook starts the search through
+ * `this.instantsearch`. An Options API page has that from the mixin's data(), but a <script setup>
+ * page shows `this` none of its bindings, so the clone is given the instance here. Without it the
+ * search fails and the server renders a list with no laws (test/unit/legislation-page-ssr.test.ts).
  */
 export function createServerRootMixin(instantSearchOptions: InstantSearchOptions = {}) {
-  return upstreamCreateServerRootMixin({ ...instantSearchOptions, $cloneComponent: defaultCloneComponent });
+  const rootMixin = upstreamCreateServerRootMixin({
+    ...instantSearchOptions,
+    $cloneComponent: (componentInstance: any, { mixins = [] }: { mixins?: any[] } = {}) => {
+      const { instantsearch } = rootMixin.data();
+      // `computed`, not data(): data() would hand the clone a reactive proxy of the instance.
+      const withInstance = { computed: { instantsearch: () => instantsearch } };
+      return defaultCloneComponent(componentInstance, { mixins: [withInstance, ...mixins] });
+    },
+  });
+  return rootMixin;
 }

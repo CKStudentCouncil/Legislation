@@ -14,7 +14,8 @@
  *   - no readable stamp: search, keep nothing (the page works exactly as it did before this cache existed);
  *   - the stamp moved since the result was kept: search again;
  *   - the result is older than MAX_AGE_MS: search again;
- *   - the result was fetched too soon after the stamp moved (SETTLE_MS): search again.
+ *   - the result was fetched too soon after the stamp moved (SETTLE_MS): search again;
+ *   - the search failed, or came back without a single law (no widget searched, or an empty index): keep nothing.
  *
  * SSR-safe and server-only in practice: pure fetch and Maps, no browser, Quasar or Firebase imports. Module state lives as long as the
  * server process and is shared by every request it handles, so everything held here is a plain value and each caller gets its own copy.
@@ -71,6 +72,12 @@ function currentStamp(): Promise<number | null> {
   return stamp;
 }
 
+/** Whether a search state (InstantSearch's initial results, `{ [indexId]: { results: [{ hits }] } }`) has a law in it. */
+function hasLaws(state: unknown): boolean {
+  const indexes = Object.values((state ?? {}) as Record<string, { results?: { hits?: unknown[] }[] }>);
+  return indexes.some((index) => index.results?.some((result) => result.hits?.length));
+}
+
 function isCurrent(entry: Kept, stamp: number, now: number): boolean {
   return entry.stamp === stamp && entry.storedAt - stamp >= SETTLE_MS && now - entry.storedAt < MAX_AGE_MS;
 }
@@ -95,9 +102,11 @@ export async function rememberSearchState<T>(key: string, search: () => Promise<
 
   const flight = search().then((state) => {
     const json = JSON.stringify(state);
-    // Recorded under the stamp read before the search began: if the list changed meanwhile, the next render sees a newer stamp.
-    if (kept.size >= MAX_KEPT && !kept.has(key)) kept.delete(kept.keys().next().value!);
-    kept.set(key, { json, stamp, storedAt: Date.now() });
+    if (hasLaws(state)) {
+      // Recorded under the stamp read before the search began: if the list changed meanwhile, the next render sees a newer stamp.
+      if (kept.size >= MAX_KEPT && !kept.has(key)) kept.delete(kept.keys().next().value!);
+      kept.set(key, { json, stamp, storedAt: Date.now() });
+    }
     return { state, json };
   });
   searching.set(flightKey, flight);
