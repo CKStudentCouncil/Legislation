@@ -24,4 +24,10 @@
 .judicial-head__nav {
   max-width: 100%;
 }
+
+@media (max-width: 599px) {
+  .judicial-head__nav {
+    width: 100%;
+  }
+}
 </style>

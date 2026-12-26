@@ -83,22 +83,10 @@
             <q-item-section avatar><q-icon :name="matLogin" size="20px" /></q-item-section>
             <q-item-section>登入</q-item-section>
           </q-item>
-          <template v-else>
-            <!-- Only where the drawer lies over the page: beside it, on a desktop, the header's account menu says who is signed in. -->
-            <q-item class="lt-md">
-              <q-item-section v-if="loggedInUser?.photoURL" avatar>
-                <q-avatar size="32px"><img :src="loggedInUser.photoURL" alt="" /></q-avatar>
-              </q-item-section>
-              <q-item-section>
-                <q-item-label class="text-weight-bold">{{ loggedInUser?.displayName }}</q-item-label>
-                <q-item-label v-if="roleNames" caption class="text-label-2">{{ roleNames }}</q-item-label>
-              </q-item-section>
-            </q-item>
-            <q-item v-ripple class="side-nav__item" clickable @click="logout()">
-              <q-item-section avatar><q-icon :name="matLogout" size="20px" /></q-item-section>
-              <q-item-section>登出</q-item-section>
-            </q-item>
-          </template>
+          <q-item v-else v-ripple class="side-nav__item" clickable @click="logout()">
+            <q-item-section avatar><q-icon :name="matLogout" size="20px" /></q-item-section>
+            <q-item-section>登出</q-item-section>
+          </q-item>
         </q-list>
       </nav>
     </q-drawer>

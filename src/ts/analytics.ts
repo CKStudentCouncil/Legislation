@@ -13,7 +13,8 @@ export type UiChoice =
   | 'sidebar'
   | 'fullscreen'
   // the law list and a law
-  | 'law_category'
+  | 'law_level'
+  | 'law_department'
   | 'law_search_matches'
   | 'law_clauses'
   | 'law_special_clause'

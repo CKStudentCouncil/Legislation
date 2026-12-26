@@ -20,25 +20,27 @@
     <template v-if="legislation">
       <q-no-ssr>
         <div class="sheet-actions no-print">
-          <q-btn :icon="matLink" class="btn-tinted" label="複製連結" unelevated @click="copyPageLink" />
-          <q-btn :icon="matPrint" class="btn-tinted" label="列印" unelevated @click="printLaw" />
-          <q-btn
-            :icon="matDraw"
-            :to="`/legislation/${route.params.id}/amendment`"
-            class="btn-tinted"
-            label="起草修正"
-            unelevated
-            @click="trackChoice('law_action', 'draft')"
-          />
-          <q-btn
-            v-if="hasVersions"
-            :icon="matCompareArrows"
-            :to="`/legislation/${route.params.id}/compare`"
-            class="btn-tinted"
-            label="版本比較"
-            unelevated
-            @click="trackChoice('compare_open', 'versions')"
-          />
+          <div class="action-tiles">
+            <q-btn :icon="matLink" class="btn-tinted" label="複製連結" unelevated @click="copyPageLink" />
+            <q-btn :icon="matPrint" class="btn-tinted" label="列印" unelevated @click="printLaw" />
+            <q-btn
+              :icon="matDraw"
+              :to="`/legislation/${route.params.id}/amendment`"
+              class="btn-tinted"
+              label="起草修正"
+              unelevated
+              @click="trackChoice('law_action', 'draft')"
+            />
+            <q-btn
+              v-if="hasVersions"
+              :icon="matCompareArrows"
+              :to="`/legislation/${route.params.id}/compare`"
+              class="btn-tinted"
+              label="版本比較"
+              unelevated
+              @click="trackChoice('compare_open', 'versions')"
+            />
+          </div>
           <q-space />
           <template v-if="Object.keys(expanded).length > 0">
             <q-btn :icon="matUnfoldLess" aria-label="收合所有條文" dense flat round @click="chooseClauses(false)">
@@ -679,6 +681,10 @@ td {
   // Holds the action row's height until it is drawn, so the sheet does not drop.
   .law-actions-placeholder {
     height: 36px;
+
+    @media (max-width: 599px) {
+      height: 56px;
+    }
   }
 
   .floating-btn {

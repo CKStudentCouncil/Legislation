@@ -93,8 +93,8 @@ useMeta({ title: '評委文書', meta: getMeta('評委文書') });
     flex-direction: row;
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin: 0 -14px 16px;
-    padding: 2px 14px;
+    margin: 0 calc(-1 * var(--gutter)) 16px;
+    padding: 2px var(--gutter);
     scrollbar-width: none;
 
     &::-webkit-scrollbar {

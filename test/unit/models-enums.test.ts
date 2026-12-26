@@ -6,6 +6,7 @@ import {
   DocumentSpecificIdentity,
   DocumentType,
   LegislationCategory,
+  LegislationDepartment,
   LegislationType,
 } from 'src/ts/models.ts';
 import { icon } from 'src/ts/icons.ts';
@@ -23,6 +24,7 @@ const ENUMS: Record<string, EnumClass> = {
   DocumentSpecificIdentity,
   DocumentType,
   LegislationCategory,
+  LegislationDepartment,
   LegislationType,
 };
 

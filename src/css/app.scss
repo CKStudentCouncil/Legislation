@@ -7,6 +7,11 @@
   --header-h: 52px;
   --sidebar-w: 256px;
 
+  // One column for everything that is read or listed, so that the edges stay where they are from page to page, and one margin beside it
+  // on a phone, which the text of every surface, sheet and row lines up with.
+  --column: 820px;
+  --gutter: 16px;
+
   --bg: #f3f4f6;
   --surface: #ffffff;
   --surface-hover: #f6f7f8;
@@ -141,22 +146,21 @@ body.body--dark {
 }
 
 /* ------------------------------------------------------------------ page scaffolding */
-.page-container-narrow,
 .page-container {
   width: 100%;
-  max-width: 1080px;
+  max-width: calc(var(--column) + 48px);
   margin: 0 auto;
   padding: 24px 24px 48px;
 }
 
-.page-container-narrow {
-  max-width: 820px;
+// Tools that set two versions of a law side by side.
+.page-container--wide {
+  max-width: 1080px;
 }
 
 @media (max-width: 599px) {
-  .page-container,
-  .page-container-narrow {
-    padding: 16px 14px 32px;
+  .page-container {
+    padding: 16px var(--gutter) 32px;
   }
 }
 
@@ -184,7 +188,7 @@ body.body--dark {
   border-radius: 16px;
 }
 
-// Rows inside a surface, separated by hairlines that start where the text does.
+// Rows inside a surface, separated by hairlines inset as far as the text is, at both ends.
 .rows {
   list-style: none;
   margin: 0;
@@ -199,7 +203,7 @@ body.body--dark {
     position: absolute;
     top: 0;
     left: 16px;
-    right: 0;
+    right: 16px;
     height: 1px;
     background: var(--separator);
   }
@@ -376,7 +380,7 @@ body.body--dark {
 // screen is the sheet, so it runs to the edges.
 .sheet {
   width: 100%;
-  max-width: 820px;
+  max-width: var(--column);
   margin: 0 auto;
   padding: 40px clamp(20px, 5vw, 56px) 48px;
   background: var(--surface);
@@ -386,11 +390,18 @@ body.body--dark {
 
   @media screen and (max-width: 599px) {
     width: auto;
-    margin: 0 -14px;
-    padding: 24px 18px 32px;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 24px var(--gutter) 32px;
     border-width: 1px 0;
     border-radius: 0;
     box-shadow: none;
+
+    // A message in place of the content is a card like any other, not a band across the screen.
+    &.empty-state {
+      margin: 0;
+      border-width: 1px;
+      border-radius: 16px;
+    }
   }
 
   @media print {
@@ -411,22 +422,55 @@ body.body--dark {
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 820px;
-  margin: 0 auto 12px;
+  max-width: var(--column);
+  margin: 0 auto 16px;
 
   // Keeps the labeled actions on one row on a phone.
   @media (max-width: 599px) {
-    gap: 6px;
-
     .q-btn {
-      padding-left: 10px;
-      padding-right: 10px;
+      padding-left: 12px;
+      padding-right: 12px;
     }
 
     .q-btn .q-icon.on-left {
       margin-right: 6px;
       font-size: 1.25em;
     }
+  }
+}
+
+// The reader's actions on a law: on a phone, one row of equal tiles, the icon over its name, so that four fit without wrapping.
+@media (max-width: 599px) {
+  .action-tiles {
+    display: flex;
+    flex-basis: 100%;
+    gap: 8px;
+
+    > .q-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 56px;
+      padding: 8px 2px;
+      font-size: 0.8125rem;
+
+      .q-btn__content {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 4px;
+        white-space: nowrap;
+      }
+
+      .q-icon.on-left {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+    }
+  }
+}
+
+@media (min-width: 600px) {
+  .action-tiles {
+    display: contents;
   }
 }
 
@@ -653,50 +697,6 @@ body.body--dark {
   color: var(--label-2);
 }
 
-// A short table of records with buttons on each row (帳號管理, 郵寄清單). On a phone it would have to be swiped sideways to reach them, so each
-// row becomes a block: its values stacked, the buttons (the last cell) beside them.
-@media (max-width: 599.98px) {
-  .stacked-on-phones {
-    table,
-    tbody {
-      display: block;
-    }
-
-    thead {
-      display: none;
-    }
-
-    tbody tr {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      padding: 8px 0;
-      border-top: 1px solid var(--separator);
-    }
-
-    tbody td {
-      grid-column: 1;
-      height: auto !important;
-      padding: 2px 16px !important;
-      border: 0 !important;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-
-    tbody td:last-child {
-      grid-column: 2;
-      grid-row: 1 / span 3;
-      padding: 0 8px !important;
-      white-space: nowrap;
-    }
-
-    // the roles chips line up with the text above and below them
-    .q-chip {
-      margin-inline: 0 4px;
-    }
-  }
-}
-
 .q-stepper {
   border-radius: 16px;
   background: var(--surface);
@@ -747,6 +747,20 @@ body.body--light .q-stepper {
   .q-tab__indicator,
   .q-focus-helper {
     display: none;
+  }
+
+  // On a phone it is as wide as everything under it, its parts equal.
+  @media (max-width: 599px) {
+    display: flex;
+    width: 100%;
+
+    .q-tabs__content {
+      flex: 1;
+    }
+
+    .q-tab {
+      flex: 1 1 0;
+    }
   }
 }
 

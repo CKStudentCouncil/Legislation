@@ -1,5 +1,5 @@
 <template>
-  <q-page class="page-container-narrow">
+  <q-page class="page-container">
     <JudicialNav />
 
     <section aria-labelledby="lawsuit-by-number" class="surface lawsuit-panel">

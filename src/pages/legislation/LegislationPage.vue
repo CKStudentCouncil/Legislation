@@ -54,13 +54,14 @@
         </template>
       </q-no-ssr>
       <q-no-ssr class="law-filters">
-        <ais-menu attribute="category">
-          <template v-slot="{ items, refine }">
-            <LegislationCategoryChips :counts="items" :selected="selected" @select="selectCategory($event, refine)" />
+        <!-- The list is here for the facet and its counts; what is searched within is set as a whole, by applyFilter(). -->
+        <ais-refinement-list :limit="20" attribute="category" operator="or">
+          <template v-slot="{ items }">
+            <LegislationFilters :counts="items" :filter="filter" @change="applyFilter" />
           </template>
-        </ais-menu>
+        </ais-refinement-list>
         <template v-slot:placeholder>
-          <LegislationCategoryChips selected="" />
+          <LegislationFilters :filter="NO_LAW_FILTER" />
         </template>
       </q-no-ssr>
       <ais-hits>
@@ -141,7 +142,7 @@
           <div v-else-if="searched" class="surface empty-state" role="status">
             <q-icon :name="matSearchOff" size="40px" />
             <h2>找不到符合的法令</h2>
-            <p>換一個關鍵字，或選擇「全部」類別再試一次。</p>
+            <p>換一個關鍵字，或把篩選改回「全部」再試一次。</p>
           </div>
           <div v-else aria-label="載入中" class="surface law-skeleton" role="status">
             <div v-for="n of 6" :key="n" class="law-skeleton__row">
@@ -157,11 +158,12 @@
 
 <script lang="ts" setup>
 import { matClose, matDraw, matEdit, matLink, matMoreHoriz, matSearch, matSearchOff } from '@quasar/extras/material-icons';
-import LegislationCategoryChips from 'components/legislation/LegislationCategoryChips.vue';
+import LegislationFilters from 'components/legislation/LegislationFilters.vue';
 import { LegislationCategory } from 'src/ts/models.ts';
+import { lawCategoriesFor, NO_LAW_FILTER, type LawFilter } from 'src/ts/legislation-filters.ts';
 import { rememberSearchState } from 'src/ts/search-state-cache.ts';
 import { AIS_SSR_INSTANCE_KEY, createAisRootMixin, searchClient } from 'src/ts/algolia.ts';
-import { AisConfigure, AisHighlight, AisHits, AisInstantSearchSsr, AisMenu, AisPanel, AisSearchBox } from 'vue-instantsearch/vue3/es';
+import { AisConfigure, AisHighlight, AisHits, AisInstantSearchSsr, AisPanel, AisRefinementList, AisSearchBox } from 'vue-instantsearch/vue3/es';
 import {
   computed,
   getCurrentInstance,
@@ -184,15 +186,15 @@ import { useMeta } from 'quasar';
 import { useRoute } from 'vue-router';
 import { useAlgoliaStore } from 'stores/algolia.ts';
 
-const selected = ref('');
+const filter = ref<LawFilter>(NO_LAW_FILTER);
 
-// Choosing the chosen category again, or "全部", clears the filter. ais-menu's refine() toggles, so it is only called on a change.
-function selectCategory(category: string, refine: (value: string) => void) {
-  const next = selected.value === category ? '' : category;
-  if (next === selected.value) return;
-  selected.value = next;
-  trackChoice('law_category', next || 'all');
-  refine(next);
+// Both tiers come down to a set of categories, put to the index in one search: refine() on the list would search once for each.
+function applyFilter(next: LawFilter) {
+  filter.value = next;
+  instantsearch.setUiState((ui: any) => ({
+    ...ui,
+    legislation: { ...ui.legislation, page: 1, refinementList: { category: lawCategoriesFor(next) } },
+  }));
 }
 
 function categoryOf(item: { category?: string }) {

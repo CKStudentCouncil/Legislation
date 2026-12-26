@@ -8,47 +8,23 @@
       </q-tabs>
     </header>
     <SignInPrompt v-if="currentReader === null" />
-    <q-table
+    <div v-else-if="loadError" class="sheet empty-state" role="alert">
+      <q-icon :name="matLock" size="40px" />
+      <h2>無法載入帳號列表</h2>
+      <p>{{ loadError }}</p>
+    </div>
+    <PeopleList
       v-else
-      :columns="columns"
-      :filter="filter"
       :loading="loading"
-      :rows="Object.values(accounts)"
-      bordered
-      class="surface stacked-on-phones"
-      flat
-      color="primary"
-      row-key="email"
-    >
-      <template v-slot:top-right>
-        <div class="row justify-end q-gutter-sm">
-          <q-btn :icon="matAdd" color="primary" label="新增帳號" unelevated @click="add" />
-          <q-input v-model="filter" dense label="搜尋">
-            <template v-slot:append>
-              <q-icon :name="matSearch" />
-            </template>
-          </q-input>
-        </div>
-      </template>
-      <template v-slot:body="props">
-        <q-tr :props="props">
-          <q-td v-for="col in props.cols" :key="col.name" :props="props">
-            <div v-if="col.name !== 'roles'">{{ col.value }}</div>
-            <div v-else>
-              <q-chip v-for="role of col.value" :key="role" :label="DocumentSpecificIdentity.VALUES[role]?.translation" />
-            </div>
-          </q-td>
-          <q-td key="actions" style="text-align: right">
-            <q-btn :aria-label="`編輯 ${props.row.email}`" :icon="matEdit" flat round @click="edit(props.row)">
-              <q-tooltip>編輯</q-tooltip>
-            </q-btn>
-            <q-btn :aria-label="`刪除 ${props.row.email}`" :icon="matDelete" color="negative" flat round @click="del(props.row)">
-              <q-tooltip>刪除</q-tooltip>
-            </q-btn>
-          </q-td>
-        </q-tr>
-      </template>
-    </q-table>
+      :people="people"
+      add-label="新增帳號"
+      search-hint="搜尋姓名、電子郵件或身分"
+      noun="帳號"
+      unit="個帳號"
+      @add="add"
+      @edit="edit"
+      @remove="del"
+    />
   </q-page>
   <FormDialog
     :model-value="dialog"
@@ -76,13 +52,13 @@
 </template>
 
 <script lang="ts" setup>
-import { matAdd, matDelete, matEdit, matSearch } from '@quasar/extras/material-icons';
+import { matLock } from '@quasar/extras/material-icons';
 import { computed, reactive, ref, watch } from 'vue';
 import type { User } from 'src/ts/models.ts';
-import { DocumentSpecificIdentity } from 'src/ts/models.ts';
+import type { Person } from 'src/ts/people-list.ts';
+import PeopleList from 'components/manage/PeopleList.vue';
 import { currentReader, getAllUsers } from 'src/ts/auth.ts';
 import { useFunctionAsync } from 'boot/vuefire.ts';
-import type { QTableColumn } from 'quasar';
 import { confirmAction } from 'src/ts/confirm.ts';
 import FormDialog from 'components/FormDialog.vue';
 import SignInPrompt from 'components/SignInPrompt.vue';
@@ -91,16 +67,12 @@ import { explainFunctionError } from 'src/ts/firebase-errors.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
 import RoleSelect from 'components/RoleSelect.vue';
 
-const columns = [
-  { name: 'name', label: '姓名', field: 'name', sortable: true, align: 'left' },
-  { name: 'roles', label: '身分', field: 'roles', sortable: true, align: 'left' },
-  { name: 'email', label: '電子郵件', field: 'email', sortable: true, align: 'left' },
-] as QTableColumn[];
 const loading = ref(true);
 const action = ref('');
 const targetUser = reactive({} as User);
 const accounts = reactive([] as User[]);
-const filter = ref('');
+const loadError = ref('');
+const people = computed<Person[]>(() => accounts.map((a) => ({ id: a.uid, name: a.name, email: a.email, roles: a.roles })));
 const dialog = computed(() => {
   return action.value === 'edit' || action.value === 'add';
 });
@@ -108,6 +80,7 @@ const emailRef = ref();
 
 async function load() {
   loading.value = true;
+  loadError.value = '';
   accounts.length = 0; // Typescript magic
   try {
     for (const acc of await getAllUsers()) {
@@ -115,16 +88,19 @@ async function load() {
     }
   } catch (e) {
     // Nothing awaits this, so a rejection here would escape as an unhandled one
-    // (LEGISLATION-D) and leave the table spinning. A visitor without the account-manager
+    // (LEGISLATION-D) and leave the list spinning. A visitor without the account-manager
     // role is told so rather than reported.
     const { message, report } = explainFunctionError(e, '無法載入帳號列表');
+    loadError.value = message;
     notifyError(message, e, { report });
   } finally {
     loading.value = false;
   }
 }
 
-function edit(row: any) {
+function edit(uid: string) {
+  const row = accounts.find((a) => a.uid === uid);
+  if (!row) return;
   action.value = 'edit';
   targetUser.name = row.name;
   targetUser.email = row.email;
@@ -166,7 +142,9 @@ async function submit() {
   notifySuccess('帳號資料已更新');
 }
 
-function del(row: any) {
+function del(uid: string) {
+  const row = accounts.find((a) => a.uid === uid);
+  if (!row) return;
   confirmAction({ title: '刪除帳號', message: `確定要刪除 ${row.email} 的帳號嗎？刪除後無法復原。`, ok: '刪除帳號', danger: true }, async () => {
     const deleted = await withLoading(
       async () => {
@@ -182,7 +160,7 @@ function del(row: any) {
   });
 }
 
-// Once it is known who is asking, and again when that changes: signing in on this page fills the table.
+// Once it is known who is asking, and again when that changes: signing in on this page fills the list.
 watch(
   currentReader,
   (reader) => {

@@ -1,5 +1,5 @@
 <template>
-  <q-page class="page-container-narrow">
+  <q-page class="page-container">
     <header class="page-head">
       <h1 class="page-title">從模板起草公文</h1>
     </header>

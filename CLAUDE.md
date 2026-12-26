@@ -57,7 +57,7 @@ Two parallel subsystems — **legislation** (法律) and **documents** (公文) 
 
 ### The "enum class" idiom (most important convention)
 
-Fixed enumerations are **not** TS enums or string unions. They are classes (`LegislationCategory`, `ContentType`, `DocumentType`, `DocumentGeneralIdentity`, `DocumentSpecificIdentity`, `DocumentConfidentiality`, `LegislationType`) in `src/ts/models/legislation-enums.ts` and `src/ts/models/document-enums.ts` where:
+Fixed enumerations are **not** TS enums or string unions. They are classes (`LegislationCategory`, `ContentType`, `DocumentType`, `DocumentGeneralIdentity`, `DocumentSpecificIdentity`, `DocumentConfidentiality`, `LegislationType`, `LegislationDepartment`) in `src/ts/models/legislation-enums.ts` and `src/ts/models/document-enums.ts` where:
 
 - Each member is a `static` **instance** carrying metadata (`firebase` string key, `translation` Chinese label, plus `prefix`/`code`/`icon`/`idPrefix`/`type`…).
 - A `static VALUES: Record<string, Instance>` maps the `firebase` key back to the instance.
@@ -104,6 +104,8 @@ A deploy from a machine that lacks them **still succeeds and still replaces the 
 - **A dialog that asks for something is a `FormDialog.vue`** (title, fields, 取消 beside a button named for what it does; full screen on phones). It only emits `submit` / `cancel` — the page closes it, so a failed write keeps what was typed. Its title and `submitDisable` are evaluated while it is closed, unlike the slot, so they must cope with a record that has not loaded.
 - **A yes-or-no question is `confirmAction`** (`src/ts/confirm.ts`): the OK button carries the action's verb, and `danger` makes it red and focuses 取消.
 - Dates and times are native `<q-input type="date">` / `type="time"`. Assign a **new** `Date` to the model: one changed in place is not seen by Vue.
+- **One column width.** Pages use `.page-container`, whose width and phone margin come from `--column` and `--gutter` (`app.scss`); only 版本比較 and 起草修正 add `--wide`. Put new full-bleed rows on `--gutter`, not a number of their own. A row of labeled actions that would wrap on a phone goes in `.action-tiles` inside `.sheet-actions`.
+- A law's department is not stored: `LegislationCategory.department` gives it, and `src/ts/legislation-filters.ts` turns the law list's two tiers (位階, 部門) into the categories searched. A new category needs a department, or the second tier cannot reach it.
 - `ListEditor.vue` edits a short list of strings where it stands; what is typed in its empty row is already in the model, so no blur or add step stands between typing and saving. `LegalStatusFields.vue` is the frozen-by and resolutions block a law and an article share, `SignInPrompt.vue` what a page that needs an account shows a signed-out visitor, and `.action-bar` (`app.scss`) the sticky row of a page's main buttons.
 - A page that reads something its visitor may be refused shows the refusal and also catches VueFire's `promise` (see `AmendmentReviewPage.vue`), or the same refusal reaches Sentry as an unhandled rejection. Reads that need an account wait for `currentReader`.
 

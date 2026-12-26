@@ -1,5 +1,5 @@
 <template>
-  <q-page class="page-container compare-page" padding>
+  <q-page class="page-container page-container--wide compare-page" padding>
     <div v-if="legislation === undefined && !loadError" class="compare-page__wait">
       <q-spinner aria-label="載入中" color="primary" size="40px" />
     </div>

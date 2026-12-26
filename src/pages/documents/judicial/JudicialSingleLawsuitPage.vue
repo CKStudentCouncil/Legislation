@@ -1,5 +1,5 @@
 <template>
-  <q-page class="page-container-narrow">
+  <q-page class="page-container">
     <JudicialNav />
 
     <template v-if="sortedDocs.length === 0">

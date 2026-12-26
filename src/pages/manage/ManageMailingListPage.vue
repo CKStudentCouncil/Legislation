@@ -14,48 +14,28 @@
       <p>這個帳號沒有管理郵寄清單的權限。</p>
     </div>
     <div v-else-if="!mailingList" class="empty-state" role="status"><q-spinner aria-label="載入中" color="primary" size="32px" /></div>
-    <q-table
+    <PeopleList
       v-else
-      :columns="columns"
-      :filter="filter"
-      :rows="mailingList?.main"
-      bordered
-      class="surface stacked-on-phones"
-      flat
-      color="primary"
-      row-key="email"
+      :people="people"
+      add-label="新增郵寄標的"
+      search-hint="搜尋電子郵件或身分"
+      noun="郵寄標的"
+      unit="個郵寄標的"
+      @add="add"
+      @edit="edit"
+      @remove="del"
     >
-      <template v-slot:top-right>
-        <div class="row justify-end q-gutter-sm">
-          <q-btn :icon="matAddToPhotos" class="btn-tinted" label="批次新增" unelevated @click="bulkAdd" />
-          <q-btn :icon="matPlaylistRemove" class="btn-tinted" label="批次刪除" unelevated @click="bulkRemoveUser" />
-          <q-btn :icon="matAdd" color="primary" label="新增郵寄標的" unelevated @click="add" />
-          <q-input v-model="filter" dense label="搜尋">
-            <template v-slot:append>
-              <q-icon :name="matSearch" />
-            </template>
-          </q-input>
-        </div>
+      <template v-slot:more>
+        <q-item v-close-popup clickable @click="bulkAdd">
+          <q-item-section avatar><q-icon :name="matAddToPhotos" /></q-item-section>
+          <q-item-section>批次新增</q-item-section>
+        </q-item>
+        <q-item v-close-popup class="text-negative" clickable @click="bulkRemoveUser">
+          <q-item-section avatar><q-icon :name="matPlaylistRemove" /></q-item-section>
+          <q-item-section>批次刪除</q-item-section>
+        </q-item>
       </template>
-      <template v-slot:body="props">
-        <q-tr :props="props">
-          <q-td v-for="col in props.cols" :key="col.name" :props="props">
-            <div v-if="col.name !== 'roles'">{{ col.value }}</div>
-            <div v-else>
-              <q-chip v-for="role of col.value" :key="role" :label="role.translation" />
-            </div>
-          </q-td>
-          <q-td key="actions" style="text-align: right">
-            <q-btn :aria-label="`編輯 ${props.row.email}`" :icon="matEdit" flat round @click="edit(props.row)">
-              <q-tooltip>編輯</q-tooltip>
-            </q-btn>
-            <q-btn :aria-label="`刪除 ${props.row.email}`" :icon="matDelete" color="negative" flat round @click="del(props.row)">
-              <q-tooltip>刪除</q-tooltip>
-            </q-btn>
-          </q-td>
-        </q-tr>
-      </template>
-    </q-table>
+    </PeopleList>
   </q-page>
   <FormDialog
     :model-value="dialog"
@@ -79,7 +59,7 @@
 </template>
 
 <script lang="ts" setup>
-import { matAdd, matAddToPhotos, matDelete, matEdit, matLock, matPlaylistRemove, matSearch } from '@quasar/extras/material-icons';
+import { matAddToPhotos, matLock, matPlaylistRemove } from '@quasar/extras/material-icons';
 import type { DocumentSpecificIdentity } from 'src/ts/models.ts';
 import { convertMailingListEntryToFirebase } from 'src/ts/models.ts';
 import { mailingListDoc } from 'src/ts/model-converters.ts';
@@ -88,24 +68,23 @@ import { currentReader, loggedInUser } from 'src/ts/auth.ts';
 import { confirmAction } from 'src/ts/confirm.ts';
 import FormDialog from 'components/FormDialog.vue';
 import SignInPrompt from 'components/SignInPrompt.vue';
-import type { QTableColumn } from 'quasar';
 import { Dialog } from 'quasar';
 import { computed, reactive, ref, watch } from 'vue';
 import RoleSelect from 'components/RoleSelect.vue';
+import PeopleList from 'components/manage/PeopleList.vue';
+import type { Person } from 'src/ts/people-list.ts';
 import { notifySuccess } from 'src/ts/utils.ts';
 import { withLoading } from 'src/ts/with-loading.ts';
 import { arrayRemove, arrayUnion, updateDoc } from 'firebase/firestore';
 
-const columns = [
-  { name: 'email', label: '電子郵件', field: 'email', sortable: true, align: 'left' },
-  { name: 'roles', label: '身分', field: 'roles', sortable: true, align: 'left' },
-] as QTableColumn[];
 // Asked for once it is known who is asking: a read sent while the sign-in is still being restored is refused and never retried.
 const listRef = computed(() => (currentReader.value ? mailingListDoc() : null));
 const { data: mailingList, error: loadError, promise: listRead } = useDocument(listRef);
 // The page shows a refusal itself; without this the same one also surfaces as an unhandled rejection, which Sentry records as a fault.
 watch(listRead, (read) => void read?.catch(() => {}), { immediate: true });
-const filter = ref('');
+const people = computed<Person[]>(() =>
+  (mailingList.value?.main ?? []).map((entry) => ({ id: entry.email, email: entry.email, roles: entry.roles.map((role) => role?.firebase) })),
+);
 const action = ref('' as 'edit' | 'add' | '');
 const bulkAction = ref(false);
 const dialog = computed(() => {
@@ -131,14 +110,19 @@ function bulkAdd() {
   bulkAction.value = true;
 }
 
-function edit(row: any) {
+function edit(email: string) {
+  const index = mailingList.value!.main.findIndex((e) => e.email === email);
+  const entry = mailingList.value!.main[index];
+  if (!entry) return;
   action.value = 'edit';
-  target.email = row.email;
-  target.roles = row.roles;
-  target.index = mailingList.value!.main.findIndex((e) => e.email === row.email);
+  target.email = entry.email;
+  target.roles = entry.roles;
+  target.index = index;
 }
 
-function del(row: any) {
+function del(email: string) {
+  const row = mailingList.value!.main.find((e) => e.email === email);
+  if (!row) return;
   confirmAction({ title: '刪除郵寄標的', message: `之後的通知信不會再寄給 ${row.email}。確定刪除？`, ok: '刪除', danger: true }, async () => {
     const ok = await withLoading(
       () =>

@@ -22,55 +22,57 @@
         <q-btn v-if="docu.published" :icon="matOpenInNew" :to="`/document/${currentId()}`" color="primary" dense flat label="檢視公開頁面" />
       </div>
       <div class="sheet-actions">
-        <q-btn v-if="canEdit && !docu.published" :icon="matSend" color="primary" label="發布公文" unelevated>
-          <q-popup-proxy>
-            <div class="publish-confirm">
-              <p class="text-weight-bold">確認發布公文？</p>
-              <p>發布公文即視同您同意本系統之<a href="/about" target="_blank">《使用者條款》</a>。發布後會寄發通知郵件，並前往檢視頁面。</p>
-              <div class="row justify-end q-gutter-sm">
-                <q-btn v-close-popup flat label="取消" />
-                <q-btn v-close-popup color="primary" label="確認發布" unelevated @click="publish" />
+        <div class="action-tiles">
+          <q-btn v-if="canEdit && !docu.published" :icon="matSend" color="primary" label="發布公文" unelevated>
+            <q-popup-proxy>
+              <div class="publish-confirm">
+                <p class="text-weight-bold">確認發布公文？</p>
+                <p>發布公文即視同您同意本系統之<a href="/about" target="_blank">《使用者條款》</a>。發布後會寄發通知郵件，並前往檢視頁面。</p>
+                <div class="row justify-end q-gutter-sm">
+                  <q-btn v-close-popup flat label="取消" />
+                  <q-btn v-close-popup color="primary" label="確認發布" unelevated @click="publish" />
+                </div>
               </div>
-            </div>
-          </q-popup-proxy>
-        </q-btn>
-        <template v-if="canEdit">
-          <q-btn :icon="matEdit" class="btn-tinted" label="編輯資訊" unelevated @click="edit" />
-          <q-btn :icon="matEditNote" class="btn-tinted" label="編輯內文" unelevated @click="editContent" />
-          <q-btn :icon="matAttachment" class="btn-tinted" label="上傳附件" unelevated @click="attachmentEditor?.add()" />
-        </template>
-        <q-btn v-if="canEdit || canManageCollaborators || canDelete" :icon="matMoreHoriz" class="btn-tinted" label="更多" unelevated>
-          <q-menu>
-            <q-list style="min-width: 200px">
-              <q-item v-if="canEdit" v-close-popup clickable @click="showHistory = true">
-                <q-item-section avatar><q-icon :name="matHistory" /></q-item-section>
-                <q-item-section>歷史版本</q-item-section>
-              </q-item>
-              <q-item v-if="canManageCollaborators" v-close-popup clickable @click="managingCollaborators = true">
-                <q-item-section avatar><q-icon :name="matGroup" /></q-item-section>
-                <q-item-section>管理協作者</q-item-section>
-              </q-item>
-              <!-- A draft has no publish time, and the list's sort relies on that: publish() sets it, and until then it must stay null. -->
-              <q-item v-if="canEdit && docu.published" v-close-popup clickable @click="editPublishedAt()">
-                <q-item-section avatar><q-icon :name="matSchedule" /></q-item-section>
-                <q-item-section>編輯發布時間</q-item-section>
-              </q-item>
-              <q-item v-if="canEdit && canRename" v-close-popup clickable @click="editId()">
-                <q-item-section avatar><q-icon :name="mat123" /></q-item-section>
-                <q-item-section>編輯公文字號</q-item-section>
-              </q-item>
-              <q-separator v-if="(canEdit && docu.published) || canDelete" />
-              <q-item v-if="canEdit && docu.published" v-close-popup class="text-negative" clickable @click="confirmRetract">
-                <q-item-section avatar><q-icon :name="matUndo" /></q-item-section>
-                <q-item-section>撤回公文</q-item-section>
-              </q-item>
-              <q-item v-if="canDelete" v-close-popup class="text-negative" clickable @click="confirmRemove">
-                <q-item-section avatar><q-icon :name="matDelete" /></q-item-section>
-                <q-item-section>刪除公文</q-item-section>
-              </q-item>
-            </q-list>
-          </q-menu>
-        </q-btn>
+            </q-popup-proxy>
+          </q-btn>
+          <template v-if="canEdit">
+            <q-btn :icon="matEdit" class="btn-tinted" label="編輯資訊" unelevated @click="edit" />
+            <q-btn :icon="matEditNote" class="btn-tinted" label="編輯內文" unelevated @click="editContent" />
+            <q-btn :icon="matAttachment" class="btn-tinted" label="上傳附件" unelevated @click="attachmentEditor?.add()" />
+          </template>
+          <q-btn v-if="canEdit || canManageCollaborators || canDelete" :icon="matMoreHoriz" class="btn-tinted" label="更多" unelevated>
+            <q-menu>
+              <q-list style="min-width: 200px">
+                <q-item v-if="canEdit" v-close-popup clickable @click="showHistory = true">
+                  <q-item-section avatar><q-icon :name="matHistory" /></q-item-section>
+                  <q-item-section>歷史版本</q-item-section>
+                </q-item>
+                <q-item v-if="canManageCollaborators" v-close-popup clickable @click="managingCollaborators = true">
+                  <q-item-section avatar><q-icon :name="matGroup" /></q-item-section>
+                  <q-item-section>管理協作者</q-item-section>
+                </q-item>
+                <!-- A draft has no publish time, and the list's sort relies on that: publish() sets it, and until then it must stay null. -->
+                <q-item v-if="canEdit && docu.published" v-close-popup clickable @click="editPublishedAt()">
+                  <q-item-section avatar><q-icon :name="matSchedule" /></q-item-section>
+                  <q-item-section>編輯發布時間</q-item-section>
+                </q-item>
+                <q-item v-if="canEdit && canRename" v-close-popup clickable @click="editId()">
+                  <q-item-section avatar><q-icon :name="mat123" /></q-item-section>
+                  <q-item-section>編輯公文字號</q-item-section>
+                </q-item>
+                <q-separator v-if="(canEdit && docu.published) || canDelete" />
+                <q-item v-if="canEdit && docu.published" v-close-popup class="text-negative" clickable @click="confirmRetract">
+                  <q-item-section avatar><q-icon :name="matUndo" /></q-item-section>
+                  <q-item-section>撤回公文</q-item-section>
+                </q-item>
+                <q-item v-if="canDelete" v-close-popup class="text-negative" clickable @click="confirmRemove">
+                  <q-item-section avatar><q-icon :name="matDelete" /></q-item-section>
+                  <q-item-section>刪除公文</q-item-section>
+                </q-item>
+              </q-list>
+            </q-menu>
+          </q-btn>
+        </div>
       </div>
       <article class="sheet">
         <DocumentRenderer :doc="docu" />

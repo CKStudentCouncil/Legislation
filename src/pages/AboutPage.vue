@@ -1,10 +1,11 @@
 <template>
-  <q-page class="page-container-narrow">
+  <q-page class="page-container">
     <article class="sheet about">
       <h1 class="sr-only">關於建國中學班聯會法律與公文系統</h1>
-      <!-- One per theme, chosen in CSS so that the right one is there from the first paint. A lazy image that is not shown is not fetched. -->
-      <q-img :ratio="3" alt="建國中學班聯會會徽與系統名稱" class="about__logo--light" src="/images/about-light.png" />
-      <q-img :ratio="3" alt="建國中學班聯會會徽與系統名稱" class="about__logo--dark" src="/images/about-dark.png" />
+      <!-- One per theme, chosen in CSS so that the right one is there from the first paint. A lazy image that is not shown is not fetched.
+           The pictures are 3:1 with an empty band above and below the seal; a wider box than that cuts both off. -->
+      <q-img :ratio="3.8" alt="建國中學班聯會會徽與系統名稱" class="about__logo about__logo--light" src="/images/about-light.png" />
+      <q-img :ratio="3.8" alt="建國中學班聯會會徽與系統名稱" class="about__logo about__logo--dark" src="/images/about-dark.png" />
       <p>
         本法律與公文系統是由建國中學班級代表大會79屆下議長李沐恩所製，致力於電子化班聯會的法律文件以及公文流通，提供一個統一、公開的查詢平台供班聯會全體會員以及各界檢視，讓班聯會的行政以及班代大會的議事更加透明化。
       </p>
@@ -103,6 +104,20 @@ useMeta({ title: '關於與使用條款', meta: getMeta('關於與使用條款')
 <style scoped>
 .about {
   line-height: 1.8;
+  padding-top: 28px;
+}
+
+.about__logo {
+  margin-bottom: 20px;
+}
+
+/* On a phone the sheet is the screen: it starts right under the header. */
+@media screen and (max-width: 599px) {
+  .about {
+    margin-top: -16px;
+    border-top-width: 0;
+    padding-top: 16px;
+  }
 }
 
 .about__logo--dark,
