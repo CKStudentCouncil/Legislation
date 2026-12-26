@@ -31,3 +31,16 @@ export function withLawLevel(filter: LawFilter, level: string): LawFilter {
   const kept = lawDepartmentsAt(level).some((department) => department.firebase === filter.department);
   return { level: LegislationType.VALUES[level as keyof typeof LegislationType.VALUES] ? level : '', department: kept ? filter.department : '' };
 }
+
+// The filter that covers exactly these categories: the way back from what the index is searching within to the two tiers. Where two
+// filters cover the same laws (主席 alone, or 法律 of 主席), the wider one is given. Categories no filter covers read as no filter.
+export function lawFilterFor(categories: string[]): LawFilter {
+  const wanted = [...categories].sort().join();
+  for (const level of ['', ...Object.keys(LegislationType.VALUES)]) {
+    for (const department of ['', ...Object.keys(LegislationDepartment.VALUES)]) {
+      const filter = { level, department };
+      if (lawCategoriesFor(filter).sort().join() === wanted) return filter;
+    }
+  }
+  return NO_LAW_FILTER;
+}
