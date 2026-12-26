@@ -166,6 +166,12 @@ service cloud.firestore {
     // bypasses these rules, so clients get no read on it.
     // The same four roles read it and save it, so the JudicialCommitteeChairman, who could open the mailing list page, can also save what they change
     // there. (The wider rule below, over every settings document, stays with the three it always named.)
+    // An issue of the monthly gazette holds public information only and is written by Cloud Functions alone. Nothing else of the gazette is
+    // opened here: gazetteSubscribers, gazetteDeliveries and gazetteMeta (e-mail addresses and their secret link tokens) match no rule, so no
+    // client may read or write them.
+    match /gazettes/{period} {
+      allow read: if true;
+    }
     match /settings/mailingList {
       allow read, write: if isSignedIn() && (
         hasRole('Chairman') || hasRole('Speaker') || hasRole('DeputySpeaker') || hasRole('JudicialCommitteeChairman')

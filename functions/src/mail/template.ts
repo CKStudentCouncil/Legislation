@@ -8,6 +8,8 @@ export interface MailTemplateOptions {
   actionText2?: string;
   actionLink2?: string;
   actionMessage?: string;
+  /** Black and white, for the gazette's letters: the ink stands where the accent does. */
+  mono?: boolean;
 }
 
 // getMailTemplate emits its text slots verbatim (the templates carry their own trusted markup in them), so any
@@ -20,11 +22,19 @@ export function escapeHtml(value: unknown): string {
 // The look follows law.cksc.tw: the same ground, ink and accent as the site's tokens (src/css/app.scss), so the letter and the page it leads to
 // read as one thing. Everything a client needs is inline; the <style> block only adds the narrow screen and the dark appearance.
 const IMAGES = 'https://raw.githubusercontent.com/CKStudentCouncil/Legislation/refs/heads/main/mail/images';
+/** The crest as the letters show it. Its file has white corners, which a round border cuts off on a dark card. */
+export const CREST_URL = `${IMAGES}/_0.png`;
 // Family names with spaces are valid unquoted, which keeps them out of the way of the attribute's quotes.
 const FONT = '-apple-system, BlinkMacSystemFont, Segoe UI, PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif';
 const INK = '#16181b';
 const INK_2 = '#565d66';
 const ACCENT = '#0f6e4b';
+
+/** The color of links and buttons, in the light and the dark appearance, and what is written on a filled button in the dark. */
+const ACCENTS = {
+  color: { light: ACCENT, dark: '#55d3a0', onDark: '#06251a' },
+  mono: { light: INK, dark: '#f1f2f4', onDark: INK },
+};
 
 /** A link inside a line of text. The address and the label are emitted as they are, so both must already be safe. */
 export function inlineLink(href: string, label: string) {
@@ -43,15 +53,15 @@ ${inner}
 }
 
 /** The first button is filled and the second outlined, so that one of them is plainly the thing to do. */
-function button(link: string, text: string, primary: boolean) {
-  const fill = primary ? ACCENT : '#ffffff';
-  const color = primary ? '#ffffff' : ACCENT;
+function button(link: string, text: string, primary: boolean, accent: string) {
+  const fill = primary ? accent : '#ffffff';
+  const color = primary ? '#ffffff' : accent;
   return `<table border="0" cellpadding="0" cellspacing="0" class="button_block" role="presentation" width="100%">
 <tr>
 <td class="mail-pad" style="padding: 8px 32px 0;">
 <table border="0" cellpadding="0" cellspacing="0" class="mail-button" role="presentation">
 <tr>
-<td align="center" bgcolor="${fill}" class="${primary ? 'mail-primary' : 'mail-secondary'}" style="border: 1px solid ${ACCENT}; border-radius: 8px; mso-padding-alt: 12px 24px;">
+<td align="center" bgcolor="${fill}" class="${primary ? 'mail-primary' : 'mail-secondary'}" style="border: 1px solid ${accent}; border-radius: 8px; mso-padding-alt: 12px 24px;">
 <a href="${link}" style="display: inline-block; padding: 12px 24px; font-family: ${FONT}; font-size: 16px; font-weight: 700; line-height: 20px; color: ${color}; text-decoration: none;" target="_blank"><span>${text}</span></a>
 </td>
 </tr>
@@ -63,6 +73,8 @@ function button(link: string, text: string, primary: boolean) {
 
 export function getMailTemplate(options: MailTemplateOptions) {
   const { title, titleLink, greeting, contentLines, actionText, actionLink, actionText2, actionLink2, actionMessage } = options;
+
+  const accent = ACCENTS[options.mono ? 'mono' : 'color'];
 
   const renderTitle = titleLink
     ? `<a href="${titleLink}" rel="noopener" class="mail-title" style="color: ${INK}; text-decoration: none;" target="_blank"><strong>${title}</strong></a>`
@@ -79,8 +91,8 @@ export function getMailTemplate(options: MailTemplateOptions) {
     : '';
 
   const renderActionBlock =
-    (actionLink && actionText ? button(actionLink, actionText, true) : '') +
-    (actionLink2 && actionText2 ? button(actionLink2, actionText2, false) : '');
+    (actionLink && actionText ? button(actionLink, actionText, true, accent.light) : '') +
+    (actionLink2 && actionText2 ? button(actionLink2, actionText2, false, accent.light) : '');
 
   // The name beside the crest is part of the logo, so it takes the ink colour and not the secondary grey. The crest's file has white corners,
   // which the radius cuts off on a dark card.
@@ -108,11 +120,11 @@ export function getMailTemplate(options: MailTemplateOptions) {
     .mail-rule { border-color: #303338 !important; }
     .mail-ink, .mail-title { color: #f1f2f4 !important; }
     .mail-ink-2 { color: #a9b0b9 !important; }
-    .mail-link { color: #55d3a0 !important; }
-    .mail-primary { background-color: #55d3a0 !important; border-color: #55d3a0 !important; }
-    .mail-primary a { color: #06251a !important; }
-    .mail-secondary { background-color: #1b1d20 !important; border-color: #55d3a0 !important; }
-    .mail-secondary a { color: #55d3a0 !important; }
+    .mail-link { color: ${accent.dark} !important; }
+    .mail-primary { background-color: ${accent.dark} !important; border-color: ${accent.dark} !important; }
+    .mail-primary a { color: ${accent.onDark} !important; }
+    .mail-secondary { background-color: #1b1d20 !important; border-color: ${accent.dark} !important; }
+    .mail-secondary a { color: ${accent.dark} !important; }
   }
 </style>
 </head>
@@ -129,7 +141,7 @@ export function getMailTemplate(options: MailTemplateOptions) {
 <td class="mail-pad mail-rule" style="padding: 20px 32px 16px; border-bottom: 1px solid #dde0e4;">
 <table border="0" cellpadding="0" cellspacing="0" role="presentation">
 <tr>
-<td style="padding-right: 12px;"><img alt="建中班聯會會徽" height="40" src="${IMAGES}/_0.png" style="display: block; border: 0; border-radius: 50%; width: 40px; height: 40px;" width="40"/></td>
+<td style="padding-right: 12px;"><img alt="建中班聯會會徽" height="40" src="${CREST_URL}" style="display: block; border: 0; border-radius: 50%; width: 40px; height: 40px;" width="40"/></td>
 <td class="mail-ink" style="font-family: ${FONT}; font-size: 15px; font-weight: 700; line-height: 1.4; color: ${INK};">臺北市立建國高級中學<br/>班聯會法律與公文系統</td>
 </tr>
 </table>
@@ -153,10 +165,10 @@ ${block('block-9', '24px 32px 28px', `font-size: 14px; line-height: 1.6; color: 
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
 <p class="mail-ink-2" style="margin: 16px 0 0; font-family: ${FONT}; font-size: 13px; line-height: 2.6; color: ${INK_2};">
-<a class="mail-link" href="https://law.cksc.tw" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">law.cksc.tw</a>
-<a class="mail-link" href="https://www.facebook.com/%E5%BB%BA%E4%B8%AD%E7%8F%AD%E8%81%AF%E6%9C%83%E7%AB%8B%E6%B3%95%E9%83%A8%E9%96%80%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83-296993321019463" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">Facebook</a>
-<a class="mail-link" href="https://www.instagram.com/cksc.rep?utm_source=mail" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">Instagram</a>
-<a class="mail-link" href="https://sites.google.com/gl.ck.tp.edu.tw/cksc/%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83" style="color: ${ACCENT}; margin: 0 10px;" target="_blank">班代大會網站</a>
+<a class="mail-link" href="https://law.cksc.tw" style="color: ${accent.light}; margin: 0 10px;" target="_blank">law.cksc.tw</a>
+<a class="mail-link" href="https://www.facebook.com/%E5%BB%BA%E4%B8%AD%E7%8F%AD%E8%81%AF%E6%9C%83%E7%AB%8B%E6%B3%95%E9%83%A8%E9%96%80%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83-296993321019463" style="color: ${accent.light}; margin: 0 10px;" target="_blank">Facebook</a>
+<a class="mail-link" href="https://www.instagram.com/cksc.rep?utm_source=mail" style="color: ${accent.light}; margin: 0 10px;" target="_blank">Instagram</a>
+<a class="mail-link" href="https://sites.google.com/gl.ck.tp.edu.tw/cksc/%E7%8F%AD%E4%BB%A3%E5%A4%A7%E6%9C%83" style="color: ${accent.light}; margin: 0 10px;" target="_blank">班代大會網站</a>
 </p>
 </td>
 </tr>

@@ -12,6 +12,7 @@ import * as logger from 'firebase-functions/logger';
 import { isPublicDocument } from './access';
 import { IN_EMULATOR } from './emulator';
 import { db } from './firebase';
+import { syncGazette } from './gazette/sync';
 import { meaningfulChange, recordHistory } from './history';
 import { onlyJudicialShareChanged } from './judicial-share';
 import { onlyLawsuitRootChanged, threadDocument } from './lawsuits';
@@ -47,7 +48,12 @@ export const sitemap = onRequest(globalFunctionOptions, async (request, response
       { url: '/document/judicial/lawsuit', priority: 0.7 },
       { url: '/document/judicial/resolution', priority: 0.7 },
       { url: '/about', priority: 0.5 },
+      { url: '/gazette', priority: 0.7 },
     ];
+    // At most a few issues a year, listed by ID alone.
+    for (const issue of (await db.collection('gazettes').select().get()).docs) {
+      entries.push({ url: `/gazette/${issue.id}`, priority: 0.6 });
+    }
     if (cache.data()) {
       for (const doc of Object.entries(cache.data()!.legislation ?? {})) {
         entries.push({ url: `/legislation/${doc[0]}`, lastmod: new Date(doc[1] as number).toISOString(), priority: 0.6 });
@@ -152,15 +158,15 @@ export async function refreshIdCache(type: 'documents' | 'legislation', event: W
   }
 }
 
-// Everything that follows a write to a document, in ONE function. These were three (the history, the ID cache, the lawsuit threading), each woken
-// by every write and each paying its own invocation, so a save cost three and a threading write that fired them again cost three more. The jobs
-// are independent: each runs to the end whichever of the others fails, and the first failure is raised for the wrapper to report (the others
+// Everything that follows a write to a document, in ONE function (the history, the ID cache, the lawsuit threading, the gazette's copy). These were
+// separate ones, each woken by every write and each paying its own invocation, so a save cost three and a threading write that fired them again
+// cost three more. The jobs are independent: each runs to the end whichever of the others fails, and the first failure is raised for the wrapper to report (the others
 // are reported here, since the wrapper only ever sees one).
 //
 // The name is the history trigger's, kept so that trigger is updated in place rather than deleted and created again: nothing a document is
 // edited into while a function is being replaced would be archived.
 export const recordDocumentHistory = onDocumentWritten({ ...globalFunctionOptions, document: 'documents/{docId}' }, async (event) => {
-  const results = await Promise.allSettled([recordHistory(event), refreshIdCache('documents', event), threadDocument(event)]);
+  const results = await Promise.allSettled([recordHistory(event), refreshIdCache('documents', event), threadDocument(event), syncGazette(event)]);
   const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
   for (const { reason } of failures.slice(1)) {
     await report(reason, 'firestore', (scope) => scope.setContext('event', { id: event.id, params: event.params, document: event.document }));

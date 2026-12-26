@@ -17,6 +17,7 @@ import { captureException, flush, init, withScope } from '@sentry/node';
 import type { Scope } from '@sentry/node';
 import { HttpsError, onCall as baseOnCall, onRequest as baseOnRequest } from 'firebase-functions/https';
 import { onDocumentWritten as baseOnDocumentWritten } from 'firebase-functions/firestore';
+import { onSchedule as baseOnSchedule } from 'firebase-functions/scheduler';
 import { IN_EMULATOR } from './emulator';
 
 // Errors from a local run are not the site's errors.
@@ -114,6 +115,19 @@ export const onRequest: typeof baseOnRequest = ((...args: any[]) => {
     }
   });
 }) as typeof baseOnRequest;
+
+/** Scheduled (onSchedule) trigger that reports failures to Sentry. */
+export const onSchedule: typeof baseOnSchedule = ((...args: any[]) => {
+  const handler = args.pop() as Handler;
+  return (baseOnSchedule as any)(...args, async (event: any) => {
+    try {
+      return await handler(event);
+    } catch (error) {
+      await report(error, 'schedule', (scope) => scope.setContext('event', { jobName: event?.jobName, scheduleTime: event?.scheduleTime }));
+      throw error;
+    }
+  });
+}) as typeof baseOnSchedule;
 
 /** Firestore write trigger that reports unexpected failures to Sentry. */
 export const onDocumentWritten: typeof baseOnDocumentWritten = ((...args: any[]) => {

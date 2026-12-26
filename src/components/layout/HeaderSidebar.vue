@@ -117,6 +117,7 @@ import {
   matDescription,
   matDraw,
   matEditNote,
+  matForwardToInbox,
   matFullscreen,
   matInfo,
   matLightMode,
@@ -125,6 +126,7 @@ import {
   matManageAccounts,
   matMenu,
   matMenuBook,
+  matNewspaper,
   matOpenInNew,
   matPostAdd,
 } from '@quasar/extras/material-icons';
@@ -174,6 +176,7 @@ const groups: { title: string; endpoints: Endpoint[] }[] = [
       { name: '檢視法令', url: '/legislation', icon: matMenuBook, requireAuth: false },
       { name: '檢視公文', url: '/document', icon: matDescription, requireAuth: false },
       { name: '評委文書', url: '/document/judicial', icon: matBalance, requireAuth: false },
+      { name: '班聯會公報', url: '/gazette', icon: matNewspaper, requireAuth: false },
     ],
   },
   {
@@ -181,6 +184,13 @@ const groups: { title: string; endpoints: Endpoint[] }[] = [
     endpoints: [
       { name: '編輯法令', url: '/manage/legislation', icon: matEditNote, requireAuth: true },
       { name: '編輯公文', url: '/manage/document', icon: matDraw, requireAuth: true },
+      {
+        name: '管理公報',
+        url: '/manage/gazette',
+        icon: matForwardToInbox,
+        requireAuth: true,
+        requireRole: [DocumentSpecificIdentity.Chairman],
+      },
       {
         name: '管理帳號',
         url: '/manage/accounts',

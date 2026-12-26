@@ -10,3 +10,5 @@ export { sitemap, recordDocumentHistory, updateLegislationIdCache } from './idca
 export { submitAmendmentRequest, resolveAmendmentRequest } from './amendments';
 export { revertDocument, listDocumentHistory } from './history';
 export { mcp } from './mcp';
+export { subscribeGazette, confirmGazetteSubscription, unsubscribeGazette, gazetteOneClick } from './gazette/subscriptions';
+export { manageGazette, gazetteDaily } from './gazette/manage';

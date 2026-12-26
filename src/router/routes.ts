@@ -52,6 +52,7 @@ const routes: RouteRecordRaw[] = [
         path: 'amendments',
         children: [{ path: ':id', component: () => import('pages/manage/amendments/AmendmentReviewPage.vue') }],
       },
+      { path: 'gazette', component: () => import('pages/manage/ManageGazettePage.vue') },
     ],
   },
   {
@@ -75,6 +76,23 @@ const routes: RouteRecordRaw[] = [
         ],
       },
       { path: 'resolution', component: () => import('pages/documents/judicial/JudicialResolutionPage.vue') },
+    ],
+  },
+  {
+    path: '/gazette',
+    component: () => import('layouts/SSRLayout.vue'),
+    children: [
+      { path: '', component: () => import('pages/gazette/GazetteArchivePage.vue') },
+      { path: ':period', component: () => import('pages/gazette/GazetteIssuePage.vue') },
+    ],
+  },
+  {
+    // Where the links in the gazette's letters land. No SSR: they act for one reader, on a secret in the address.
+    path: '/gazette',
+    component: () => import('layouts/MainLayout.vue'),
+    children: [
+      { path: 'confirm', component: () => import('pages/gazette/GazetteLinkPage.vue'), meta: { gazetteAction: 'confirm' } },
+      { path: 'unsubscribe', component: () => import('pages/gazette/GazetteLinkPage.vue'), meta: { gazetteAction: 'unsubscribe' } },
     ],
   },
   {
