@@ -23,7 +23,7 @@
     "@quasar/extras": "^2.1.0",
     "@sentry/vue": "^11.29.0",
     "algoliasearch": "^5.68.0",
-    "diff": "^9.0.0",
+    "diff": "^10.0.1",
     "firebase": "^13.5.1",
     "html-to-text": "^10.0.1",
     "instantsearch.js": "^5.0.0",
