@@ -2761,10 +2761,10 @@ node-fetch@^3.3.2:
     fetch-blob "^3.1.4"
     formdata-polyfill "^4.0.10"
 
-nodemailer@^10.6.10:
-  version "10.6.10"
-  resolved "https://registry.yarnpkg.com/nodemailer/-/nodemailer-10.6.10.tgz#a7ae248f6edcedd624b59687a741cd8059f8fa59"
-  integrity sha512-/KBL4vgOhNpd+PHMs/OgZlRE/wcuMi1yQGqL4vewNNqmDxmnHF4QIx7fTdNEOsTpF/HWQPFVvuekno2YQNfA2Q==
+nodemailer@^11.1.0:
+  version "11.1.0"
+  resolved "https://registry.yarnpkg.com/nodemailer/-/nodemailer-11.1.0.tgz#47412820e41efe94402b6982cc7b53d3c338e599"
+  integrity sha512-Bg69Z1Pb+k6fYoeoyJsNLmRWflW+sINpDq8+Ad5QDyEOT32qk/NpH6elDIqkrcEe7PHLrlRN+RJZp6z0nDFN0w==
 
 object-assign@^4:
   version "4.1.1"
